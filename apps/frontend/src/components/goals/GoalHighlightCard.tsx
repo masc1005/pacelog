@@ -44,7 +44,6 @@ export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = 
       try {
         const goals = await apiClient<GoalDTO[]>('/api/goals?status=active');
         if (goals.length > 0) {
-          // Prioriza meta ativa com deadline mais próxima; senão, maior progressPercent
           const sorted = [...goals].sort((a, b) => {
             if (a.deadline && b.deadline) {
               return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
@@ -66,14 +65,45 @@ export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = 
     loadFeaturedGoal();
   }, []);
 
-  if (isLoading) return null;
+  if (isLoading) {
+    if (compact) {
+      return (
+        <div className="bg-[#0D1C2D] border border-[#1F2937] rounded-xl p-3 flex flex-col justify-between gap-1.5 animate-pulse min-w-0">
+          <div className="h-2.5 w-14 bg-[#1F2937] rounded" />
+          <div className="h-5 w-12 bg-[#1F2937] rounded" />
+          <div className="h-1.5 w-full bg-[#1F2937] rounded" />
+        </div>
+      );
+    }
+    return null;
+  }
 
   if (!highlightGoal) {
+    if (compact) {
+      return (
+        <button
+          type="button"
+          onClick={() => navigate('/progress/goals/new')}
+          className="bg-[#0D1C2D] border border-[#1F2937] hover:border-[#D4F684]/40 rounded-xl p-3 flex flex-col justify-between gap-1.5 text-left transition-colors cursor-pointer min-w-0"
+        >
+          <span className="font-mono text-[9px] sm:text-[10px] text-[#8F9380] uppercase tracking-wider truncate">
+            Meta Principal
+          </span>
+          <span className="font-display text-sm sm:text-base font-bold text-[#D4E4FA] leading-tight truncate">
+            Definir alvo
+          </span>
+          <span className="font-mono text-[10px] text-[#D4F684] uppercase font-bold inline-flex items-center gap-0.5 truncate">
+            <Plus className="w-3 h-3 shrink-0" /> Criar
+          </span>
+        </button>
+      );
+    }
+
     return (
       <Card
         variant="watch"
-        className={`${compact ? 'p-3' : 'p-4'} bg-[#0D1C2D]/70 border-[#1F2937] hover:border-[#D4F684]/30 cursor-pointer transition-all duration-200 flex items-center justify-between`}
-        onClick={() => navigate('/goals/new')}
+        className="p-4 bg-[#0D1C2D]/70 border-[#1F2937] hover:border-[#D4F684]/30 cursor-pointer transition-all duration-200 flex items-center justify-between"
+        onClick={() => navigate('/progress/goals/new')}
       >
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex items-center justify-center text-[#D4F684]">
@@ -83,11 +113,9 @@ export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = 
             <span className="font-display text-xs font-bold text-[#D4E4FA] uppercase">
               Definir Meta Tática
             </span>
-            {!compact && (
-              <span className="font-mono text-[10px] text-[#8F9380]">
-                Estabeleça um alvo de volume, tempo ou consistência
-              </span>
-            )}
+            <span className="font-mono text-[10px] text-[#8F9380]">
+              Estabeleça um alvo de volume, tempo ou consistência
+            </span>
           </div>
         </div>
         <div className="flex items-center gap-1 font-mono text-[10px] text-[#D4F684] uppercase font-bold">
@@ -103,11 +131,41 @@ export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = 
   const color = meta ? meta.color : '#D4F684';
   const progressPercent = Math.min(100, Math.max(0, Math.round(highlightGoal.progressPercent || 0)));
 
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={() => navigate(`/progress/goals/${highlightGoal.id}`)}
+        className="bg-[#0D1C2D] border border-[#1F2937] hover:border-[#5CA9E6]/50 rounded-xl p-3 flex flex-col justify-between gap-1.5 text-left transition-colors cursor-pointer min-w-0"
+      >
+        <div className="flex items-center justify-between gap-1 min-w-0 w-full">
+          <span className="font-mono text-[9px] sm:text-[10px] text-[#8F9380] uppercase tracking-wider truncate">
+            Meta
+          </span>
+          <Icon className="w-3 h-3 shrink-0" style={{ color }} />
+        </div>
+
+        <div className="flex items-baseline gap-1 min-w-0">
+          <span className="font-display text-lg sm:text-2xl font-bold text-[#D4E4FA] leading-none">
+            {progressPercent}%
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1 w-full min-w-0">
+          <span className="font-mono text-[10px] text-[#C5C8B4] truncate">
+            {highlightGoal.title}
+          </span>
+          <GoalProgressBar progressPercent={progressPercent} color={color} />
+        </div>
+      </button>
+    );
+  }
+
   return (
     <Card
       variant="watch"
-      className={`${compact ? 'p-3 gap-2' : 'p-4 gap-3'} bg-[#0D1C2D] border-[#1F2937] hover:border-[#5CA9E6]/50 cursor-pointer transition-all duration-200 flex flex-col group relative overflow-hidden`}
-      onClick={() => navigate(`/goals/${highlightGoal.id}`)}
+      className="p-4 gap-3 bg-[#0D1C2D] border-[#1F2937] hover:border-[#5CA9E6]/50 cursor-pointer transition-all duration-200 flex flex-col group relative overflow-hidden"
+      onClick={() => navigate(`/progress/goals/${highlightGoal.id}`)}
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -117,9 +175,10 @@ export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = 
           </span>
         </div>
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
-            navigate('/goals');
+            navigate('/progress?tab=goals');
           }}
           className="flex items-center gap-1 font-mono text-[10px] text-[#8F9380] group-hover:text-[#5CA9E6] transition-colors"
         >
