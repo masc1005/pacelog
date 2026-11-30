@@ -10,7 +10,7 @@ export interface RankingBadgePillProps {
   /** Se informado, renderiza diretamente sem depender do hook */
   tier?: RankingTier;
   points?: number;
-  /** Modo ultra-compacto para o Header mobile */
+  /** Modo ultra-compacto para o Header e cabeçalhos mobile */
   compact?: boolean;
   className?: string;
 }
@@ -33,7 +33,8 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
       <div
         aria-hidden="true"
         className={clsx(
-          'h-7 w-24 rounded-full bg-[#161C24] border border-[#1F2937] animate-pulse',
+          'h-7 rounded-full bg-[#161C24] border border-[#1F2937] animate-pulse shrink-0',
+          compact ? 'w-16 sm:w-24' : 'w-24',
           className
         )}
       />
@@ -52,7 +53,7 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
         borderColor: `${resolvedTier.accentColor}55`,
       }}
       className={clsx(
-        'inline-flex items-center gap-1.5 rounded-full bg-[#121922] hover:bg-[#161F2B] border px-2.5 py-1 transition-all shrink-0 whitespace-nowrap group',
+        'inline-flex items-center gap-1.5 rounded-full bg-[#121922] hover:bg-[#161F2B] border px-2 sm:px-2.5 py-1 transition-all shrink-0 whitespace-nowrap group',
         className
       )}
     >
@@ -70,8 +71,8 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
       </span>
       <span
         className={clsx(
-          'font-mono text-[10px] text-[#C5C8B4] group-hover:text-[#D4E4FA] uppercase tracking-wide leading-none truncate max-w-[140px]',
-          compact && 'max-w-[96px] sm:max-w-[140px]'
+          'font-mono text-[10px] text-[#C5C8B4] group-hover:text-[#D4E4FA] uppercase tracking-wide leading-none truncate',
+          compact ? 'hidden sm:inline max-w-[120px]' : 'max-w-[140px]'
         )}
       >
         • {displayTitle}

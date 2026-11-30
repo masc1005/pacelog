@@ -48,25 +48,25 @@ export const Header: React.FC<HeaderProps> = () => {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#0B1117]/95 backdrop-blur-md border-b border-[#1F2937] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 transition-all">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-40 w-full bg-[#0B1117]/95 backdrop-blur-md border-b border-[#1F2937] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 transition-all">
+      <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 min-w-0">
         {/* Brand */}
-        <Link to="/" className="flex items-center gap-3 group shrink-0">
-          <div className="h-8 w-8 rounded-[2px] bg-[#161C24] border border-[#1F2937] flex items-center justify-center text-[#D4F684] group-hover:border-[#D4F684]/50 transition-colors">
+        <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0">
+          <div className="h-8 w-8 rounded-[2px] bg-[#161C24] border border-[#1F2937] flex items-center justify-center text-[#D4F684] group-hover:border-[#D4F684]/50 transition-colors shrink-0">
             <Gauge className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="flex flex-col">
-            <span className="font-display text-xl font-bold tracking-tight text-[#D4E4FA] leading-none lowercase">
+          <div className="flex flex-col min-w-0">
+            <span className="font-display text-xl font-bold tracking-tight text-[#D4E4FA] leading-none lowercase truncate">
               pacelog
             </span>
-            <span className="font-mono text-[9px] tracking-widest text-[#8F9380] uppercase leading-none mt-0.5">
+            <span className="hidden min-[360px]:block font-mono text-[9px] tracking-widest text-[#8F9380] uppercase leading-none mt-0.5 truncate">
               PRECISION TELEMETRY
             </span>
           </div>
         </Link>
 
         {/* Status + Patente Discreta + Avatar */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Status de sincronização offline */}
           <SyncStatusIndicator />
 
