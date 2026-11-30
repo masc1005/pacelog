@@ -36,7 +36,6 @@ import type {
   WeeklyScheduleWorkoutItem,
   StrengthRoutineDTO,
 } from '@pacelog/shared';
-import { InjuryStatusCard } from '../../features/injuries/components/InjuryStatusCard';
 
 interface WeeklyScheduleCardProps {
   recentSessions?: any[];
@@ -365,17 +364,17 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
               <Calendar className="h-3.5 w-3.5" />
             </div>
             <h2 className="font-mono text-[11px] font-bold text-[#D4E4FA] uppercase tracking-widest truncate">
-              Cronograma de Hoje
+              Treino de Hoje
             </h2>
           </div>
 
           <button
             type="button"
-            onClick={() => navigate('/schedule')}
+            onClick={() => navigate('/sessions?tab=schedule')}
             className="font-mono text-[10px] uppercase tracking-wider text-[#D4F684] hover:underline flex items-center gap-1 shrink-0"
           >
             <Settings2 className="h-3 w-3" />
-            Expandir
+            Agenda
           </button>
         </div>
 
@@ -395,7 +394,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => navigate('/schedule')}
+              onClick={() => navigate('/sessions?tab=schedule')}
               className="font-mono text-[10px] uppercase font-bold text-[#D4F684] hover:underline shrink-0"
             >
               + Planejar
@@ -438,7 +437,6 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
 
   return (
     <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4">
-      <InjuryStatusCard compact={compact} />
       {/* Header do Cronograma */}
       <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
         <div className="flex items-center gap-2.5">
