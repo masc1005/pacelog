@@ -4,14 +4,13 @@ import { House, ListChecks, ChartNoAxesCombined, CircleUserRound, Plus } from 'l
 import { clsx } from 'clsx';
 import { SessionCreatorSheet } from '../navigation/SessionCreatorSheet';
 
-// Destinos com regras de ativação por prefixo de pathname
 const NAV_DESTINATIONS = [
   {
     key: 'home',
     label: 'Início',
     href: '/',
     icon: House,
-    exact: true, // só ativa em "/"
+    exact: true,
   },
   {
     key: 'sessions',
@@ -36,16 +35,48 @@ const NAV_DESTINATIONS = [
   },
 ];
 
-export const BottomNav: React.FC = () => {
-  const [sheetOpen, setSheetOpen] = useState(false);
+interface BottomNavProps {
+  onOpenSessionCreator?: () => void;
+}
+
+export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) => {
+  const [internalSheetOpen, setInternalSheetOpen] = useState(false);
   const location = useLocation();
 
   const isActive = (href: string, exact: boolean) => {
     if (exact) return location.pathname === href;
+    if (href === '/sessions') {
+      return (
+        location.pathname.startsWith('/sessions') ||
+        location.pathname.startsWith('/strength') ||
+        location.pathname.startsWith('/schedule')
+      );
+    }
+    if (href === '/progress') {
+      return (
+        location.pathname.startsWith('/progress') ||
+        location.pathname.startsWith('/goals') ||
+        location.pathname.startsWith('/insights')
+      );
+    }
+    if (href === '/profile') {
+      return (
+        location.pathname.startsWith('/profile') ||
+        location.pathname.startsWith('/gear') ||
+        location.pathname.startsWith('/settings')
+      );
+    }
     return location.pathname.startsWith(href);
   };
 
-  // Divide em dois lados: [Início, Sessões] + [+] + [Progresso, Perfil]
+  const handleOpenCreator = () => {
+    if (onOpenSessionCreator) {
+      onOpenSessionCreator();
+    } else {
+      setInternalSheetOpen(true);
+    }
+  };
+
   const leftItems = NAV_DESTINATIONS.slice(0, 2);
   const rightItems = NAV_DESTINATIONS.slice(2);
 
@@ -93,11 +124,12 @@ export const BottomNav: React.FC = () => {
           {/* Botão + central */}
           <div className="flex flex-1 items-center justify-center">
             <button
-              onClick={() => setSheetOpen(true)}
+              type="button"
+              onClick={handleOpenCreator}
               aria-label="Registrar treino"
               aria-haspopup="dialog"
               className={clsx(
-                'relative -top-3 flex items-center justify-center',
+                'relative -top-3 flex items-center justify-center cursor-pointer',
                 'w-14 h-14 rounded-full',
                 'bg-[#D4F684] text-[#051424]',
                 'shadow-[0_4px_20px_rgba(212,246,132,0.35)]',
@@ -145,7 +177,12 @@ export const BottomNav: React.FC = () => {
         </div>
       </nav>
 
-      <SessionCreatorSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)} />
+      {!onOpenSessionCreator && (
+        <SessionCreatorSheet
+          isOpen={internalSheetOpen}
+          onClose={() => setInternalSheetOpen(false)}
+        />
+      )}
     </>
   );
 };
