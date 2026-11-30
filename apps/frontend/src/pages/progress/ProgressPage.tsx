@@ -11,7 +11,6 @@ import {
   Scale,
   HeartPulse,
   ScanLine,
-  Shield,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import type {
@@ -32,6 +31,7 @@ import { MuscleFatigueTelemetry } from '../../components/progress/MuscleFatigueT
 import { AIProgressInsight } from '../../components/ui/AIProgressInsight';
 import { InjuryStatusCard } from '../../features/injuries/components/InjuryStatusCard';
 import { PhysiqueAssessmentModal } from '../../features/physique/components/PhysiqueAssessmentModal';
+import { RankingTabView } from '../../features/ranking/components/RankingTabView';
 import { GoalsPage } from '../goals/GoalsPage';
 
 // ==========================================
@@ -414,25 +414,9 @@ export const ProgressPage: React.FC = () => {
       {activeTab === 'goals' && <GoalsPage embedded />}
 
       {/* ==========================================
-          ABA 4: RANK (Placeholder Estruturado)
+          ABA 4: RANK (Sistema de Evolução Esportiva)
       ========================================== */}
-      {activeTab === 'rank' && (
-        <Card className="p-8 bg-[#0D1C2D] border-[#1F2937] rounded-xl flex flex-col items-center text-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-[#161C24] border border-[#D4F684]/30 flex items-center justify-center text-[#D4F684]">
-            <Shield className="h-6 w-6" />
-          </div>
-          <span className="font-mono text-[10px] uppercase tracking-widest text-[#D4F684] px-2.5 py-0.5 rounded-full bg-[#D4F684]/10 border border-[#D4F684]/30">
-            TELEMETRIA COMPETITIVA // PRÓXIMA ETAPA
-          </span>
-          <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
-            Ranking & Patentes Atléticas
-          </h2>
-          <p className="font-sans text-xs text-[#8F9380] max-w-md leading-relaxed">
-            Estrutura reservada para o sistema de classificação por índice de performance,
-            consistência e evolução multi-esporte.
-          </p>
-        </Card>
-      )}
+      {activeTab === 'rank' && <RankingTabView />}
     </div>
   );
 };

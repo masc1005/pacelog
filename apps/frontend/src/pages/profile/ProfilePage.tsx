@@ -13,12 +13,13 @@ import {
   Check,
   Wrench,
   Sparkles,
-  Shield,
   X,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { useToast } from '../../contexts/ToastContext';
 import type { UserProfile } from '../../types/user.types';
+import { RankingBadgePill } from '../../features/ranking/components/RankingBadgePill';
+import { useRankingSummary } from '../../features/ranking/hooks/useRankingSummary';
 
 function computeAgeYears(birthDate: string): number | null {
   if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return null;
@@ -37,6 +38,7 @@ export const ProfilePage: React.FC = () => {
   const { user, signOut } = useAuth();
   const { formatWeight } = useSettings();
   const { success, error: toastError } = useToast();
+  const { ranking } = useRankingSummary();
 
   const [weightKg, setWeightKg] = useState<number | null>(null);
   const [heightCm, setHeightCm] = useState<number | null>(null);
@@ -135,6 +137,8 @@ export const ProfilePage: React.FC = () => {
           ? `${ageYears} anos`
           : 'Definir';
 
+  const overallRank = ranking?.overall;
+
   return (
     <div className="flex flex-col gap-5 font-sans max-w-2xl mx-auto w-full">
       {/* Header compacto */}
@@ -144,9 +148,9 @@ export const ProfilePage: React.FC = () => {
         </h1>
       </div>
 
-      {/* 1. Card Limpo de Identidade do Atleta + Espaço Reservado do Selo de Rank */}
+      {/* 1. Card Limpo de Identidade do Atleta + Patente e Barra Compacta de Progresso */}
       <Card variant="watch" className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4 rounded-xl">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-14 h-14 rounded-full bg-[#161C24] border border-[#1F2937] flex items-center justify-center shrink-0">
               <User className="h-6 w-6 text-[#5CA9E6]" />
@@ -159,23 +163,39 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Espaço reservado para o selo do Rank */}
+          <RankingBadgePill />
+        </div>
+
+        {/* Barra compacta de progresso de Rank dentro do card de identidade */}
+        {overallRank && (
           <Link
             to="/progress?tab=rank"
-            title="Ranking em breve"
-            className="shrink-0 flex flex-col items-center justify-center px-3 py-2 rounded-lg bg-[#161C24] border border-dashed border-[#D4F684]/40 hover:border-[#D4F684] transition-colors"
+            className="flex flex-col gap-1.5 px-3 py-2.5 rounded-lg bg-[#161C24] border border-[#1F2937] hover:border-[#2D3B4E] transition-colors"
           >
-            <div className="flex items-center gap-1 text-[#D4F684]">
-              <Shield className="h-3.5 w-3.5" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider">
-                RANK
+            <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+              <span className="text-[#C5C8B4] truncate">
+                <strong style={{ color: overallRank.tier.accentColor }}>
+                  {overallRank.tier.title}
+                </strong>{' '}
+                • {overallRank.points} pts
+              </span>
+              <span className="text-[#8F9380] shrink-0">
+                {overallRank.nextTier
+                  ? `Próx: Rank ${overallRank.nextTier.code} (-${overallRank.pointsToNextTier} pts)`
+                  : 'Patamar Máximo'}
               </span>
             </div>
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase mt-0.5">
-              Em breve
-            </span>
+            <div className="w-full h-1.5 rounded-full bg-[#0B1117] overflow-hidden">
+              <div
+                style={{
+                  width: `${overallRank.progressPercent}%`,
+                  backgroundColor: overallRank.tier.accentColor,
+                }}
+                className="h-full rounded-full transition-all duration-500"
+              />
+            </div>
           </Link>
-        </div>
+        )}
 
         {/* Faixa biométrica enxuta: Altura | Peso | Sexo/Idade */}
         <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#1F2937]">
