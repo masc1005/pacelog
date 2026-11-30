@@ -101,7 +101,7 @@ export const OnboardingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B1117] text-[#D4E4FA] flex flex-col items-center justify-center p-4 font-sans relative overflow-hidden">
+    <div className="flex-1 min-h-dvh bg-[#0B1117] text-[#D4E4FA] flex flex-col items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] font-sans relative overflow-hidden">
       <div className="path-line pointer-events-none" />
 
       {/* Step indicator */}

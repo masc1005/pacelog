@@ -84,7 +84,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
     <>
       <nav
         aria-label="Navegação principal"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#051424]/95 backdrop-blur-md border-t border-[#1F2937] pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#051424]/95 backdrop-blur-md border-t border-[#1F2937] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] transform-gpu after:content-[''] after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-[#051424] after:pointer-events-none"
       >
         <div className="flex items-stretch justify-between px-1 pt-1">
           {/* Lado esquerdo */}
@@ -115,7 +115,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
                   {item.label}
                 </span>
                 {active && (
-                  <span className="absolute bottom-[max(0.5rem,env(safe-area-inset-bottom))] w-4 h-0.5 rounded-full bg-[#D4F684]" />
+                  <span className="absolute bottom-[max(0.5rem,env(safe-area-inset-bottom,0px))] w-4 h-0.5 rounded-full bg-[#D4F684]" />
                 )}
               </NavLink>
             );
@@ -169,7 +169,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
                   {item.label}
                 </span>
                 {active && (
-                  <span className="absolute bottom-[max(0.5rem,env(safe-area-inset-bottom))] w-4 h-0.5 rounded-full bg-[#D4F684]" />
+                  <span className="absolute bottom-[max(0.5rem,env(safe-area-inset-bottom,0px))] w-4 h-0.5 rounded-full bg-[#D4F684]" />
                 )}
               </NavLink>
             );
