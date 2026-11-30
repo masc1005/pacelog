@@ -15,6 +15,7 @@ import { notificationService } from '../notifications/notification.service.js';
 import { progressService } from '../progress/progress.service.js';
 import { gearService } from '../gear/gear.service.js';
 import { calculateActiveStreak } from '../progress/streak.service.js';
+import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
 import { getGearImpact } from '@pacelog/shared';
 import type { SessionSummaryDTO, SportKey, SportSummaryStats } from '@pacelog/shared';
 import { UserSportModel } from '../settings/userSport.model.js';
@@ -122,13 +123,13 @@ export class SessionService {
       setImmediate(() => {
         this.dispatchAlerts(userId);
       });
-      
+
       return session;
     }
 
     // 6. Caso contrário, criar nova sessão
     const newSession = await SessionModel.create(sessionPayload);
-    
+
     // 7. Atualizar equipamento vinculado (se houver)
     await this.applyGearUsage(
       userId,
@@ -163,6 +164,7 @@ export class SessionService {
   }
 
   private async invalidateUserCache(userId: string): Promise<void> {
+    await invalidateUserRankingCache(userId);
     try {
       const keys = await cache.keys(`*${userId}*`);
       await Promise.all(keys.map((k) => cache.del(k)));
@@ -309,7 +311,7 @@ export class SessionService {
   async deleteSession(userId: string, sessionId: string): Promise<void> {
     const filter = scopedFilter(userId, { _id: sessionId });
     const session = await SessionModel.findOne(filter);
-    
+
     if (!session) {
       throw new HttpError(404, 'SESSION_NOT_FOUND', { sessionId });
     }

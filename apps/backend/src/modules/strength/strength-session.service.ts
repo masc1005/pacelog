@@ -5,6 +5,7 @@ import { strengthSessionRepository } from './strength-session.repository.js';
 import { computeFinalMetrics } from './strength-session.metrics.js';
 import { cache } from '../../config/cache.js';
 import { HttpError } from '../../utils/httpError.js';
+import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
 import {
   StrengthSessionNotActiveError,
   StrengthExerciseNotFoundError,
@@ -623,6 +624,8 @@ export class StrengthSessionService {
       // Silencioso se não existir
     }
 
+    await this.invalidateUserCache(userId);
+
     return saved;
   }
 
@@ -786,6 +789,7 @@ export class StrengthSessionService {
   }
 
   private async invalidateUserCache(userId: string): Promise<void> {
+    await invalidateUserRankingCache(userId);
     try {
       const keys = await cache.keys(`*${userId}*`);
       await Promise.all(keys.map((k) => cache.del(k)));
