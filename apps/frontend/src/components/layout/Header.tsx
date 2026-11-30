@@ -1,8 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Gauge, User, Settings, LogOut, ChevronDown, Wrench } from 'lucide-react';
-import { clsx } from 'clsx';
+import { Gauge, User, Settings, LogOut, Wrench } from 'lucide-react';
 import { SyncStatusIndicator } from '../../pwa/components/SyncStatusIndicator';
 import { RankingBadgePill } from '../../features/ranking/components/RankingBadgePill';
 
@@ -25,7 +24,6 @@ export const Header: React.FC<HeaderProps> = () => {
       .toUpperCase();
   };
 
-  // Fechar ao clicar fora
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -38,7 +36,6 @@ export const Header: React.FC<HeaderProps> = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [dropdownOpen]);
 
-  // Fechar com ESC
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDropdownOpen(false);
@@ -48,97 +45,93 @@ export const Header: React.FC<HeaderProps> = () => {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#0B1117]/95 backdrop-blur-md border-b border-[#1F2937] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 transition-all">
+    <header className="sticky top-0 z-40 w-full bg-[#070B11]/92 backdrop-blur-md border-b border-white/[0.06] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 transition-all">
       <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 min-w-0">
         {/* Brand */}
-        <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0">
-          <div className="h-8 w-8 rounded-[2px] bg-[#161C24] border border-[#1F2937] flex items-center justify-center text-[#D4F684] group-hover:border-[#D4F684]/50 transition-colors shrink-0">
+        <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+          <div className="h-8 w-8 rounded-xl bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#C8FF47] group-hover:bg-[#151E2C] transition-colors shrink-0">
             <Gauge className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="flex flex-col min-w-0">
-            <span className="font-display text-xl font-bold tracking-tight text-[#D4E4FA] leading-none lowercase truncate">
+          <div className="flex flex-col">
+            <span className="font-sans text-lg font-extrabold tracking-tight text-[#F1F5F9] leading-none lowercase">
               pacelog
             </span>
-            <span className="hidden min-[360px]:block font-mono text-[9px] tracking-widest text-[#8F9380] uppercase leading-none mt-0.5 truncate">
+            <span className="hidden min-[350px]:block font-mono text-[9px] tracking-[0.16em] text-[#64748B] uppercase leading-none mt-1">
               PRECISION TELEMETRY
             </span>
           </div>
         </Link>
 
-        {/* Status + Patente Discreta + Avatar */}
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          {/* Status de sincronização offline */}
+        {/* Sync + Patente Compacta + Avatar Circular */}
+        <div className="flex items-center gap-2 min-w-0">
           <SyncStatusIndicator />
 
           {user && <RankingBadgePill compact />}
 
           {user && (
-            <div className="relative" ref={dropdownRef}>
+            <div className="relative shrink-0" ref={dropdownRef}>
               <button
+                type="button"
                 onClick={() => setDropdownOpen((prev) => !prev)}
                 aria-haspopup="menu"
                 aria-expanded={dropdownOpen}
                 aria-label="Menu da conta"
-                className="flex items-center gap-1.5 p-1 rounded-[2px] hover:bg-[#161C24] transition-colors border border-transparent hover:border-[#1F2937]"
+                className="flex items-center gap-2 rounded-full p-0.5 hover:bg-[#151E2C] transition-colors cursor-pointer"
               >
-                <div className="h-7 w-7 rounded-[2px] bg-[#161C24] border border-[#D4F684]/40 flex items-center justify-center text-xs font-mono font-bold text-[#D4F684]">
+                <div className="h-8 w-8 rounded-full bg-[#151E2C] border border-white/10 flex items-center justify-center text-xs font-sans font-bold text-[#F1F5F9]">
                   {getInitials(user.name)}
                 </div>
-                <span className="hidden md:inline-block text-xs font-mono text-[#D4E4FA]">
-                  {user.name.split(' ')[0]}
-                </span>
-                <ChevronDown
-                  className={clsx(
-                    'h-3.5 w-3.5 text-[#8F9380] transition-transform duration-200',
-                    dropdownOpen && 'rotate-180'
-                  )}
-                  aria-hidden="true"
-                />
               </button>
 
-              {/* Dropdown */}
               {dropdownOpen && (
                 <div
                   role="menu"
                   aria-label="Opções da conta"
-                  className="absolute right-0 top-full mt-2 w-48 bg-[#0D1C2D] border border-[#1F2937] rounded-lg shadow-xl z-50 overflow-hidden"
+                  className="absolute right-0 top-full mt-2 w-52 bg-[#0E1520] border border-white/[0.08] rounded-2xl shadow-2xl z-50 overflow-hidden divide-y divide-white/[0.05]"
                 >
-                  <Link
-                    to="/profile"
-                    role="menuitem"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 text-sm font-mono text-[#D4E4FA] hover:bg-[#161C24] transition-colors"
-                  >
-                    <User className="h-4 w-4 text-[#8F9380]" aria-hidden="true" />
-                    Ver perfil
-                  </Link>
-                  <Link
-                    to="/gear"
-                    role="menuitem"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 text-sm font-mono text-[#D4E4FA] hover:bg-[#161C24] transition-colors"
-                  >
-                    <Wrench className="h-4 w-4 text-[#D4F684]" aria-hidden="true" />
-                    Equipamentos
-                  </Link>
-                  <Link
-                    to="/settings"
-                    role="menuitem"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 text-sm font-mono text-[#D4E4FA] hover:bg-[#161C24] transition-colors"
-                  >
-                    <Settings className="h-4 w-4 text-[#8F9380]" aria-hidden="true" />
-                    Configurações
-                  </Link>
-                  <div className="border-t border-[#1F2937]" />
-                  <button
-                    role="menuitem"
-                    onClick={() => { setDropdownOpen(false); signOut(); }}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-sm font-mono text-[#FFB4AB] hover:bg-[#1a0a0a] transition-colors"
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
-                    Sair
-                  </button>
+                  <div className="py-1">
+                    <Link
+                      to="/profile"
+                      role="menuitem"
+                      onClick={() => setDropdownOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-sans text-[#F1F5F9] hover:bg-[#151E2C] transition-colors"
+                    >
+                      <User className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
+                      Ver perfil
+                    </Link>
+                    <Link
+                      to="/gear"
+                      role="menuitem"
+                      onClick={() => setDropdownOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-sans text-[#F1F5F9] hover:bg-[#151E2C] transition-colors"
+                    >
+                      <Wrench className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
+                      Equipamentos
+                    </Link>
+                    <Link
+                      to="/settings"
+                      role="menuitem"
+                      onClick={() => setDropdownOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-sans text-[#F1F5F9] hover:bg-[#151E2C] transition-colors"
+                    >
+                      <Settings className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
+                      Configurações
+                    </Link>
+                  </div>
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        signOut();
+                      }}
+                      className="flex w-full items-center gap-3 px-4 py-2.5 text-sm font-sans text-[#FF6B4A] hover:bg-[#FF6B4A]/10 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                      Sair
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

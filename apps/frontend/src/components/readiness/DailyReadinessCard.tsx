@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   ChevronRight,
 } from 'lucide-react';
+import { clsx } from 'clsx';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -19,46 +20,49 @@ import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { readinessApi } from '../../services/readiness.api';
 import { useToast } from '../../contexts/ToastContext';
 import { useSettings } from '../../hooks/useSettings';
-import type { DailyReadinessDTO, ReadinessStatus } from '@pacelog/shared';
+import type { DailyReadinessDTO } from '@pacelog/shared';
 import { InjuryTrackerModal } from '../../features/injuries/components/InjuryTrackerModal';
 import { useInjuries } from '../../features/injuries/hooks/useInjuries';
 
 const READINESS_UPDATED_EVENT = 'pacelog:readiness-updated';
 
-const STATUS_META: Record<
-  ReadinessStatus,
-  {
-    label: string;
-    shortLabel: string;
-    badge: 'green' | 'cyan' | 'amber' | 'crimson';
-    color: string;
+function getScoreSemanticMeta(score: number): {
+  label: string;
+  shortLabel: string;
+  badge: 'lime' | 'green' | 'amber' | 'crimson';
+  color: string;
+} {
+  if (score <= 35) {
+    return {
+      label: 'Priorizar Recuperação',
+      shortLabel: 'Fadiga Alta',
+      badge: 'crimson',
+      color: '#FF6B4A',
+    };
   }
-> = {
-  prime: {
-    label: 'PICO // PRIME',
-    shortLabel: 'PICO',
+  if (score <= 65) {
+    return {
+      label: 'Atenção Moderada',
+      shortLabel: 'Moderado',
+      badge: 'amber',
+      color: '#F59E0B',
+    };
+  }
+  if (score >= 85) {
+    return {
+      label: 'Pico de Prontidão',
+      shortLabel: 'Pico',
+      badge: 'lime',
+      color: '#C8FF47',
+    };
+  }
+  return {
+    label: 'Recuperado p/ Treino',
+    shortLabel: 'Pronto',
     badge: 'green',
-    color: '#D4F684',
-  },
-  ready: {
-    label: 'PRONTO PARA TREINO',
-    shortLabel: 'PRONTO',
-    badge: 'cyan',
-    color: '#5CA9E6',
-  },
-  moderate: {
-    label: 'ATENÇÃO // MODERADO',
-    shortLabel: 'MODERADO',
-    badge: 'amber',
-    color: '#FFB800',
-  },
-  recover: {
-    label: 'PRIORIZAR RECUPERAÇÃO',
-    shortLabel: 'RECUPERAR',
-    badge: 'crimson',
-    color: '#FF6B35',
-  },
-};
+    color: '#34D399',
+  };
+}
 
 const PILL_LEVELS = [1, 2, 3, 4, 5] as const;
 const SORE_REGION_OPTIONS = [
@@ -140,6 +144,8 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
     return Math.max(15, Math.min(100, Math.round((weighted / 5) * 100)));
   }, [sleepQuality, muscleRecovery, energyLevel, focusLevel]);
 
+  const previewMeta = getScoreSemanticMeta(previewScore);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
@@ -174,17 +180,20 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
       title="Check-in de Prontidão"
       subtitle="Sono, recuperação muscular, energia e peso"
       icon={
-        <div className="w-8 h-8 rounded bg-[#5CA9E6]/15 border border-[#5CA9E6]/40 flex items-center justify-center text-[#5CA9E6]">
+        <div className="w-9 h-9 rounded-xl bg-[#34D399]/15 flex items-center justify-center text-[#34D399]">
           <HeartPulse className="h-4 w-4" />
         </div>
       }
       footer={
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-col">
-            <span className="font-mono text-[9px] uppercase tracking-wider text-[#8F9380]">
-              Score Previsto
+            <span className="font-sans text-[11px] text-[#94A3B8]">
+              Score previsto
             </span>
-            <span className="font-display text-lg font-bold text-[#D4F684]">
+            <span
+              className="font-mono text-lg font-bold leading-tight"
+              style={{ color: previewMeta.color }}
+            >
               {previewScore}%
             </span>
           </div>
@@ -195,7 +204,7 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
             <Button
               type="submit"
               form="readiness-checkin-form"
-              variant="tactile"
+              variant="primary"
               size="sm"
               isLoading={isSaving}
               leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
@@ -209,63 +218,67 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
       <form id="readiness-checkin-form" onSubmit={handleSave} className="flex flex-col gap-3.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* 1. Qualidade do Sono */}
-          <div className="p-2.5 rounded-lg bg-[#161C24] border border-[#1F2937] flex flex-col gap-1.5">
+          <div className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase text-[#C5C8B4] flex items-center gap-1">
-                <Moon className="h-3 w-3 text-[#5CA9E6]" /> Qualidade do Sono
+              <span className="font-sans text-xs font-medium text-[#CBD5E1] flex items-center gap-1.5">
+                <Moon className="h-3.5 w-3.5 text-[#94A3B8]" /> Qualidade do Sono
               </span>
-              <span className="font-mono text-[10px] font-bold text-[#5CA9E6]">
+              <span className="font-mono text-xs font-bold text-[#F1F5F9]">
                 {sleepQuality}/5
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-5 gap-1.5">
               {PILL_LEVELS.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => setSleepQuality(lvl)}
-                  className={`py-1.5 rounded font-mono text-xs font-bold border transition-colors cursor-pointer ${
+                  className={clsx(
+                    'py-2 rounded-xl font-mono text-xs font-bold transition-colors cursor-pointer',
                     sleepQuality === lvl
-                      ? 'bg-[#5CA9E6]/20 border-[#5CA9E6] text-[#D4E4FA]'
-                      : 'bg-[#0D1C2D] border-[#1F2937] text-[#8F9380] hover:text-[#C5C8B4]'
-                  }`}
+                      ? 'bg-[#C8FF47] text-[#070B11]'
+                      : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#1C2738] hover:text-[#F1F5F9]'
+                  )}
                 >
                   {lvl}
                 </button>
               ))}
             </div>
-            <span className="font-mono text-[9px] text-[#8F9380]">
+            <span className="font-sans text-[11px] text-[#64748B]">
               1 = Péssimo • 5 = Reparador
             </span>
           </div>
 
           {/* 2. Recuperação Muscular (DOMS) */}
-          <div className="p-2.5 rounded-lg bg-[#161C24] border border-[#1F2937] flex flex-col gap-1.5">
+          <div className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase text-[#C5C8B4] flex items-center gap-1">
-                <Dumbbell className="h-3 w-3 text-[#A855F7]" /> Recup. Muscular
+              <span className="font-sans text-xs font-medium text-[#CBD5E1] flex items-center gap-1.5">
+                <Dumbbell className="h-3.5 w-3.5 text-[#94A3B8]" /> Recuperação Muscular
               </span>
-              <span className="font-mono text-[10px] font-bold text-[#A855F7]">
+              <span className="font-mono text-xs font-bold text-[#F1F5F9]">
                 {muscleRecovery}/5
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-5 gap-1.5">
               {PILL_LEVELS.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => setMuscleRecovery(lvl)}
-                  className={`py-1.5 rounded font-mono text-xs font-bold border transition-colors cursor-pointer ${
+                  className={clsx(
+                    'py-2 rounded-xl font-mono text-xs font-bold transition-colors cursor-pointer',
                     muscleRecovery === lvl
-                      ? 'bg-[#A855F7]/20 border-[#A855F7] text-[#D4E4FA]'
-                      : 'bg-[#0D1C2D] border-[#1F2937] text-[#8F9380] hover:text-[#C5C8B4]'
-                  }`}
+                      ? lvl <= 2
+                        ? 'bg-[#FF6B4A] text-[#070B11]'
+                        : 'bg-[#C8FF47] text-[#070B11]'
+                      : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#1C2738] hover:text-[#F1F5F9]'
+                  )}
                 >
                   {lvl}
                 </button>
               ))}
             </div>
-            <span className="font-mono text-[9px] text-[#8F9380]">
+            <span className="font-sans text-[11px] text-[#64748B]">
               1 = Muita dor (DOMS) • 5 = 100% Solto
             </span>
             {muscleRecovery <= 2 && (
@@ -283,11 +296,12 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
                             : [...current, value]
                         )
                       }
-                      className={`rounded-full border px-2 py-1 font-mono text-[9px] transition-colors cursor-pointer ${
+                      className={clsx(
+                        'rounded-full px-2.5 py-1 font-sans text-[11px] font-medium transition-colors cursor-pointer',
                         selected
-                          ? 'border-[#FF6B35] bg-[#FF6B35]/15 text-[#FFB4AB]'
-                          : 'border-[#1F2937] bg-[#0D1C2D] text-[#8F9380]'
-                      }`}
+                          ? 'bg-[#FF6B4A]/20 text-[#FF6B4A]'
+                          : 'bg-[#0E1520] text-[#94A3B8] hover:text-[#F1F5F9]'
+                      )}
                     >
                       {label}
                     </button>
@@ -298,76 +312,78 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
           </div>
 
           {/* 3. Energia Disponível */}
-          <div className="p-2.5 rounded-lg bg-[#161C24] border border-[#1F2937] flex flex-col gap-1.5">
+          <div className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase text-[#C5C8B4] flex items-center gap-1">
-                <BatteryCharging className="h-3 w-3 text-[#D4F684]" /> Energia
+              <span className="font-sans text-xs font-medium text-[#CBD5E1] flex items-center gap-1.5">
+                <BatteryCharging className="h-3.5 w-3.5 text-[#34D399]" /> Energia
               </span>
-              <span className="font-mono text-[10px] font-bold text-[#D4F684]">
+              <span className="font-mono text-xs font-bold text-[#F1F5F9]">
                 {energyLevel}/5
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-5 gap-1.5">
               {PILL_LEVELS.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => setEnergyLevel(lvl)}
-                  className={`py-1.5 rounded font-mono text-xs font-bold border transition-colors cursor-pointer ${
+                  className={clsx(
+                    'py-2 rounded-xl font-mono text-xs font-bold transition-colors cursor-pointer',
                     energyLevel === lvl
-                      ? 'bg-[#D4F684]/20 border-[#D4F684] text-[#D4F684]'
-                      : 'bg-[#0D1C2D] border-[#1F2937] text-[#8F9380] hover:text-[#C5C8B4]'
-                  }`}
+                      ? 'bg-[#C8FF47] text-[#070B11]'
+                      : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#1C2738] hover:text-[#F1F5F9]'
+                  )}
                 >
                   {lvl}
                 </button>
               ))}
             </div>
-            <span className="font-mono text-[9px] text-[#8F9380]">
+            <span className="font-sans text-[11px] text-[#64748B]">
               1 = Exausto • 5 = Disposição total
             </span>
           </div>
 
           {/* 4. Foco / Controle de Estresse */}
-          <div className="p-2.5 rounded-lg bg-[#161C24] border border-[#1F2937] flex flex-col gap-1.5">
+          <div className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase text-[#C5C8B4] flex items-center gap-1">
-                <Brain className="h-3 w-3 text-[#FFB800]" /> Foco & Mente
+              <span className="font-sans text-xs font-medium text-[#CBD5E1] flex items-center gap-1.5">
+                <Brain className="h-3.5 w-3.5 text-[#F59E0B]" /> Foco & Mente
               </span>
-              <span className="font-mono text-[10px] font-bold text-[#FFB800]">
+              <span className="font-mono text-xs font-bold text-[#F1F5F9]">
                 {focusLevel}/5
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-5 gap-1.5">
               {PILL_LEVELS.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => setFocusLevel(lvl)}
-                  className={`py-1.5 rounded font-mono text-xs font-bold border transition-colors cursor-pointer ${
+                  className={clsx(
+                    'py-2 rounded-xl font-mono text-xs font-bold transition-colors cursor-pointer',
                     focusLevel === lvl
-                      ? 'bg-[#FFB800]/20 border-[#FFB800] text-[#D4E4FA]'
-                      : 'bg-[#0D1C2D] border-[#1F2937] text-[#8F9380] hover:text-[#C5C8B4]'
-                  }`}
+                      ? 'bg-[#C8FF47] text-[#070B11]'
+                      : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#1C2738] hover:text-[#F1F5F9]'
+                  )}
                 >
                   {lvl}
                 </button>
               ))}
             </div>
-            <span className="font-mono text-[9px] text-[#8F9380]">
-              1 = Estressado • 5 = Focado/Calmo
+            <span className="font-sans text-[11px] text-[#64748B]">
+              1 = Estressado • 5 = Focado e calmo
             </span>
           </div>
         </div>
 
         {/* Horas de Sono + Peso Corporal */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[#161C24] border border-[#1F2937]">
+          <div className="flex flex-col gap-1.5 p-3.5 rounded-2xl bg-[#151E2C]">
             <label
               htmlFor="readiness-sleep-hours"
-              className="font-mono text-[10px] uppercase text-[#8F9380]"
+              className="font-sans text-xs font-medium text-[#94A3B8]"
             >
-              Horas de Sono (Opc)
+              Horas de Sono (opc.)
             </label>
             <input
               id="readiness-sleep-hours"
@@ -375,19 +391,19 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
               step="0.5"
               min="0"
               max="24"
-              placeholder="Ex: 7.5"
+              placeholder="7.5"
               value={sleepHours}
               onChange={(e) => setSleepHours(e.target.value)}
-              className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-1.5 outline-none"
+              className="w-full bg-[#0E1520] border border-white/[0.06] focus:border-[#C8FF47]/60 text-[#F1F5F9] font-mono text-sm rounded-xl px-3 py-2 outline-none"
             />
           </div>
 
-          <div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[#161C24] border border-[#1F2937]">
+          <div className="flex flex-col gap-1.5 p-3.5 rounded-2xl bg-[#151E2C]">
             <label
               htmlFor="readiness-body-weight"
-              className="font-mono text-[10px] uppercase text-[#8F9380]"
+              className="font-sans text-xs font-medium text-[#94A3B8]"
             >
-              Peso Corporal kg (Opc)
+              Peso Corporal kg (opc.)
             </label>
             <input
               id="readiness-body-weight"
@@ -395,10 +411,10 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
               step="0.1"
               min="30"
               max="250"
-              placeholder="Ex: 78.5"
+              placeholder="78.5"
               value={bodyWeightKg}
               onChange={(e) => setBodyWeightKg(e.target.value)}
-              className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-1.5 outline-none"
+              className="w-full bg-[#0E1520] border border-white/[0.06] focus:border-[#C8FF47]/60 text-[#F1F5F9] font-mono text-sm rounded-xl px-3 py-2 outline-none"
             />
           </div>
         </div>
@@ -459,81 +475,92 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
   if (isLoading) {
     return (
       <div
-        className={`${
-          compact ? 'h-11 px-3.5 rounded-full' : 'p-5 rounded-xl'
-        } bg-[#0D1C2D] border border-[#1F2937] animate-pulse flex items-center`}
+        className={clsx(
+          compact ? 'h-10 px-3.5 rounded-full' : 'p-5 rounded-2xl',
+          'bg-[#0E1520] border border-white/[0.06] animate-pulse flex items-center'
+        )}
       >
-        <div className="h-3.5 w-40 bg-[#1F2937] rounded" />
+        <div className="h-3.5 w-36 bg-[#151E2C] rounded-full" />
       </div>
     );
   }
 
   const activeStatusMeta = todayEntry
-    ? STATUS_META[todayEntry.readinessStatus] || STATUS_META.ready
-    : STATUS_META.ready;
+    ? getScoreSemanticMeta(todayEntry.readinessScore)
+    : getScoreSemanticMeta(80);
 
   if (compact) {
+    const sleepLabel = todayEntry?.sleepHours
+      ? `${todayEntry.sleepHours}h`
+      : todayEntry
+        ? `Sono ${todayEntry.sleepQuality}/5`
+        : null;
+    const weightVal = todayEntry?.bodyWeightKg ?? todayEntry?.weightKg;
+    const weightLabel = weightVal != null ? formatWeight(weightVal, 1) : null;
+
     return (
       <>
-        <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-full bg-[#0D1C2D] border border-[#1F2937] hover:border-[#5CA9E6]/40 transition-colors">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          {/* Pílula compacta de Prontidão à esquerda (score% • sono • peso) */}
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+            aria-label={todayEntry ? 'Atualizar prontidão diária' : 'Registrar prontidão diária'}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] transition-colors min-w-0 cursor-pointer group"
           >
             <HeartPulse
               className="h-4 w-4 shrink-0"
-              style={{ color: todayEntry ? activeStatusMeta.color : '#5CA9E6' }}
+              style={{ color: todayEntry ? activeStatusMeta.color : '#34D399' }}
             />
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380] shrink-0">
-              Prontidão
-            </span>
 
             {todayEntry ? (
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0 font-mono text-xs">
                 <span
-                  className="font-display text-base font-bold leading-none shrink-0"
+                  className="font-bold leading-none shrink-0"
                   style={{ color: activeStatusMeta.color }}
                 >
                   {todayEntry.readinessScore}%
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#C5C8B4] truncate">
-                  {activeStatusMeta.shortLabel}
-                </span>
+                {sleepLabel && (
+                  <>
+                    <span className="text-[#64748B]">•</span>
+                    <span className="text-[#CBD5E1] shrink-0">{sleepLabel}</span>
+                  </>
+                )}
+                {weightLabel && (
+                  <>
+                    <span className="text-[#64748B] hidden min-[370px]:inline">•</span>
+                    <span className="text-[#94A3B8] truncate hidden min-[370px]:inline">
+                      {weightLabel}
+                    </span>
+                  </>
+                )}
               </div>
             ) : (
-              <span className="font-mono text-[11px] font-bold text-[#D4F684] truncate">
-                Check-in do dia
+              <span className="font-sans text-xs font-medium text-[#CBD5E1] group-hover:text-white truncate">
+                Prontidão • Check-in do dia
               </span>
             )}
+
+            <ChevronRight className="h-3.5 w-3.5 text-[#64748B] group-hover:text-[#F1F5F9] shrink-0" />
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Micro-indicador de lesão ativa */}
-            {activeInjuries.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowInjuryModal(true)}
-                title="Dor / lesão ativa registrada"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF6B35]/15 border border-[#FF6B35]/40 font-mono text-[9px] font-bold uppercase text-[#FF6B35] hover:bg-[#FF6B35]/25 transition-colors cursor-pointer"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B35] animate-pulse" />
-                <span>
-                  {activeInjuries.length} {activeInjuries.length === 1 ? 'lesão' : 'lesões'}
-                </span>
-              </button>
-            )}
-
+          {/* Micro-badge clicável de dor/lesão ativa em coral à direita (quando existir) */}
+          {activeInjuries.length > 0 && (
             <button
               type="button"
-              onClick={() => setIsModalOpen(true)}
-              aria-label={todayEntry ? 'Atualizar prontidão' : 'Registrar prontidão'}
-              className="inline-flex items-center gap-0.5 font-mono text-[10px] uppercase text-[#8F9380] hover:text-[#D4E4FA] cursor-pointer"
+              onClick={() => setShowInjuryModal(true)}
+              title="Dor ou lesão ativa registrada"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#FF6B4A]/14 hover:bg-[#FF6B4A]/22 text-[#FF6B4A] transition-colors shrink-0 cursor-pointer"
             >
-              <span>{todayEntry ? 'Editar' : 'Abrir'}</span>
-              <ChevronRight className="h-3 w-3" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B4A] animate-pulse shrink-0" />
+              <span className="font-sans text-xs font-semibold">
+                {activeInjuries.length === 1
+                  ? activeInjuries[0].region.replaceAll('_', ' ')
+                  : `${activeInjuries.length} dores`}
+              </span>
             </button>
-          </div>
+          )}
         </div>
 
         <DailyReadinessModal
@@ -549,25 +576,25 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
 
   return (
     <>
-      <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4">
-        <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[4px] bg-[#5CA9E6]/10 border border-[#5CA9E6]/30 flex items-center justify-center text-[#5CA9E6]">
+      <Card className="p-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between border-b border-white/[0.05] pb-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#151E2C] flex items-center justify-center text-[#34D399]">
               <HeartPulse className="h-4 w-4" />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
-                <h2 className="font-mono text-xs font-bold text-[#D4E4FA] uppercase tracking-widest">
+                <h2 className="font-sans text-sm font-semibold text-[#F1F5F9]">
                   Prontidão de hoje
                 </h2>
                 {todayEntry && (
                   <Badge variant={activeStatusMeta.badge} size="sm">
-                    {todayEntry.readinessScore}% • {activeStatusMeta.label}
+                    {todayEntry.readinessScore}% • {activeStatusMeta.shortLabel}
                   </Badge>
                 )}
               </div>
-              <span className="font-mono text-[10px] text-[#8F9380]">
-                Check-in fisiológico rápido integrado à IA
+              <span className="font-sans text-xs text-[#94A3B8]">
+                Check-in fisiológico rápido integrado à prescrição
               </span>
             </div>
           </div>
@@ -575,7 +602,7 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="font-mono text-[10px] uppercase tracking-wider text-[#D4F684] hover:underline flex items-center gap-1 cursor-pointer"
+            className="font-sans text-xs font-semibold text-[#C8FF47] hover:underline flex items-center gap-1 cursor-pointer"
           >
             <Edit3 className="h-3.5 w-3.5" />
             {todayEntry ? 'Atualizar' : 'Registrar'}
@@ -585,42 +612,42 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
         {todayEntry ? (
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div className="p-3 rounded bg-[#161C24] border border-[#1F2937] flex flex-col justify-between">
-                <span className="font-mono text-[9px] uppercase text-[#8F9380]">SCORE DO DIA</span>
+              <div className="p-3 rounded-xl bg-[#151E2C] flex flex-col justify-between">
+                <span className="font-sans text-[11px] text-[#94A3B8]">Score</span>
                 <span
-                  className="font-display text-2xl font-bold mt-1"
+                  className="font-mono text-2xl font-bold mt-1"
                   style={{ color: activeStatusMeta.color }}
                 >
                   {todayEntry.readinessScore}%
                 </span>
               </div>
 
-              <div className="p-3 rounded bg-[#161C24] border border-[#1F2937] flex flex-col justify-between">
-                <span className="font-mono text-[9px] uppercase text-[#8F9380] flex items-center gap-1">
-                  <Moon className="h-3 w-3 text-[#5CA9E6]" /> Sono
+              <div className="p-3 rounded-xl bg-[#151E2C] flex flex-col justify-between">
+                <span className="font-sans text-[11px] text-[#94A3B8] flex items-center gap-1">
+                  <Moon className="h-3 w-3" /> Sono
                 </span>
-                <span className="font-display text-lg font-bold text-[#D4E4FA] mt-1">
+                <span className="font-mono text-lg font-bold text-[#F1F5F9] mt-1">
                   {todayEntry.sleepQuality}/5
                   {todayEntry.sleepHours ? (
-                    <span className="font-mono text-[10px] text-[#8F9380] ml-1">
+                    <span className="font-mono text-xs text-[#94A3B8] ml-1">
                       ({todayEntry.sleepHours}h)
                     </span>
                   ) : null}
                 </span>
               </div>
 
-              <div className="p-3 rounded bg-[#161C24] border border-[#1F2937] flex flex-col justify-between">
-                <span className="font-mono text-[9px] uppercase text-[#8F9380] flex items-center gap-1">
-                  <Dumbbell className="h-3 w-3 text-[#A855F7]" /> Músculos
+              <div className="p-3 rounded-xl bg-[#151E2C] flex flex-col justify-between">
+                <span className="font-sans text-[11px] text-[#94A3B8] flex items-center gap-1">
+                  <Dumbbell className="h-3 w-3" /> Músculos
                 </span>
-                <span className="font-display text-lg font-bold text-[#D4E4FA] mt-1">
+                <span className="font-mono text-lg font-bold text-[#F1F5F9] mt-1">
                   {todayEntry.muscleRecovery}/5
                 </span>
                 {todayEntry.muscleRecovery <= 2 && (
                   <button
                     type="button"
                     onClick={() => setShowInjuryModal(true)}
-                    className="mt-2 text-left font-mono text-[9px] uppercase text-[#FF6B35] flex items-center gap-1"
+                    className="mt-1.5 text-left font-sans text-[11px] font-semibold text-[#FF6B4A] flex items-center gap-1 cursor-pointer"
                   >
                     <AlertTriangle className="h-3 w-3" />
                     Vincular dor
@@ -628,38 +655,37 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
                 )}
               </div>
 
-              <div className="p-3 rounded bg-[#161C24] border border-[#1F2937] flex flex-col justify-between">
-                <span className="font-mono text-[9px] uppercase text-[#8F9380] flex items-center gap-1">
-                  <BatteryCharging className="h-3 w-3 text-[#D4F684]" /> Energia
+              <div className="p-3 rounded-xl bg-[#151E2C] flex flex-col justify-between">
+                <span className="font-sans text-[11px] text-[#94A3B8] flex items-center gap-1">
+                  <BatteryCharging className="h-3 w-3 text-[#34D399]" /> Energia
                 </span>
-                <span className="font-display text-lg font-bold text-[#D4E4FA] mt-1">
+                <span className="font-mono text-lg font-bold text-[#F1F5F9] mt-1">
                   {todayEntry.energyLevel}/5
                 </span>
               </div>
 
-              <div className="p-3 rounded bg-[#161C24] border border-[#1F2937] flex flex-col justify-between">
-                <span className="font-mono text-[9px] uppercase text-[#8F9380] flex items-center gap-1">
-                  <Scale className="h-3 w-3 text-[#FFB800]" /> Peso / Foco
+              <div className="p-3 rounded-xl bg-[#151E2C] flex flex-col justify-between">
+                <span className="font-sans text-[11px] text-[#94A3B8] flex items-center gap-1">
+                  <Scale className="h-3 w-3" /> Peso / Foco
                 </span>
-                <span className="font-display text-lg font-bold text-[#D4E4FA] mt-1">
+                <span className="font-mono text-lg font-bold text-[#F1F5F9] mt-1">
                   {todayEntry.bodyWeightKg
                     ? formatWeight(todayEntry.bodyWeightKg, 1)
-                    : `Foco ${todayEntry.focusLevel}/5`}
+                    : `${todayEntry.focusLevel}/5`}
                 </span>
               </div>
             </div>
 
-            <div className="p-3 rounded bg-[#161C24]/90 border border-[#1F2937] flex items-start justify-between gap-3">
+            <div className="p-3.5 rounded-xl bg-[#151E2C] flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 <Sparkles
-                  className="h-4 w-4 shrink-0 mt-0.5"
-                  style={{ color: activeStatusMeta.color }}
+                  className="h-4 w-4 shrink-0 mt-0.5 text-[#9B7BFF]"
                 />
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-[9px] uppercase tracking-widest text-[#8F9380]">
-                    DIRETRIZ TÁTICA DO DIA
+                  <span className="font-sans text-[11px] font-semibold text-[#94A3B8]">
+                    Diretriz tática do dia
                   </span>
-                  <p className="text-xs text-[#C5C8B4] leading-relaxed">
+                  <p className="font-sans text-xs text-[#CBD5E1] leading-relaxed">
                     {todayEntry.recommendation}
                   </p>
                 </div>
@@ -667,8 +693,8 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
 
               {history.length > 1 && (
                 <div className="hidden sm:flex flex-col items-end shrink-0 gap-1">
-                  <span className="font-mono text-[9px] uppercase text-[#8F9380]">
-                    ÚLTIMOS DIAS
+                  <span className="font-mono text-[9px] uppercase text-[#64748B]">
+                    7 DIAS
                   </span>
                   <div className="flex items-end gap-1 h-7">
                     {[...history]
@@ -676,18 +702,11 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
                       .slice(-7)
                       .map((h) => {
                         const heightPct = Math.max(25, h.readinessScore);
-                        const barColor =
-                          h.readinessScore >= 80
-                            ? '#D4F684'
-                            : h.readinessScore >= 65
-                            ? '#5CA9E6'
-                            : h.readinessScore >= 48
-                            ? '#FFB800'
-                            : '#FF6B35';
+                        const barColor = getScoreSemanticMeta(h.readinessScore).color;
                         return (
                           <div
                             key={h.dateKey}
-                            className="w-2 rounded-t-[1px]"
+                            className="w-2 rounded-t-sm"
                             style={{
                               height: `${Math.round((heightPct / 100) * 28)}px`,
                               backgroundColor: barColor,
@@ -702,13 +721,13 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-3 p-3 rounded bg-[#161C24] border border-dashed border-[#1F2937]">
-            <span className="font-mono text-xs text-[#8F9380]">
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#151E2C]">
+            <span className="font-sans text-xs text-[#94A3B8]">
               Nenhum check-in registrado hoje.
             </span>
             <Button
               type="button"
-              variant="tactile"
+              variant="primary"
               size="sm"
               onClick={() => setIsModalOpen(true)}
             >

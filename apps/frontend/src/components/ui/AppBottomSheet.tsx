@@ -82,57 +82,58 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-[6px] p-0 sm:p-4"
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <div
         onClick={(event) => event.stopPropagation()}
         className={clsx(
-          'w-full max-h-[90dvh] flex flex-col bg-[#0D1C2D] border-t sm:border border-[#1F2937] rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden',
+          'w-full max-h-[88dvh] flex flex-col rounded-t-[28px] sm:rounded-[24px] bg-[#0E1520] border-t sm:border border-white/[0.06] shadow-2xl overflow-hidden',
           maxWidthClassName
         )}
       >
-        {/* Indicador de arraste mobile */}
-        <div className="flex justify-center pt-2.5 pb-0.5 sm:hidden shrink-0 bg-[#0B1521]">
-          <div className="w-10 h-1 rounded-full bg-[#1F2937]" />
+        {/* Zona 1: Handle + Cabeçalho Fixo */}
+        <div className="shrink-0 border-b border-white/[0.06] bg-[#0E1520]">
+          <div className="flex justify-center pt-3 pb-1 sm:hidden">
+            <div className="w-10 h-1 rounded-full bg-white/15" />
+          </div>
+
+          <header className="flex items-center justify-between gap-3 px-5 py-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              {icon && <div className="shrink-0">{icon}</div>}
+              <div className="min-w-0">
+                <h2
+                  id={titleId}
+                  className="font-sans text-base font-bold text-[#F1F5F9] tracking-tight truncate"
+                >
+                  {title}
+                </h2>
+                {subtitle && (
+                  <p className="font-sans text-xs text-[#94A3B8] truncate mt-0.5">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {headerActions}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={closeLabel}
+                className="p-2 rounded-full text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#151E2C] transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </header>
         </div>
 
-        {/* Cabeçalho fixo */}
-        <header className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-[#1F2937] bg-[#0B1521]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {icon && <div className="shrink-0">{icon}</div>}
-            <div className="min-w-0">
-              <h2
-                id={titleId}
-                className="font-display text-sm sm:text-base font-bold text-[#D4E4FA] uppercase tracking-wider truncate"
-              >
-                {title}
-              </h2>
-              {subtitle && (
-                <p className="font-mono text-[10px] text-[#8F9380] uppercase tracking-wider truncate mt-0.5">
-                  {subtitle}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {headerActions}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={closeLabel}
-              className="p-1.5 rounded-lg text-[#8F9380] hover:text-[#D4E4FA] hover:bg-[#161C24] transition-colors cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </header>
-
-        {/* Corpo rolável */}
+        {/* Zona 2: Corpo Rolável */}
         <div
           className={clsx(
-            'flex-1 overflow-y-auto p-4 sm:p-5',
+            'flex-1 overflow-y-auto p-5',
             !footer && 'pb-safe',
             bodyClassName
           )}
@@ -140,9 +141,9 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
           {children}
         </div>
 
-        {/* Rodapé fixo opcional */}
+        {/* Zona 3: Rodapé Fixo Opcional */}
         {footer && (
-          <footer className="shrink-0 border-t border-[#1F2937] bg-[#0B1521] px-4 sm:px-5 py-3 pb-safe">
+          <footer className="shrink-0 border-t border-white/[0.06] bg-[#0E1520] px-5 py-3.5 pb-safe">
             {footer}
           </footer>
         )}

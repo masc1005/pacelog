@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Plus,
 } from 'lucide-react';
+import { clsx } from 'clsx';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { DailyReadinessModal } from '../readiness/DailyReadinessCard';
 import { InjuryTrackerModal } from '../../features/injuries/components/InjuryTrackerModal';
@@ -33,20 +34,24 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
       title: activeStrengthSession ? 'Retomar Musculação' : 'Iniciar Musculação',
       description: activeStrengthSession
         ? 'Continuar sessão de força em andamento'
-        : 'Treino livre, minhas fichas ou IA Personal',
+        : 'Treino livre, minhas fichas ou montagem com IA',
       icon: Dumbbell,
-      color: '#A855F7',
+      highlight: true,
+      iconColor: '#C8FF47',
+      iconBg: 'rgba(200, 255, 71, 0.14)',
       onSelect: () => {
         onClose();
-        navigate(activeStrengthSession ? '/strength/active' : '/strength');
+        navigate(activeStrengthSession ? '/strength/active' : '/sessions?tab=strength');
       },
     },
     {
       key: 'sport-session',
       title: 'Registrar Sessão Esportiva',
-      description: 'Corrida, Boxe, Jiu-Jitsu, Futebol, Futevôlei, Bike ou Natação',
+      description: 'Corrida, Boxe, Jiu-Jitsu, Futebol, Futevôlei, Ciclismo ou Natação',
       icon: Activity,
-      color: '#D4F684',
+      highlight: false,
+      iconColor: '#F1F5F9',
+      iconBg: 'rgba(255, 255, 255, 0.06)',
       onSelect: () => {
         onClose();
         navigate('/sessions/new');
@@ -54,10 +59,12 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
     },
     {
       key: 'readiness',
-      title: 'Registrar Prontidão',
+      title: 'Registrar Prontidão Diária',
       description: 'Check-in rápido de sono, recuperação muscular, energia e peso',
       icon: HeartPulse,
-      color: '#5CA9E6',
+      highlight: false,
+      iconColor: '#34D399',
+      iconBg: 'rgba(52, 211, 153, 0.14)',
       onSelect: () => {
         onClose();
         setReadinessOpen(true);
@@ -65,10 +72,12 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
     },
     {
       key: 'injury',
-      title: 'Reportar Dor / Lesão',
+      title: 'Reportar Dor ou Lesão',
       description: 'Mapear desconforto articular ou sobrecarga para ajuste de carga',
       icon: AlertTriangle,
-      color: '#FF6B35',
+      highlight: false,
+      iconColor: '#FF6B4A',
+      iconBg: 'rgba(255, 107, 74, 0.14)',
       onSelect: () => {
         onClose();
         setInjuryOpen(true);
@@ -84,12 +93,12 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
         title="Central de Registro"
         subtitle="Selecione uma ação rápida"
         icon={
-          <div className="w-8 h-8 rounded bg-[#D4F684]/15 border border-[#D4F684]/40 flex items-center justify-center text-[#D4F684]">
-            <Plus className="h-4 w-4" />
+          <div className="w-9 h-9 rounded-xl bg-[#C8FF47]/15 flex items-center justify-center text-[#C8FF47]">
+            <Plus className="h-4 w-4" strokeWidth={2.5} />
           </div>
         }
       >
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           {actions.map((action) => {
             const Icon = action.icon;
             return (
@@ -97,28 +106,40 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
                 key={action.key}
                 type="button"
                 onClick={action.onSelect}
-                className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#161C24] border border-[#1F2937] hover:border-[#454839] active:bg-[#1C2B3C] transition-all text-left group cursor-pointer"
+                className={clsx(
+                  'flex items-center justify-between gap-3.5 p-4 rounded-2xl transition-all text-left group cursor-pointer',
+                  action.highlight
+                    ? 'bg-[#C8FF47]/[0.08] hover:bg-[#C8FF47]/[0.12] border border-[#C8FF47]/25'
+                    : 'bg-[#151E2C] hover:bg-[#1C2738] border border-transparent'
+                )}
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: `${action.color}18`,
-                      border: `1px solid ${action.color}40`,
-                    }}
+                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: action.iconBg }}
                   >
-                    <Icon className="h-5 w-5" style={{ color: action.color }} />
+                    <Icon className="h-5 w-5" style={{ color: action.iconColor }} />
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase tracking-wide group-hover:text-white truncate">
+                    <span
+                      className={clsx(
+                        'font-sans text-sm font-semibold tracking-tight truncate',
+                        action.highlight ? 'text-[#C8FF47]' : 'text-[#F1F5F9]'
+                      )}
+                    >
                       {action.title}
                     </span>
-                    <span className="font-mono text-[10px] text-[#8F9380] mt-0.5 line-clamp-1">
+                    <span className="font-sans text-xs text-[#94A3B8] mt-0.5 line-clamp-1">
                       {action.description}
                     </span>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 text-[#8F9380] group-hover:text-[#D4E4FA] shrink-0" />
+                <ChevronRight
+                  className={clsx(
+                    'h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5',
+                    action.highlight ? 'text-[#C8FF47]' : 'text-[#64748B] group-hover:text-[#F1F5F9]'
+                  )}
+                />
               </button>
             );
           })}

@@ -10,13 +10,13 @@ export interface RankingBadgePillProps {
   /** Se informado, renderiza diretamente sem depender do hook */
   tier?: RankingTier;
   points?: number;
-  /** Modo ultra-compacto para o Header e cabeçalhos mobile */
+  /** Modo compacto para o Header e cabeçalhos mobile */
   compact?: boolean;
   className?: string;
 }
 
 /**
- * Micro-pílula técnica discreta (`NV {level} • {title}`) que abre `/progress?tab=rank`.
+ * Pílula técnica discreta (`NV {level} • {title}`) clicável levando para `/progress?tab=rank`.
  */
 export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
   tier: tierProp,
@@ -33,27 +33,22 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
       <div
         aria-hidden="true"
         className={clsx(
-          'h-7 rounded-full bg-[#161C24] border border-[#1F2937] animate-pulse shrink-0',
-          compact ? 'w-16 sm:w-24' : 'w-24',
+          'h-7 rounded-full bg-[#0E1520] border border-white/[0.06] animate-pulse shrink-0',
+          compact ? 'w-24' : 'w-32',
           className
         )}
       />
     );
   }
 
-  const displayTitle =
-    compact && resolvedTier.title.length > 16 ? resolvedTier.shortLabel : resolvedTier.title;
-
   return (
     <Link
       to="/progress?tab=rank"
       title={`NV ${resolvedTier.level} • ${resolvedTier.title} (${resolvedPoints.toLocaleString('pt-BR')} pts) — Ver Ranking`}
       aria-label={`Patente atual Nível ${resolvedTier.level} ${resolvedTier.title}, ${resolvedPoints} pontos. Abrir aba de Rank`}
-      style={{
-        borderColor: `${resolvedTier.accentColor}55`,
-      }}
       className={clsx(
-        'inline-flex items-center gap-1.5 rounded-full bg-[#121922] hover:bg-[#161F2B] border px-2 sm:px-2.5 py-1 transition-all shrink-0 whitespace-nowrap group',
+        'inline-flex items-center gap-1.5 rounded-full bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] px-2.5 py-1 transition-all min-w-0 group',
+        compact ? 'max-w-[140px] shrink' : 'shrink-0',
         className
       )}
     >
@@ -69,13 +64,8 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
       >
         NV {resolvedTier.level}
       </span>
-      <span
-        className={clsx(
-          'font-mono text-[10px] text-[#C5C8B4] group-hover:text-[#D4E4FA] uppercase tracking-wide leading-none truncate',
-          compact ? 'hidden sm:inline max-w-[120px]' : 'max-w-[140px]'
-        )}
-      >
-        • {displayTitle}
+      <span className="font-sans text-[11px] font-medium text-[#94A3B8] group-hover:text-[#F1F5F9] leading-none truncate max-w-[140px]">
+        • {resolvedTier.title}
       </span>
     </Link>
   );
