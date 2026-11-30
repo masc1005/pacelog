@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 
 import { Header } from './Header';
@@ -14,6 +14,20 @@ const DESKTOP_NAV = [
   { to: '/progress', label: 'Progresso', icon: ChartNoAxesCombined, end: false },
   { to: '/profile', label: 'Perfil', icon: CircleUserRound, end: false },
 ];
+
+const OutletModuleLoader: React.FC = () => (
+  <div
+    className="flex flex-col items-center justify-center min-h-[50vh] w-full gap-3 p-8"
+    aria-busy="true"
+  >
+    <div className="w-9 h-9 rounded-lg bg-[#A855F7]/10 border border-[#A855F7]/30 flex items-center justify-center animate-pulse">
+      <div className="w-3.5 h-3.5 rounded-full bg-[#A855F7]" />
+    </div>
+    <span className="font-mono text-xs text-[#8F9380] uppercase tracking-widest animate-pulse">
+      Carregando módulo…
+    </span>
+  </div>
+);
 
 export const MainLayout: React.FC = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -34,11 +48,11 @@ export const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh bg-[#08090C] text-white flex flex-col font-sans selection:bg-[#D4F684]/30 selection:text-[#D4F684]">
+    <div className="flex-1 min-h-dvh bg-[#0B1117] text-white flex flex-col font-sans selection:bg-[#D4F684]/30 selection:text-[#D4F684]">
       <Header onOpenSessionCreator={() => setSheetOpen(true)} />
 
       {/* Desktop Sub-Nav */}
-      <div className="hidden md:block border-b border-[#1E232E]/60 bg-[#0E1117]/50 backdrop-blur-sm px-8">
+      <div className="hidden md:block border-b border-[#1F2937] bg-[#0B1117]/90 backdrop-blur-sm px-8">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <nav className="flex items-center gap-1" aria-label="Navegação principal">
             {DESKTOP_NAV.map((item) => {
@@ -78,8 +92,10 @@ export const MainLayout: React.FC = () => {
       </div>
 
       {/* Conteúdo da página com espaçamento inferior seguro centralizado */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-24 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-12 animate-fadeIn">
-        <Outlet />
+      <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-24 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-12 animate-fadeIn">
+        <Suspense fallback={<OutletModuleLoader />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* Widget flutuante de treino ativo em segundo plano */}

@@ -8,7 +8,7 @@ export const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ child
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#08090C] flex flex-col items-center justify-center gap-4 text-white font-mono">
+      <div className="flex-1 min-h-dvh bg-[#0B1117] flex flex-col items-center justify-center gap-4 text-white font-mono pb-[env(safe-area-inset-bottom,0px)]">
         <Loader2 className="h-8 w-8 animate-spin text-[#00F0FF]" />
       </div>
     );

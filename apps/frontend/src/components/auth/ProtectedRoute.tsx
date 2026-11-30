@@ -14,7 +14,7 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
   // Enquanto a sessão está sendo validada online e há token/cache, exibir loader tático
   if (isLoading && (hasToken || hasCachedUser)) {
     return (
-      <div className="min-h-screen bg-[#08090C] flex flex-col items-center justify-center gap-4 text-white font-mono">
+      <div className="flex-1 min-h-dvh bg-[#0B1117] flex flex-col items-center justify-center gap-4 text-white font-mono pb-[env(safe-area-inset-bottom,0px)]">
         <div className="relative flex items-center justify-center">
           <Loader2 className="h-10 w-10 animate-spin text-[#00F0FF]" />
           <div className="absolute inset-0 rounded-full blur-md bg-[#00F0FF]/30" />
@@ -28,7 +28,7 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#08090C] flex flex-col items-center justify-center gap-4 text-white font-mono">
+      <div className="flex-1 min-h-dvh bg-[#0B1117] flex flex-col items-center justify-center gap-4 text-white font-mono pb-[env(safe-area-inset-bottom,0px)]">
         <div className="relative flex items-center justify-center">
           <Loader2 className="h-10 w-10 animate-spin text-[#00F0FF]" />
           <div className="absolute inset-0 rounded-full blur-md bg-[#00F0FF]/30" />

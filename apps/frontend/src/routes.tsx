@@ -116,7 +116,7 @@ const SettingsPage = React.lazy(() =>
 
 const TacticalPageLoader: React.FC = () => (
   <div
-    className="flex flex-col items-center justify-center min-h-[50vh] w-full gap-3 p-8"
+    className="flex flex-col items-center justify-center min-h-dvh w-full bg-[#0B1117] gap-3 p-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))]"
     aria-busy="true"
   >
     <div className="w-9 h-9 rounded-lg bg-[#A855F7]/10 border border-[#A855F7]/30 flex items-center justify-center animate-pulse">
