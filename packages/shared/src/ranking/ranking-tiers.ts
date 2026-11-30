@@ -17,7 +17,7 @@ export const RANK_UNIVERSE_LABELS: Record<RankUniverse, string> = {
 /**
  * Escada hardcore de 25 patamares com curva exponencial inspirada em universos de anime
  * (Base, Attack on Titan, Naruto, Cavaleiros do Zodíaco e Dragon Ball),
- * alinhada à paleta escura PRECISION TELEMETRY.
+ * alinhada à paleta escura PRECISION TELEMETRY v2.
  */
 export const RANKING_TIERS: readonly RankingTier[] = [
   {
@@ -118,7 +118,7 @@ export const RANKING_TIERS: readonly RankingTier[] = [
     tagline: 'Elite operacional com domínio de múltiplas frentes',
     minPoints: 5200,
     maxPoints: 6599,
-    accentColor: '#A855F7',
+    accentColor: '#9B7BFF',
   },
   {
     level: 11,
@@ -168,7 +168,7 @@ export const RANKING_TIERS: readonly RankingTier[] = [
     tagline: 'Energia quase inesgotável e aderência pesada de longo prazo',
     minPoints: 15300,
     maxPoints: 18499,
-    accentColor: '#FF6B35',
+    accentColor: '#FF6B4A',
   },
   {
     level: 16,
@@ -268,7 +268,7 @@ export const RANKING_TIERS: readonly RankingTier[] = [
     tagline: 'Topo absoluto — o corpo executa em perfeição automática',
     minPoints: 86000,
     maxPoints: null,
-    accentColor: '#D4F684',
+    accentColor: '#C8FF47',
   },
 ] as const;
 
