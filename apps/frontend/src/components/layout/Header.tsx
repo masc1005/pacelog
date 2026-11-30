@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Gauge, User, Settings, LogOut, ChevronDown, Wrench } from 'lucide-react';
 import { clsx } from 'clsx';
 import { SyncStatusIndicator } from '../../pwa/components/SyncStatusIndicator';
+import { RankingBadgePill } from '../../features/ranking/components/RankingBadgePill';
 
 interface HeaderProps {
   onOpenSessionCreator?: () => void;
@@ -48,9 +49,9 @@ export const Header: React.FC<HeaderProps> = () => {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[#0B1117]/95 backdrop-blur-md border-b border-[#1F2937] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 transition-all">
-      <div className="max-w-6xl mx-auto flex items-center justify-between">
+      <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
         {/* Brand */}
-        <Link to="/" className="flex items-center gap-3 group">
+        <Link to="/" className="flex items-center gap-3 group shrink-0">
           <div className="h-8 w-8 rounded-[2px] bg-[#161C24] border border-[#1F2937] flex items-center justify-center text-[#D4F684] group-hover:border-[#D4F684]/50 transition-colors">
             <Gauge className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -64,10 +65,12 @@ export const Header: React.FC<HeaderProps> = () => {
           </div>
         </Link>
 
-        {/* Status + Avatar */}
-        <div className="flex items-center gap-4">
+        {/* Status + Patente Discreta + Avatar */}
+        <div className="flex items-center gap-2.5 sm:gap-3">
           {/* Status de sincronização offline */}
           <SyncStatusIndicator />
+
+          {user && <RankingBadgePill compact />}
 
           {user && (
             <div className="relative" ref={dropdownRef}>
