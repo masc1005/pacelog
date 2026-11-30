@@ -1,0 +1,16 @@
+import type { Request, Response, NextFunction } from 'express';
+import { rankingService } from './ranking.service.js';
+
+export class RankingController {
+  async getSummary(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const bypassCache = req.query.refresh === 'true' || req.query.refresh === '1';
+      const summary = await rankingService.getUserRanking(req.userId!, { bypassCache });
+      res.status(200).json(summary);
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+
+export const rankingController = new RankingController();

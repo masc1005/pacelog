@@ -23,6 +23,7 @@ import { scheduleRoutes } from './modules/schedule/schedule.routes.js';
 import { readinessRoutes } from './modules/readiness/readiness.routes.js';
 import { physiqueRoutes } from './modules/physique/physique.routes.js';
 import { injuryRoutes } from './modules/injuries/injury.routes.js';
+import { rankingRoutes } from './modules/ranking/ranking.routes.js';
 
 export const app = express();
 app.set('trust proxy', 1);
@@ -109,6 +110,7 @@ app.use('/api/schedule', scheduleRoutes);
 app.use('/api/readiness', readinessRoutes);
 app.use('/api/physique', physiqueRoutes);
 app.use('/api/injuries', injuryRoutes);
+app.use('/api/ranking', rankingRoutes);
 
 // Health check e Keep-Alive para Render, Railway, Docker e monitoramento
 const healthHandler = (_req: express.Request, res: express.Response) => {
