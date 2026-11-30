@@ -3,6 +3,7 @@ import { apiClient, ApiError } from '../lib/api';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import { enqueueOperation } from '../pwa/services/syncQueue.service';
+import { invalidateFrontendRankingCache } from '../features/ranking/hooks/useRankingSummary';
 import type {
   UserSettingsDTO,
   TrainingReminder,
@@ -137,6 +138,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       setSettings(updated);
       localStorage.setItem(LOCAL_STORAGE_SETTINGS_KEY, JSON.stringify(updated));
+      invalidateFrontendRankingCache();
       return updated;
     } catch (error) {
       if (error instanceof ApiError && error.status === 0 && user) {
@@ -236,6 +238,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         body: JSON.stringify(input),
       });
       setUserSports((prev) => [...prev, sport]);
+      invalidateFrontendRankingCache();
       addToast(`Esporte "${input.displayName}" adicionado com sucesso`, 'success');
       return sport;
     } catch (error) {
@@ -254,6 +257,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         body: JSON.stringify(input),
       });
       setUserSports((prev) => prev.map((s) => (s.sportKey === sportKey ? sport : s)));
+      invalidateFrontendRankingCache();
       addToast('Configuração de esporte salva', 'success');
       return sport;
     } catch (error) {

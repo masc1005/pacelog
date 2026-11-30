@@ -16,7 +16,7 @@ export interface RankingBadgePillProps {
 }
 
 /**
- * Micro-pílula técnica discreta (ex: `RANK D • APRENDIZ`) que abre `/progress?tab=rank`.
+ * Micro-pílula técnica discreta (`NV {level} • {title}`) que abre `/progress?tab=rank`.
  */
 export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
   tier: tierProp,
@@ -33,45 +33,48 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
       <div
         aria-hidden="true"
         className={clsx(
-          'h-7 w-20 rounded-full bg-[#161C24] border border-[#1F2937] animate-pulse',
+          'h-7 w-24 rounded-full bg-[#161C24] border border-[#1F2937] animate-pulse',
           className
         )}
       />
     );
   }
 
+  const displayTitle =
+    compact && resolvedTier.title.length > 16 ? resolvedTier.shortLabel : resolvedTier.title;
+
   return (
     <Link
       to="/progress?tab=rank"
-      title={`${resolvedTier.title} (${resolvedPoints} pts) — Ver Ranking`}
-      aria-label={`Patente atual Rank ${resolvedTier.code} ${resolvedTier.title}, ${resolvedPoints} pontos. Abrir aba de Rank`}
+      title={`NV ${resolvedTier.level} • ${resolvedTier.title} (${resolvedPoints.toLocaleString('pt-BR')} pts) — Ver Ranking`}
+      aria-label={`Patente atual Nível ${resolvedTier.level} ${resolvedTier.title}, ${resolvedPoints} pontos. Abrir aba de Rank`}
       style={{
         borderColor: `${resolvedTier.accentColor}55`,
       }}
       className={clsx(
-        'inline-flex items-center gap-1.5 rounded-full bg-[#121922] hover:bg-[#161F2B] border px-2.5 py-1 transition-all shrink-0 group',
+        'inline-flex items-center gap-1.5 rounded-full bg-[#121922] hover:bg-[#161F2B] border px-2.5 py-1 transition-all shrink-0 whitespace-nowrap group',
         className
       )}
     >
       <RankArchetypeEmblem
-        emblemKey={resolvedTier.emblemKey}
-        tierCode={resolvedTier.code}
+        universe={resolvedTier.universe}
+        level={resolvedTier.level}
         accentColor={resolvedTier.accentColor}
         size="xs"
       />
       <span
         style={{ color: resolvedTier.accentColor }}
-        className="font-mono text-[10px] font-bold uppercase tracking-wider leading-none"
+        className="font-mono text-[10px] font-bold uppercase tracking-wider leading-none shrink-0"
       >
-        RANK {resolvedTier.code}
+        NV {resolvedTier.level}
       </span>
       <span
         className={clsx(
-          'font-mono text-[10px] text-[#C5C8B4] group-hover:text-[#D4E4FA] uppercase tracking-wide leading-none truncate max-w-[92px]',
-          compact && 'hidden sm:inline'
+          'font-mono text-[10px] text-[#C5C8B4] group-hover:text-[#D4E4FA] uppercase tracking-wide leading-none truncate max-w-[140px]',
+          compact && 'max-w-[96px] sm:max-w-[140px]'
         )}
       >
-        • {resolvedTier.shortLabel}
+        • {displayTitle}
       </span>
     </Link>
   );
