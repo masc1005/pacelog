@@ -84,7 +84,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
     <>
       <nav
         aria-label="Navegação principal"
-        className="md:hidden fixed bottom-0 insetinset-xx-0 z-40 bg-[#051424] border-t border-[#1F2937] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] transform-gpu"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0E1520]/95 backdrop-blur-md border-t border-white/[0.06] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] transform-gpu"
       >
         <div className="flex items-stretch justify-between px-1 pt-1">
           {/* Lado esquerdo */}
@@ -98,30 +98,22 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
                 className={clsx(
-                  'flex flex-1 flex-col items-center justify-center gap-1 py-2.5 rounded-xl transition-all',
-                  active
-                    ? 'text-[#D4F684]'
-                    : 'text-[#8F9380] hover:text-[#D4E4FA]'
+                  'relative flex flex-1 flex-col items-center justify-center gap-1 py-2 rounded-xl transition-all',
+                  active ? 'text-[#C8FF47]' : 'text-[#64748B] hover:text-[#F1F5F9]'
                 )}
               >
-                <Icon
-                  className={clsx(
-                    'h-5 w-5 transition-transform',
-                    active && 'scale-110'
-                  )}
-                  aria-hidden="true"
-                />
-                <span className="text-[9px] font-mono uppercase tracking-wider">
+                <Icon className="h-5 w-5 transition-transform" aria-hidden="true" />
+                <span className="text-[11px] font-sans font-medium tracking-tight">
                   {item.label}
                 </span>
                 {active && (
-                  <span className="absolute bottom-[max(0.5rem,env(safe-area-inset-bottom,0px))] w-4 h-0.5 rounded-full bg-[#D4F684]" />
+                  <span className="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-[#C8FF47]" />
                 )}
               </NavLink>
             );
           })}
 
-          {/* Botão + central */}
+          {/* Botão + central (Ação Primária Única #C8FF47) */}
           <div className="flex flex-1 items-center justify-center">
             <button
               type="button"
@@ -131,9 +123,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
               className={clsx(
                 'relative -top-3 flex items-center justify-center cursor-pointer',
                 'w-14 h-14 rounded-full',
-                'bg-[#D4F684] text-[#051424]',
-                'shadow-[0_4px_20px_rgba(212,246,132,0.35)]',
-                'hover:bg-[#c8f060] hover:shadow-[0_4px_28px_rgba(212,246,132,0.5)]',
+                'bg-[#C8FF47] text-[#070B11]',
+                'shadow-[0_6px_24px_rgba(200,255,71,0.3)]',
+                'hover:bg-[#d4ff6b] hover:shadow-[0_6px_28px_rgba(200,255,71,0.42)]',
                 'active:scale-95 transition-all duration-150'
               )}
             >
@@ -152,24 +144,16 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
                 className={clsx(
-                  'flex flex-1 flex-col items-center justify-center gap-1 py-2.5 rounded-xl transition-all',
-                  active
-                    ? 'text-[#D4F684]'
-                    : 'text-[#8F9380] hover:text-[#D4E4FA]'
+                  'relative flex flex-1 flex-col items-center justify-center gap-1 py-2 rounded-xl transition-all',
+                  active ? 'text-[#C8FF47]' : 'text-[#64748B] hover:text-[#F1F5F9]'
                 )}
               >
-                <Icon
-                  className={clsx(
-                    'h-5 w-5 transition-transform',
-                    active && 'scale-110'
-                  )}
-                  aria-hidden="true"
-                />
-                <span className="text-[9px] font-mono uppercase tracking-wider">
+                <Icon className="h-5 w-5 transition-transform" aria-hidden="true" />
+                <span className="text-[11px] font-sans font-medium tracking-tight">
                   {item.label}
                 </span>
                 {active && (
-                  <span className="absolute bottom-[max(0.5rem,env(safe-area-inset-bottom,0px))] w-4 h-0.5 rounded-full bg-[#D4F684]" />
+                  <span className="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-[#C8FF47]" />
                 )}
               </NavLink>
             );

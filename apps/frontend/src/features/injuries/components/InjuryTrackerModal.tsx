@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Minus, Plus } from 'lucide-react';
+import { clsx } from 'clsx';
 import {
   INJURY_CATEGORIES,
   INJURY_REGIONS,
@@ -24,13 +25,19 @@ const SIDES: Array<{ value: InjurySide; label: string }> = [
   { value: 'center', label: 'Centro' },
 ];
 
-const CATEGORY_LABELS: Record<InjuryCategory, string> = {
-  soreness_doms: 'Dor muscular / DOMS',
-  tendon_overload: 'Sobrecarga de tendão',
-  joint_discomfort: 'Desconforto articular',
-  strain_or_pull: 'Estiramento',
-  other: 'Outro',
-};
+const CATEGORY_LABELS: Record<InjuryCategory, string> = [
+  ['soreness_doms', 'Dor muscular / DOMS'],
+  ['tendon_overload', 'Sobrecarga de tendão'],
+  ['joint_discomfort', 'Desconforto articular'],
+  ['strain_or_pull', 'Estiramento'],
+  ['other', 'Outro'],
+].reduce(
+  (acc, [k, v]) => {
+    acc[k as InjuryCategory] = v;
+    return acc;
+  },
+  {} as Record<InjuryCategory, string>
+);
 
 export const InjuryTrackerModal: React.FC<Props> = ({
   open,
@@ -85,10 +92,10 @@ export const InjuryTrackerModal: React.FC<Props> = ({
     <AppBottomSheet
       isOpen={open}
       onClose={onClose}
-      title="Mapeamento de Lesões"
-      subtitle="Pain map • Monitoramento articular & muscular"
+      title="Reportar Dor ou Lesão"
+      subtitle="Monitoramento articular e muscular integrado à carga"
       icon={
-        <div className="w-8 h-8 rounded bg-[#FF6B35]/15 border border-[#FF6B35]/40 flex items-center justify-center text-[#FF6B35]">
+        <div className="w-9 h-9 rounded-xl bg-[#FF6B4A]/15 flex items-center justify-center text-[#FF6B4A]">
           <AlertTriangle className="h-4 w-4" />
         </div>
       }
@@ -97,64 +104,66 @@ export const InjuryTrackerModal: React.FC<Props> = ({
           type="button"
           disabled={saving}
           onClick={() => void handleCreate()}
-          className="w-full rounded-lg bg-[#D4F684] hover:bg-[#c8f060] px-4 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#051424] disabled:opacity-60 transition-colors cursor-pointer"
+          className="w-full rounded-xl bg-[#C8FF47] hover:bg-[#d4ff6b] px-4 py-3 font-sans text-sm font-bold text-[#070B11] shadow-[0_4px_18px_rgba(200,255,71,0.18)] disabled:opacity-60 transition-colors cursor-pointer"
         >
-          {saving ? 'Registrando...' : 'Registrar dor / lesão'}
+          {saving ? 'Registrando…' : 'Registrar dor ou lesão'}
         </button>
       }
     >
       <div className="space-y-5">
         {active.length > 0 && (
           <section className="space-y-2">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
-              Ocorrências atuais ({active.length})
+            <span className="font-sans text-xs font-medium text-[#94A3B8]">
+              Ocorrências ativas ({active.length})
             </span>
-            {active.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center gap-2 rounded-lg border border-[#1F2937] bg-[#161C24] p-3"
-              >
-                <AlertTriangle className="h-4 w-4 text-[#FF6B35] shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold text-[#D4E4FA] capitalize truncate">
-                    {item.region.replaceAll('_', ' ')}
+            <div className="divide-y divide-white/[0.05] rounded-2xl bg-[#151E2C] overflow-hidden">
+              {active.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center gap-2.5 p-3.5"
+                >
+                  <AlertTriangle className="h-4 w-4 text-[#FF6B4A] shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-sans text-sm font-semibold text-[#F1F5F9] capitalize truncate">
+                      {item.region.replaceAll('_', ' ')}
+                    </div>
+                    <div className="font-mono text-[11px] text-[#94A3B8]">
+                      Severidade {item.severity}/10
+                    </div>
                   </div>
-                  <div className="font-mono text-[10px] text-[#8F9380]">
-                    Severidade {item.severity}/10
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => changeSeverity(item, -1)}
+                    className="p-2 rounded-xl bg-[#0E1520] text-[#CBD5E1] hover:bg-[#1C2738] cursor-pointer"
+                    aria-label="Reduzir dor"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeSeverity(item, 1)}
+                    className="p-2 rounded-xl bg-[#0E1520] text-[#CBD5E1] hover:bg-[#1C2738] cursor-pointer"
+                    aria-label="Aumentar dor"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resolve(item)}
+                    className="p-2 rounded-xl bg-[#34D399]/15 text-[#34D399] hover:bg-[#34D399]/25 cursor-pointer"
+                    aria-label="Marcar como resolvida"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => changeSeverity(item, -1)}
-                  className="p-2 rounded border border-[#1F2937] text-[#C5C8B4] hover:border-[#8F9380]"
-                  aria-label="Reduzir dor"
-                >
-                  <Minus className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => changeSeverity(item, 1)}
-                  className="p-2 rounded border border-[#1F2937] text-[#C5C8B4] hover:border-[#8F9380]"
-                  aria-label="Aumentar dor"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => resolve(item)}
-                  className="px-2 py-2 rounded border border-[#D4F684]/30 text-[#D4F684] hover:bg-[#D4F684]/10"
-                  aria-label="Marcar como resolvida"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
+              ))}
+            </div>
           </section>
         )}
 
-        <section className="space-y-3">
+        <section className="space-y-3.5">
           <div>
-            <label className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380] block mb-2">
+            <label className="font-sans text-xs font-medium text-[#94A3B8] block mb-2">
               Região
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -163,11 +172,12 @@ export const InjuryTrackerModal: React.FC<Props> = ({
                   key={item}
                   type="button"
                   onClick={() => setRegion(item)}
-                  className={`px-2 py-2 rounded border font-mono text-[11px] capitalize transition-colors cursor-pointer ${
+                  className={clsx(
+                    'px-2.5 py-2 rounded-xl font-sans text-xs capitalize transition-colors cursor-pointer',
                     region === item
-                      ? 'border-[#D4F684] bg-[#D4F684]/10 text-[#D4F684] font-bold'
-                      : 'border-[#1F2937] bg-[#161C24] text-[#C5C8B4] hover:text-[#D4E4FA]'
-                  }`}
+                      ? 'bg-[#FF6B4A]/20 text-[#FF6B4A] font-semibold'
+                      : 'bg-[#151E2C] text-[#CBD5E1] hover:bg-[#1C2738]'
+                  )}
                 >
                   {item.replaceAll('_', ' ')}
                 </button>
@@ -176,7 +186,7 @@ export const InjuryTrackerModal: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380] block mb-2">
+            <label className="font-sans text-xs font-medium text-[#94A3B8] block mb-2">
               Lado
             </label>
             <div className="grid grid-cols-4 gap-2">
@@ -185,11 +195,12 @@ export const InjuryTrackerModal: React.FC<Props> = ({
                   key={item.value}
                   type="button"
                   onClick={() => setSide(item.value)}
-                  className={`py-2 rounded border font-mono text-xs transition-colors cursor-pointer ${
+                  className={clsx(
+                    'py-2 rounded-xl font-sans text-xs transition-colors cursor-pointer',
                     side === item.value
-                      ? 'border-[#5CA9E6] bg-[#5CA9E6]/10 text-[#5CA9E6] font-bold'
-                      : 'border-[#1F2937] bg-[#161C24] text-[#C5C8B4]'
-                  }`}
+                      ? 'bg-[#1C2738] text-[#F1F5F9] font-semibold border border-white/15'
+                      : 'bg-[#151E2C] text-[#94A3B8] hover:text-[#F1F5F9]'
+                  )}
                 >
                   {item.label}
                 </button>
@@ -198,8 +209,9 @@ export const InjuryTrackerModal: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
-              Severidade: <strong className="text-[#D4F684]">{severity}/10</strong>
+            <label className="font-sans text-xs font-medium text-[#94A3B8]">
+              Severidade:{' '}
+              <strong className="font-mono text-[#FF6B4A]">{severity}/10</strong>
             </label>
             <input
               type="range"
@@ -207,18 +219,18 @@ export const InjuryTrackerModal: React.FC<Props> = ({
               max={10}
               value={severity}
               onChange={(e) => setSeverity(Number(e.target.value))}
-              className="w-full accent-[#D4F684] mt-2"
+              className="w-full accent-[#FF6B4A] mt-2"
             />
           </div>
 
           <div>
-            <label className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380] block mb-1.5">
+            <label className="font-sans text-xs font-medium text-[#94A3B8] block mb-1.5">
               Categoria
             </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as InjuryCategory)}
-              className="w-full rounded-lg border border-[#1F2937] bg-[#161C24] px-3 py-2 font-mono text-xs text-[#D4E4FA] outline-none focus:border-[#D4F684]"
+              className="w-full rounded-xl border border-white/[0.06] bg-[#151E2C] px-3.5 py-2.5 font-sans text-xs text-[#F1F5F9] outline-none focus:border-[#C8FF47]/50"
             >
               {(INJURY_CATEGORIES as readonly InjuryCategory[]).map((item) => (
                 <option key={item} value={item}>
@@ -234,7 +246,7 @@ export const InjuryTrackerModal: React.FC<Props> = ({
             maxLength={300}
             rows={2}
             placeholder="Observação curta (opcional)"
-            className="w-full resize-none rounded-lg border border-[#1F2937] bg-[#161C24] px-3 py-2 font-sans text-xs text-[#D4E4FA] placeholder:text-[#8F9380] outline-none focus:border-[#D4F684]"
+            className="w-full resize-none rounded-xl border border-white/[0.06] bg-[#151E2C] px-3.5 py-2.5 font-sans text-xs text-[#F1F5F9] placeholder:text-[#64748B] outline-none focus:border-[#C8FF47]/50"
           />
         </section>
       </div>

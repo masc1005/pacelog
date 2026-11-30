@@ -4,7 +4,15 @@ import { twMerge } from 'tailwind-merge';
 import { Loader2 } from 'lucide-react';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'tactile' | 'primary' | 'sage' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  variant?:
+    | 'tactile'
+    | 'primary'
+    | 'sage'
+    | 'ai'
+    | 'secondary'
+    | 'outline'
+    | 'ghost'
+    | 'danger';
   size?: 'sm' | 'md' | 'lg' | 'icon';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
@@ -15,7 +23,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
       className,
-      variant = 'tactile',
+      variant = 'primary',
       size = 'md',
       isLoading = false,
       leftIcon,
@@ -27,30 +35,30 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'relative inline-flex items-center justify-center font-display font-bold tracking-wider uppercase transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#0B1117] disabled:opacity-50 disabled:cursor-not-allowed select-none rounded-[2px] cursor-pointer active:scale-[0.98]';
+      'relative inline-flex items-center justify-center font-sans font-semibold tracking-tight transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#070B11] disabled:opacity-50 disabled:cursor-not-allowed select-none rounded-xl cursor-pointer active:scale-[0.98]';
 
     const variants = {
-      // Stitch Signature Action Button (Orange Gradient with top highlight)
-      tactile:
-        'btn-tactile focus:ring-[#FF6B35]',
-      // Stitch Sage Green Neon
-      sage:
-        'bg-[#D4F684] text-[#051424] hover:bg-[#B8D96B] shadow-[0_0_20px_rgba(212,246,132,0.3)] focus:ring-[#D4F684]',
       primary:
-        'btn-tactile focus:ring-[#FF6B35]',
+        'bg-[#C8FF47] text-[#070B11] hover:bg-[#d4ff6b] font-bold shadow-[0_4px_18px_rgba(200,255,71,0.18)] focus:ring-[#C8FF47]',
+      tactile:
+        'bg-[#C8FF47] text-[#070B11] hover:bg-[#d4ff6b] font-bold shadow-[0_4px_18px_rgba(200,255,71,0.18)] focus:ring-[#C8FF47]',
+      sage:
+        'bg-[#C8FF47] text-[#070B11] hover:bg-[#d4ff6b] font-bold shadow-[0_4px_18px_rgba(200,255,71,0.18)] focus:ring-[#C8FF47]',
+      ai:
+        'bg-[#9B7BFF]/15 text-[#C4B5FD] hover:bg-[#9B7BFF]/25 hover:text-white border border-[#9B7BFF]/30 focus:ring-[#9B7BFF]',
       secondary:
-        'bg-[#161C24] text-[#D4E4FA] hover:bg-[#1C2B3C] border border-[#1F2937] hover:border-[#454839] focus:ring-[#D4F684]',
+        'bg-[#151E2C] text-[#F1F5F9] hover:bg-[#1C2738] border border-white/[0.06] focus:ring-white/20',
       outline:
-        'bg-transparent text-[#D4E4FA] hover:bg-[#161C24] border border-[#1F2937] hover:border-[#D4F684]/50 focus:ring-[#D4F684]',
+        'bg-transparent text-[#F1F5F9] hover:bg-[#151E2C] border border-white/10 hover:border-white/20 focus:ring-white/20',
       ghost:
-        'bg-transparent text-[#C5C8B4] hover:text-white hover:bg-[#161C24] focus:ring-gray-400',
+        'bg-transparent text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#151E2C] focus:ring-white/15',
       danger:
-        'bg-[#FFB4AB] text-[#690005] hover:bg-[#FF8577] shadow-[0_0_20px_rgba(255,180,171,0.3)] focus:ring-[#FFB4AB]',
+        'bg-[#FF6B4A]/15 text-[#FF6B4A] hover:bg-[#FF6B4A]/25 border border-[#FF6B4A]/30 focus:ring-[#FF6B4A]',
     };
 
     const sizes = {
-      sm: 'text-xs px-3 py-1.5 gap-1.5 h-8 font-mono',
-      md: 'text-xs px-4 py-2.5 gap-2 h-10',
+      sm: 'text-xs px-3 py-1.5 gap-1.5 h-8',
+      md: 'text-sm px-4 py-2.5 gap-2 h-10',
       lg: 'text-sm px-6 py-3.5 gap-2.5 h-12',
       icon: 'p-2 h-10 w-10 justify-center',
     };
@@ -65,7 +73,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         {isLoading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-            <span className="font-mono text-xs">processando...</span>
+            <span className="text-xs font-medium">Processando…</span>
           </>
         ) : (
           <>

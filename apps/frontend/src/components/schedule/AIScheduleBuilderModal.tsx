@@ -17,6 +17,7 @@ import {
   Shield,
   Clock,
 } from 'lucide-react';
+import { clsx } from 'clsx';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
@@ -32,6 +33,8 @@ import type {
 
 interface AIScheduleBuilderModalProps {
   onScheduleApplied: (updated: WeeklyScheduleDTO) => void;
+  /** 'button' renderiza pílula compacta #9B7BFF para cabeçalho da Agenda; 'banner' renderiza linha inteira */
+  triggerVariant?: 'button' | 'banner';
 }
 
 const WEEKDAYS = [
@@ -56,49 +59,49 @@ const SPORT_META: Record<
 > = {
   strength: {
     name: 'Musculação',
-    color: '#A855F7',
+    color: '#9B7BFF',
     defaultDuration: 50,
     defaultSessions: 3,
     icon: Dumbbell,
   },
   running: {
     name: 'Corrida',
-    color: '#5CA9E6',
+    color: '#34D399',
     defaultDuration: 45,
     defaultSessions: 2,
     icon: Activity,
   },
   boxing: {
     name: 'Boxe',
-    color: '#FF6B35',
+    color: '#FF6B4A',
     defaultDuration: 60,
     defaultSessions: 2,
     icon: Zap,
   },
   jiujitsu: {
     name: 'Jiu-Jitsu',
-    color: '#E11D48',
+    color: '#F59E0B',
     defaultDuration: 60,
     defaultSessions: 2,
     icon: Shield,
   },
   football: {
     name: 'Futebol',
-    color: '#D4F684',
+    color: '#C8FF47',
     defaultDuration: 60,
     defaultSessions: 1,
     icon: Flame,
   },
   futevolei: {
     name: 'Futevôlei',
-    color: '#FFB800',
+    color: '#F59E0B',
     defaultDuration: 60,
     defaultSessions: 2,
     icon: Sun,
   },
   cycling: {
     name: 'Ciclismo',
-    color: '#10B981',
+    color: '#34D399',
     defaultDuration: 60,
     defaultSessions: 2,
     icon: Bike,
@@ -114,6 +117,7 @@ const SPORT_META: Record<
 
 export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
   onScheduleApplied,
+  triggerVariant = 'banner',
 }) => {
   const { success, error: toastError } = useToast();
   const { settings, userSports } = useSettings();
@@ -292,43 +296,54 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className="w-full px-3.5 py-2.5 rounded-lg bg-[#0D1C2D] border border-[#A855F7]/40 hover:border-[#A855F7] hover:bg-[#161C24]/80 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Sparkles className="h-4 w-4 text-[#D4F684] shrink-0" />
-          <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase tracking-wider truncate">
-            Montar Cronograma com IA
+      {triggerVariant === 'button' ? (
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#9B7BFF]/15 hover:bg-[#9B7BFF]/25 border border-[#9B7BFF]/30 text-[#C4B5FD] hover:text-white font-sans text-xs font-semibold transition-colors shrink-0 cursor-pointer"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-[#9B7BFF]" />
+          <span>Montar com IA</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          className="w-full px-4 py-3 rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-[#9B7BFF]/25 hover:border-[#9B7BFF]/45 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Sparkles className="h-4 w-4 text-[#9B7BFF] shrink-0" />
+            <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
+              Montar com IA
+            </span>
+            <Badge variant="ai" size="sm">
+              IA
+            </Badge>
+          </div>
+          <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#9B7BFF] shrink-0">
+            Planejar
+            <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </span>
-          <Badge variant="purple" size="sm" className="px-1.5 py-0 text-[9px] shrink-0">
-            IA
-          </Badge>
-        </div>
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#D4F684] shrink-0">
-          Planejar
-          <ChevronRight className="h-3.5 w-3.5" />
-        </span>
-      </button>
+        </button>
+      )}
 
       <AppBottomSheet
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title="Assistente IA — Cronograma Semanal"
+        title="Montar Agenda com IA"
         subtitle="Atividades, frequência, dias fixos e distribuição inteligente"
         closeLabel="Fechar assistente de cronograma"
         maxWidthClassName="sm:max-w-2xl"
         icon={
-          <div className="w-8 h-8 rounded bg-[#A855F7]/15 border border-[#A855F7]/40 flex items-center justify-center text-[#D4F684]">
+          <div className="w-9 h-9 rounded-xl bg-[#9B7BFF]/15 flex items-center justify-center text-[#9B7BFF]">
             <Sparkles className="h-4 w-4" />
           </div>
         }
         footer={
           generatedPlan ? (
             <Button
-              variant="tactile"
-              size="sm"
+              variant="primary"
+              size="md"
               isLoading={isApplying}
               onClick={handleApplySchedule}
               leftIcon={<Check className="h-4 w-4" />}
@@ -342,8 +357,8 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
         <div className="flex flex-col gap-5">
           {/* 1. Escolha das Modalidades da Semana */}
           <div className="flex flex-col gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#C5C8B4]">
-              1. Quais atividades você quer treinar na semana?
+            <span className="font-sans text-xs font-medium text-[#94A3B8]">
+              1. Quais modalidades você quer treinar na semana?
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {availableSports.map((sport) => {
@@ -354,11 +369,12 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                     key={sport.sportKey}
                     type="button"
                     onClick={() => toggleSportSelection(sport.sportKey)}
-                    className={`p-2.5 rounded-[4px] border font-mono text-xs flex items-center gap-2 transition-all cursor-pointer ${
+                    className={clsx(
+                      'p-2.5 rounded-xl font-sans text-xs flex items-center gap-2 transition-all cursor-pointer',
                       isSelected
-                        ? 'bg-[#161C24] border-[#D4F684] text-[#D4E4FA] font-bold shadow-[0_0_10px_rgba(212,246,132,0.12)]'
-                        : 'bg-[#161C24]/50 border-[#1F2937] text-[#8F9380] hover:text-[#C5C8B4]'
-                    }`}
+                        ? 'bg-[#9B7BFF]/20 text-[#F1F5F9] font-semibold'
+                        : 'bg-[#151E2C] text-[#94A3B8] hover:bg-[#1C2738] hover:text-[#F1F5F9]'
+                    )}
                   >
                     <Icon className="h-4 w-4 shrink-0" style={{ color: sport.color }} />
                     <span className="truncate">{sport.name}</span>
@@ -371,8 +387,8 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
           {/* 2. Frequência e Dias Fixos por Atividade */}
           {activeList.length > 0 && (
             <div className="flex flex-col gap-2.5">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[#C5C8B4]">
-                2. Frequência semanal & Dias Fixos (Ex: todo Sábado é dia de Boxe)
+              <span className="font-sans text-xs font-medium text-[#94A3B8]">
+                2. Frequência semanal e dias fixos
               </span>
 
               <div className="flex flex-col gap-3">
@@ -385,59 +401,56 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                   return (
                     <div
                       key={pref.sportKey}
-                      className="p-3 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex flex-col gap-3"
+                      className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col gap-3"
                     >
                       <div className="flex items-center justify-between flex-wrap gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2.5">
                           <div
-                            className="w-7 h-7 rounded flex items-center justify-center shrink-0"
-                            style={{
-                              backgroundColor: `${sportInfo.color}18`,
-                              border: `1px solid ${sportInfo.color}40`,
-                            }}
+                            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: `${sportInfo.color}20` }}
                           >
                             <Icon className="h-3.5 w-3.5" style={{ color: sportInfo.color }} />
                           </div>
-                          <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase">
+                          <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
                             {sportInfo.name}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-3">
-                          <div className="flex items-center gap-1 bg-[#0D1C2D] border border-[#1F2937] rounded px-2 py-1">
-                            <Clock className="h-3 w-3 text-[#5CA9E6]" />
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1 bg-[#0E1520] rounded-xl px-2.5 py-1.5">
+                            <Clock className="h-3 w-3 text-[#94A3B8]" />
                             <select
                               aria-label={`Duração de ${sportInfo.name}`}
                               value={pref.targetDurationMinutes || 45}
                               onChange={(e) =>
                                 updateActivityDuration(pref.sportKey, Number(e.target.value))
                               }
-                              className="bg-transparent font-mono text-[11px] text-[#D4E4FA] outline-none"
+                              className="bg-transparent font-mono text-xs text-[#F1F5F9] outline-none"
                             >
                               {[30, 45, 50, 60, 75, 90, 120].map((m) => (
-                                <option key={m} value={m} className="bg-[#0D1C2D]">
+                                <option key={m} value={m} className="bg-[#0E1520]">
                                   {m} min
                                 </option>
                               ))}
                             </select>
                           </div>
 
-                          <div className="flex items-center gap-1.5 bg-[#0D1C2D] border border-[#1F2937] rounded px-2 py-1">
+                          <div className="flex items-center gap-1.5 bg-[#0E1520] rounded-xl px-2 py-1">
                             <button
                               type="button"
                               onClick={() => updateActivitySessionsCount(pref.sportKey, -1)}
-                              className="w-5 h-5 rounded bg-[#161C24] text-[#C5C8B4] hover:text-[#D4F684] font-mono text-xs font-bold flex items-center justify-center"
+                              className="w-6 h-6 rounded-lg bg-[#151E2C] text-[#CBD5E1] hover:text-white font-mono text-xs font-bold flex items-center justify-center cursor-pointer"
                               aria-label={`Diminuir sessões de ${sportInfo.name}`}
                             >
                               -
                             </button>
-                            <span className="font-mono text-xs font-bold text-[#D4F684] min-w-[44px] text-center">
+                            <span className="font-mono text-xs font-bold text-[#F1F5F9] min-w-[44px] text-center">
                               {pref.sessionsPerWeek}x/sem
                             </span>
                             <button
                               type="button"
                               onClick={() => updateActivitySessionsCount(pref.sportKey, 1)}
-                              className="w-5 h-5 rounded bg-[#161C24] text-[#C5C8B4] hover:text-[#D4F684] font-mono text-xs font-bold flex items-center justify-center"
+                              className="w-6 h-6 rounded-lg bg-[#151E2C] text-[#CBD5E1] hover:text-white font-mono text-xs font-bold flex items-center justify-center cursor-pointer"
                               aria-label={`Aumentar sessões de ${sportInfo.name}`}
                             >
                               +
@@ -447,9 +460,9 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                       </div>
 
                       <div className="flex flex-col gap-1.5">
-                        <span className="font-mono text-[10px] text-[#8F9380] flex items-center gap-1">
-                          <Pin className="h-3 w-3 text-[#D4F684]" />
-                          Fixar dias obrigatórios para {sportInfo.name} (opcional — o restante a IA distribui):
+                        <span className="font-sans text-[11px] text-[#94A3B8] flex items-center gap-1">
+                          <Pin className="h-3 w-3 text-[#9B7BFF]" />
+                          Fixar dias obrigatórios (opcional):
                         </span>
                         <div className="grid grid-cols-7 gap-1">
                           {displayedWeekdays.map((day) => {
@@ -459,11 +472,12 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                                 key={day.weekday}
                                 type="button"
                                 onClick={() => toggleFixedWeekday(pref.sportKey, day.weekday)}
-                                className={`py-1.5 rounded font-mono text-[10px] uppercase border transition-all flex items-center justify-center gap-0.5 cursor-pointer ${
+                                className={clsx(
+                                  'py-1.5 rounded-lg font-mono text-[10px] uppercase transition-all flex items-center justify-center cursor-pointer',
                                   isFixed
-                                    ? 'bg-[#D4F684]/20 border-[#D4F684] text-[#D4F684] font-bold'
-                                    : 'bg-[#0D1C2D] border-[#1F2937] text-[#8F9380] hover:text-[#D4E4FA]'
-                                }`}
+                                    ? 'bg-[#9B7BFF]/25 text-[#C4B5FD] font-bold'
+                                    : 'bg-[#0E1520] text-[#94A3B8] hover:text-[#F1F5F9]'
+                                )}
                                 title={
                                   isFixed
                                     ? `${sportInfo.name} fixado na ${day.full}`
@@ -485,9 +499,9 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
 
           {/* 3. Dias de Descanso (Off) e Preferências */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex flex-col gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[#C5C8B4] flex items-center gap-1">
-                <Moon className="h-3 w-3 text-[#5CA9E6]" /> Dias de Descanso (Off) Preferidos
+            <div className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col gap-2">
+              <span className="font-sans text-xs font-medium text-[#CBD5E1] flex items-center gap-1.5">
+                <Moon className="h-3.5 w-3.5 text-[#94A3B8]" /> Dias de descanso preferidos
               </span>
               <div className="grid grid-cols-7 gap-1">
                 {displayedWeekdays.map((day) => {
@@ -497,11 +511,12 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                       key={day.weekday}
                       type="button"
                       onClick={() => toggleRestWeekday(day.weekday)}
-                      className={`py-1.5 rounded font-mono text-[10px] uppercase border transition-colors cursor-pointer ${
+                      className={clsx(
+                        'py-1.5 rounded-lg font-mono text-[10px] uppercase transition-colors cursor-pointer',
                         isRest
-                          ? 'bg-[#5CA9E6]/20 border-[#5CA9E6] text-[#5CA9E6] font-bold'
-                          : 'bg-[#0D1C2D] border-[#1F2937] text-[#8F9380] hover:text-[#D4E4FA]'
-                      }`}
+                          ? 'bg-[#34D399]/20 text-[#34D399] font-bold'
+                          : 'bg-[#0E1520] text-[#94A3B8] hover:text-[#F1F5F9]'
+                      )}
                     >
                       {day.short}
                     </button>
@@ -510,16 +525,16 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex flex-col justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[#C5C8B4]">
-                Regras de Distribuição
+            <div className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col justify-between gap-2">
+              <span className="font-sans text-xs font-medium text-[#CBD5E1]">
+                Regras de distribuição
               </span>
-              <label className="flex items-center gap-2 font-mono text-xs text-[#D4E4FA] cursor-pointer">
+              <label className="flex items-center gap-2 font-sans text-xs text-[#F1F5F9] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={allowDoubleSessions}
                   onChange={(e) => setAllowDoubleSessions(e.target.checked)}
-                  className="accent-[#D4F684]"
+                  className="accent-[#9B7BFF]"
                 />
                 <span>Permitir 2 treinos no mesmo dia se necessário</span>
               </label>
@@ -527,27 +542,27 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Obs: Ex: evitar perna na sexta..."
+                placeholder="Obs: evitar perna na sexta…"
                 maxLength={200}
-                className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-1.5 outline-none"
+                className="w-full bg-[#0E1520] border border-white/[0.06] focus:border-[#9B7BFF]/60 text-[#F1F5F9] font-sans text-xs rounded-xl px-3 py-2 outline-none placeholder:text-[#64748B]"
               />
             </div>
           </div>
 
           <Button
-            variant="secondary"
+            variant="ai"
             size="md"
             isLoading={isGenerating}
             disabled={activeList.length === 0 || isApplying}
             onClick={handleGenerate}
             leftIcon={
               generatedPlan ? (
-                <RefreshCw className="h-4 w-4 text-[#D4F684]" />
+                <RefreshCw className="h-4 w-4" />
               ) : (
-                <Sparkles className="h-4 w-4 text-[#D4F684]" />
+                <Sparkles className="h-4 w-4" />
               )
             }
-            className="w-full justify-center border-[#D4F684]/50 hover:border-[#D4F684] text-[#D4E4FA] bg-[#161C24]"
+            className="w-full justify-center"
           >
             {generatedPlan
               ? 'Gerar Nova Distribuição com IA'
@@ -556,23 +571,23 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
 
           {/* Preview do Cronograma Gerado */}
           {generatedPlan && (
-            <div className="p-4 rounded-[4px] bg-[#161C24] border border-[#A855F7]/50 flex flex-col gap-3">
+            <div className="p-4 rounded-2xl bg-[#151E2C] flex flex-col gap-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-[#D4F684]" />
-                  <h3 className="font-display text-sm font-bold text-[#D4F684] uppercase tracking-wider">
-                    Sugestão de Cronograma da Semana
+                  <Calendar className="h-4 w-4 text-[#9B7BFF]" />
+                  <h3 className="font-sans text-sm font-bold text-[#F1F5F9]">
+                    Sugestão da Semana
                   </h3>
                 </div>
                 {generatedPlan.modelUsed && (
-                  <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#0D1C2D] border border-[#1F2937] text-[#8F9380]">
+                  <Badge variant="ai" size="sm">
                     {generatedPlan.modelUsed}
-                  </span>
+                  </Badge>
                 )}
               </div>
 
-              <div className="p-2.5 rounded bg-[#0D1C2D] border border-[#1F2937] font-sans text-xs text-[#C5C8B4] leading-relaxed">
-                <strong className="font-mono text-[10px] uppercase text-[#A855F7] block mb-0.5">
+              <div className="p-3 rounded-xl bg-[#0E1520] font-sans text-xs text-[#CBD5E1] leading-relaxed">
+                <strong className="font-sans text-[11px] font-semibold text-[#9B7BFF] block mb-0.5">
                   Estratégia da IA:
                 </strong>
                 {generatedPlan.rationale}
@@ -589,26 +604,26 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                   return (
                     <div
                       key={dayInfo.weekday}
-                      className="p-2.5 rounded bg-[#0D1C2D] border border-[#1F2937] flex flex-col gap-1.5"
+                      className="p-3 rounded-xl bg-[#0E1520] flex flex-col gap-1.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-[#D4E4FA] uppercase">
+                        <span className="font-sans text-xs font-semibold text-[#F1F5F9]">
                           {dayInfo.full}
                         </span>
                         {isRest ? (
                           <Badge variant="neutral" size="sm">
-                            OFF / Descanso
+                            Descanso
                           </Badge>
                         ) : (
-                          <span className="font-mono text-[10px] text-[#D4F684]">
+                          <span className="font-mono text-[10px] text-[#34D399]">
                             {workouts.length} treino{workouts.length > 1 ? 's' : ''}
                           </span>
                         )}
                       </div>
 
                       {isRest ? (
-                        <span className="font-mono text-[11px] text-[#8F9380] flex items-center gap-1">
-                          <Moon className="h-3 w-3 text-[#5CA9E6]" /> Recuperação
+                        <span className="font-sans text-xs text-[#64748B] flex items-center gap-1">
+                          <Moon className="h-3 w-3" /> Recuperação
                         </span>
                       ) : (
                         <div className="flex flex-col gap-1">
@@ -622,28 +637,25 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                             return (
                               <div
                                 key={w.id}
-                                className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#161C24] border border-[#1F2937]"
+                                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#151E2C]"
                               >
                                 <div className="flex items-center gap-1.5 min-w-0">
                                   <Icon
                                     className="h-3.5 w-3.5 shrink-0"
                                     style={{ color: meta.color }}
                                   />
-                                  <span className="font-mono text-[11px] text-[#D4E4FA] font-semibold truncate">
+                                  <span className="font-sans text-xs text-[#F1F5F9] font-medium truncate">
                                     {w.title || meta.name}
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   {isFixedHere && (
-                                    <span
-                                      className="font-mono text-[9px] uppercase px-1 py-0.5 rounded bg-[#D4F684]/15 text-[#D4F684]"
-                                      title="Dia fixo"
-                                    >
+                                    <Badge variant="ai" size="sm">
                                       Fixo
-                                    </span>
+                                    </Badge>
                                   )}
                                   {w.targetDurationMinutes && (
-                                    <span className="font-mono text-[10px] text-[#8F9380]">
+                                    <span className="font-mono text-[10px] text-[#94A3B8]">
                                       {w.targetDurationMinutes}m
                                     </span>
                                   )}
