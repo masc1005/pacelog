@@ -175,13 +175,13 @@ export const ProfilePage: React.FC = () => {
             <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
               <span className="text-[#C5C8B4] truncate">
                 <strong style={{ color: overallRank.tier.accentColor }}>
-                  {overallRank.tier.title}
+                  NV {overallRank.tier.level} • {overallRank.tier.title}
                 </strong>{' '}
-                • {overallRank.points} pts
+                • {overallRank.points.toLocaleString('pt-BR')} pts
               </span>
               <span className="text-[#8F9380] shrink-0">
                 {overallRank.nextTier
-                  ? `Próx: Rank ${overallRank.nextTier.code} (-${overallRank.pointsToNextTier} pts)`
+                  ? `Próx: NV ${overallRank.nextTier.level} (-${overallRank.pointsToNextTier.toLocaleString('pt-BR')} pts)`
                   : 'Patamar Máximo'}
               </span>
             </div>

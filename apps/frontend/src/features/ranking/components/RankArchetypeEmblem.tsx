@@ -1,10 +1,10 @@
 import React from 'react';
 import { clsx } from 'clsx';
-import type { RankEmblemKey, RankTierCode } from '@pacelog/shared';
+import type { RankUniverse } from '@pacelog/shared';
 
 export interface RankArchetypeEmblemProps {
-  emblemKey?: RankEmblemKey;
-  tierCode: RankTierCode;
+  universe: RankUniverse;
+  level: number;
   accentColor: string;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   locked?: boolean;
@@ -20,29 +20,22 @@ const SIZE_CLASSES: Record<NonNullable<RankArchetypeEmblemProps['size']>, string
 };
 
 /**
- * Emblemas vetoriais originais (SVG leve, zero imagens externas) combinando
- * estética de arquétipos de anime com linhas técnicas PRECISION TELEMETRY.
+ * Emblemas vetoriais SVG originais por universo ('base' | 'aot' | 'naruto' | 'saint_seiya' | 'dragon_ball')
+ * e faixa de poder (níveis 1 a 25), combinando estética PRECISION TELEMETRY com evolução crescente
+ * nos patamares superiores (Ouro, Divino e Instinto Superior).
  */
 export const RankArchetypeEmblem: React.FC<RankArchetypeEmblemProps> = ({
-  emblemKey,
-  tierCode,
+  universe,
+  level,
   accentColor,
   size = 'md',
   locked = false,
   className,
 }) => {
   const stroke = locked ? '#4B5563' : accentColor;
-  const resolvedKey: RankEmblemKey =
-    emblemKey ??
-    ({
-      F: 'figurante_f',
-      E: 'recruta_e',
-      D: 'aprendiz_d',
-      C: 'torneio_c',
-      B: 'capitao_b',
-      A: 'comandante_a',
-      S: 'lenda_s',
-    }[tierCode] as RankEmblemKey);
+  const isGoldPlus = !locked && level >= 18;
+  const isDivinePlus = !locked && level >= 22;
+  const isUltraInstinct = !locked && level >= 25;
 
   return (
     <svg
@@ -52,164 +45,236 @@ export const RankArchetypeEmblem: React.FC<RankArchetypeEmblemProps> = ({
       aria-hidden="true"
       className={clsx('shrink-0 select-none', SIZE_CLASSES[size], className)}
     >
-      {/* Moldura técnica base de telemetria */}
+      {/* ==========================================
+          1. MOLDURA DE PODER & TELEMETRIA (NV 1 -> 25)
+      ========================================== */}
       <circle
         cx="32"
         cy="32"
         r="29"
         stroke={stroke}
-        strokeOpacity={locked ? 0.25 : 0.22}
-        strokeWidth="1.2"
-        strokeDasharray={resolvedKey === 'figurante_f' ? '4 4' : undefined}
+        strokeOpacity={locked ? 0.24 : isDivinePlus ? 0.55 : 0.26}
+        strokeWidth={isDivinePlus ? '1.6' : '1.2'}
+        strokeDasharray={level <= 3 ? '4 4' : undefined}
       />
+
+      {/* Ticks cardeais de precisão */}
       <path
-        d="M32 3V7M32 57V61M3 32H7M57 32H61"
+        d="M32 2.5V6.5M32 57.5V61.5M2.5 32H6.5M57.5 32H61.5"
         stroke={stroke}
-        strokeOpacity={locked ? 0.3 : 0.5}
+        strokeOpacity={locked ? 0.28 : 0.55}
         strokeWidth="1.4"
         strokeLinecap="round"
       />
 
-      {/* TIER F — Figurante de Fundo (Alvo de treino rachado / NPC LV.1) */}
-      {resolvedKey === 'figurante_f' && (
-        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="32" cy="32" r="18" strokeWidth="1.8" strokeOpacity="0.65" />
-          <circle cx="32" cy="32" r="9" strokeWidth="1.5" strokeDasharray="3 3" />
-          {/* Rachadura cômica de primeiro golpe */}
+      {/* Nv. 6–12: Escudo hexagonal tático */}
+      {level >= 6 && level <= 12 && (
+        <polygon
+          points="32,8 52,19.5 52,44.5 32,56 12,44.5 12,19.5"
+          stroke={stroke}
+          strokeOpacity={locked ? 0.2 : 0.32}
+          strokeWidth="1.2"
+        />
+      )}
+
+      {/* Nv. 13–17: Anel orbital duplo de alta energia */}
+      {level >= 13 && level <= 17 && (
+        <circle
+          cx="32"
+          cy="32"
+          r="24.5"
+          stroke={stroke}
+          strokeOpacity={locked ? 0.2 : 0.35}
+          strokeWidth="1.2"
+          strokeDasharray="8 4"
+        />
+      )}
+
+      {/* Nv. 18+: Halo radiante (Ouro, Arayashiki, Super Saiyajin) */}
+      {isGoldPlus && (
+        <g stroke={stroke} strokeLinecap="round">
           <path
-            d="M22 18L29 27L25 32L34 40L31 47"
-            strokeWidth="2"
-          />
-          {/* Curativo em X de figurante nocauteado */}
-          <path d="M39 20L45 26M45 20L39 26" strokeWidth="1.8" />
-        </g>
-      )}
-
-      {/* TIER E — Recruta Desengonçado (Bandana hachimaki + faísca de esforço) */}
-      {resolvedKey === 'recruta_e' && (
-        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
-          <polygon
-            points="32,10 50,21 50,43 32,54 14,43 14,21"
-            strokeWidth="1.5"
-            strokeOpacity="0.4"
-          />
-          {/* Faixa hachimaki de novato */}
-          <path d="M15 28C22 25 42 25 49 28" strokeWidth="2.4" />
-          <path d="M15 34C22 31 42 31 49 34" strokeWidth="2.4" />
-          {/* Nó lateral esvoaçante */}
-          <circle cx="46" cy="31" r="2.6" fill={stroke} />
-          <path d="M48 32L55 37M48 30L56 27" strokeWidth="2" />
-          {/* Símbolo central de determinação */}
-          <path d="M32 22L35 31L32 42L29 31Z" fill={stroke} fillOpacity="0.22" strokeWidth="1.6" />
-        </g>
-      )}
-
-      {/* TIER D — Aprendiz de Dojo (Guarda Tsuba + Lâmina de Bambu Shinai) */}
-      {resolvedKey === 'aprendiz_d' && (
-        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
-          <polygon
-            points="32,8 52,20 52,44 32,56 12,44 12,20"
+            d="M12 12L15.5 15.5M52 12L48.5 15.5M12 52L15.5 48.5M52 52L48.5 48.5"
             strokeWidth="1.6"
-            fill={stroke}
-            fillOpacity="0.08"
+            strokeOpacity="0.65"
           />
-          {/* Lâmina vertical disciplinada */}
-          <path d="M32 13L35.5 34H28.5L32 13Z" fill={stroke} fillOpacity="0.2" strokeWidth="1.8" />
-          {/* Tsuba (guarda do dojo) */}
-          <rect x="21" y="34" width="22" height="3.5" rx="1.5" fill={stroke} fillOpacity="0.3" strokeWidth="1.6" />
-          {/* Punho trançado */}
-          <path d="M30 37.5V49H34V37.5" strokeWidth="1.8" />
-          <path d="M20 23L24 26M44 23L40 26" strokeWidth="1.6" />
-        </g>
-      )}
-
-      {/* TIER C — Lutador de Torneio Local (Brasão de Arena + Duplo Chevron de Combate) */}
-      {resolvedKey === 'torneio_c' && (
-        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
-          {/* Escudo de arena */}
-          <path
-            d="M16 16H48V33C48 43 40.5 50 32 54C23.5 50 16 43 16 33V16Z"
-            fill={stroke}
-            fillOpacity="0.1"
-            strokeWidth="1.9"
-          />
-          {/* Chevrons de ascensão nas preliminares */}
-          <path d="M23 36L32 27L41 36" strokeWidth="2.4" />
-          <path d="M23 28L32 19L41 28" strokeWidth="2.4" />
-          {/* Faísca central de rivalidade */}
-          <circle cx="32" cy="41" r="2.5" fill={stroke} />
-        </g>
-      )}
-
-      {/* TIER B — Capitão de Esquadrão (Insígnia Alada da Vanguarda) */}
-      {resolvedKey === 'capitao_b' && (
-        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="32" cy="32" r="23" strokeWidth="1.4" strokeOpacity="0.45" />
-          {/* Asas táticas do esquadrão */}
-          <path
-            d="M11 26L25 31L21 38L13 35Z"
-            fill={stroke}
-            fillOpacity="0.2"
-            strokeWidth="1.8"
-          />
-          <path
-            d="M53 26L39 31L43 38L51 35Z"
-            fill={stroke}
-            fillOpacity="0.2"
-            strokeWidth="1.8"
-          />
-          {/* Núcleo losango de capitão */}
           <polygon
-            points="32,13 41,32 32,51 23,32"
+            points="32,7 49.5,14.5 57,32 49.5,49.5 32,57 14.5,49.5 7,32 14.5,14.5"
+            strokeWidth="1.2"
+            strokeOpacity="0.32"
+          />
+        </g>
+      )}
+
+      {/* Nv. 22+: Aura Divina (Armadura Divina, SSJ Blue, Deus do Olimpo) */}
+      {isDivinePlus && (
+        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M8 27C4 21 7 13 14 11M56 27C60 21 57 13 50 11"
+            strokeWidth="1.7"
+            strokeOpacity="0.75"
+          />
+          <circle cx="32" cy="32" r="26" strokeWidth="1" strokeOpacity="0.4" strokeDasharray="3 3" />
+        </g>
+      )}
+
+      {/* Nv. 25: Coroa Orbital do Instinto Superior */}
+      {isUltraInstinct && (
+        <g stroke={stroke}>
+          <ellipse
+            cx="32"
+            cy="32"
+            rx="27"
+            ry="11"
+            transform="rotate(-28 32 32)"
+            strokeWidth="1.3"
+            strokeOpacity="0.55"
+          />
+          <ellipse
+            cx="32"
+            cy="32"
+            rx="27"
+            ry="11"
+            transform="rotate(28 32 32)"
+            strokeWidth="1.3"
+            strokeOpacity="0.55"
+          />
+          <circle cx="32" cy="5.5" r="2" fill={stroke} />
+        </g>
+      )}
+
+      {/* ==========================================
+          2. NÚCLEO ICÔNICO POR UNIVERSO
+      ========================================== */}
+
+      {/* BASE — Retícula Scouter & Pulso Biométrico ("Poder de Luta 5") */}
+      {universe === 'base' && (
+        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
+          <rect
+            x="16"
+            y="20"
+            width="32"
+            height="24"
+            rx="5"
+            strokeWidth="1.7"
             fill={stroke}
-            fillOpacity="0.24"
+            fillOpacity={locked ? 0.04 : 0.09}
+          />
+          <path
+            d="M20 33H26L29 26L33 38L36.5 30L39 33H44"
             strokeWidth="2"
           />
-          <path d="M27 32H37M32 22V42" strokeWidth="1.8" />
+          <circle cx="22" cy="25" r="1.3" fill={stroke} />
         </g>
       )}
 
-      {/* TIER A — Comandante de Elite / Caçador Classe S-Beta (Estrela Dupla + Aura Tática) */}
-      {resolvedKey === 'comandante_a' && (
+      {/* ATTACK ON TITAN — Lâminas Duplas de Aço Ultra-Duro & Escudo das Muralhas/Tropa */}
+      {universe === 'aot' && (
         <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
-          <polygon
-            points="32,7 54,19 54,45 32,57 10,45 10,19"
+          {/* Escudo da guarnição / Tropa de Exploração */}
+          <path
+            d="M20 16H44V31C44 40.5 32 48.5 32 48.5C32 48.5 20 40.5 20 31V16Z"
+            fill={stroke}
+            fillOpacity={locked ? 0.05 : 0.12}
+            strokeWidth="1.7"
+          />
+          {/* Lâminas ODM cruzadas */}
+          <path d="M16 45L46 15M48 45L18 15" strokeWidth="2.1" />
+          {/* Asas estilizadas / Raio Titã nos níveis Ackerman e Titã de Ataque */}
+          {level >= 8 ? (
+            <path
+              d="M32 18L28 29H35L30 43"
+              strokeWidth="2.2"
+            />
+          ) : (
+            <path d="M25 27L32 22L39 27M26 32L32 28L38 32" strokeWidth="1.6" />
+          )}
+        </g>
+      )}
+
+      {/* NARUTO — Espiral Shinobi & Geometria Kunai / Esferas Rikudou */}
+      {universe === 'naruto' && (
+        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
+          {/* Placa protetora / Kunai vertical */}
+          <path
+            d="M32 12L41 28L32 44L23 28L32 12Z"
+            fill={stroke}
+            fillOpacity={locked ? 0.05 : 0.14}
             strokeWidth="1.8"
-            fill={stroke}
-            fillOpacity="0.1"
           />
-          {/* Estrela de 4 pontas afiadas estilo Hunter S-Beta */}
-          <polygon
-            points="32,11 37,27 53,32 37,37 32,53 27,37 11,32 27,27"
-            fill={stroke}
-            fillOpacity="0.26"
-            strokeWidth="2"
+          {/* Espiral central de chakra */}
+          <path
+            d="M32 28C32 25.8 34.2 24.5 36 26C38 27.8 37.2 31.5 34 32.8C29.8 34.4 25.8 31 26.5 26.2C27.2 21.5 32.5 19.2 37.5 21.2"
+            strokeWidth="1.8"
           />
-          {/* Anel de mira orbital */}
-          <circle cx="32" cy="32" r="7" strokeWidth="1.8" fill="#0B1117" />
-          <circle cx="32" cy="32" r="2.8" fill={stroke} />
+          <circle cx="32" cy="48" r="2.6" strokeWidth="1.7" />
+          {/* Gudoudamas (Esferas da Busca da Verdade) para Modo Sábio / Rikudou */}
+          {level >= 15 && !locked && (
+            <>
+              <circle cx="17" cy="24" r="2" fill={stroke} />
+              <circle cx="47" cy="24" r="2" fill={stroke} />
+              <circle cx="32" cy="10" r="1.8" fill={stroke} />
+            </>
+          )}
         </g>
       )}
 
-      {/* TIER S — Lenda Absoluta / Protagonista no Auge (Limitador Quebrado + Coroa Neon) */}
-      {resolvedKey === 'lenda_s' && (
+      {/* CAVALEIROS DO ZODÍACO — Constelação do Cosmo & Pilar/Elmo do Santuário */}
+      {universe === 'saint_seiya' && (
         <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
-          {/* Anel externo estilhaçado (limitador rompido) */}
-          <path d="M13 19A23 23 0 0 1 49 16" strokeWidth="2" />
-          <path d="M53 25A23 23 0 0 1 44 52" strokeWidth="2" />
-          <path d="M35 55A23 23 0 0 1 11 41" strokeWidth="2" />
-          {/* Fragmentos de energia flutuantes */}
-          <polygon points="32,5 35,12 29,12" fill={stroke} />
-          <polygon points="57,19 51,23 52,17" fill={stroke} />
-          <polygon points="8,24 14,22 12,28" fill={stroke} />
-          {/* Coroa / Aura Singularidade */}
-          <polygon
-            points="32,13 38,25 51,23 42,34 47,47 32,40 17,47 22,34 13,23 26,25"
+          {/* Estrela de Cosmo central */}
+          <path
+            d="M32 13L35.8 26.2L49 30L35.8 33.8L32 47L28.2 33.8L15 30L28.2 26.2L32 13Z"
             fill={stroke}
-            fillOpacity={locked ? 0.12 : 0.32}
-            strokeWidth="2.1"
+            fillOpacity={locked ? 0.06 : 0.18}
+            strokeWidth="1.7"
           />
-          <circle cx="32" cy="32" r="4.2" fill={stroke} />
+          {/* Linhas de constelação conectadas */}
+          <path
+            d="M19 19L32 13L45 19L41 42L23 42L19 19Z"
+            strokeWidth="1.2"
+            strokeOpacity={locked ? 0.3 : 0.6}
+          />
+          {/* Nós estelares */}
+          <circle cx="19" cy="19" r="1.8" fill={stroke} />
+          <circle cx="45" cy="19" r="1.8" fill={stroke} />
+          <circle cx="23" cy="42" r="1.8" fill={stroke} />
+          <circle cx="41" cy="42" r="1.8" fill={stroke} />
+          <circle cx="32" cy="30" r="2.5" fill={stroke} />
+        </g>
+      )}
+
+      {/* DRAGON BALL — Aura de Ki Ascendente & Esfera Estelar */}
+      {universe === 'dragon_ball' && (
+        <g stroke={stroke} strokeLinecap="round" strokeLinejoin="round">
+          {/* Coroa de Ki Saiyajin */}
+          <path
+            d="M32 10L39 23L48 18L44 33C44 41 38.8 47 32 49C25.2 47 20 41 20 33L16 18L25 23L32 10Z"
+            fill={stroke}
+            fillOpacity={locked ? 0.06 : isUltraInstinct ? 0.26 : 0.16}
+            strokeWidth="1.8"
+          />
+          {/* Núcleo esférico com estrela */}
+          <circle
+            cx="32"
+            cy="34"
+            r="8.5"
+            fill={stroke}
+            fillOpacity={locked ? 0.08 : 0.22}
+            strokeWidth="1.6"
+          />
+          <path
+            d="M32 28.8L33.4 32.3L37.2 32.6L34.3 35L35.2 38.6L32 36.7L28.8 38.6L29.7 35L26.8 32.6L30.6 32.3L32 28.8Z"
+            fill={stroke}
+            stroke="none"
+          />
+          {/* Faíscas bioelétricas Super Saiyajin+ */}
+          {level >= 19 && !locked && (
+            <path
+              d="M13 30L17 26L15 22M51 30L47 26L49 22"
+              strokeWidth="1.7"
+            />
+          )}
         </g>
       )}
     </svg>
