@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useActiveStrengthSession } from '../hooks/useActiveStrengthSession';
 import { useSessionTimer, formatDuration } from '../hooks/useSessionTimer';
@@ -11,11 +12,17 @@ import { RestTimer } from '../components/RestTimer';
 import { AIWorkoutBuilderCard } from '../components/AIWorkoutBuilderCard';
 import { strengthApi } from '../../../services/strength.api';
 import { RpeSelector } from '../../../components/ui/RpeSelector';
+import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
 import { useAuth } from '../../../contexts/AuthContext';
 import { toLocalInputDateTime } from '../../../lib/utils';
 import { Clock } from 'lucide-react';
 import { detectForgottenTimer } from '../utils/strengthOptimistic.utils';
-import type { Exercise, StrengthSet, StrengthSetType, GeneratedStrengthWorkoutDTO } from '@pacelog/shared';
+import type {
+  Exercise,
+  StrengthSet,
+  StrengthSetType,
+  GeneratedStrengthWorkoutDTO,
+} from '@pacelog/shared';
 
 export const ActiveStrengthSessionPage: React.FC = () => {
   const navigate = useNavigate();
@@ -81,7 +88,10 @@ export const ActiveStrengthSessionPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] w-full gap-4 p-8" aria-busy="true">
+      <div
+        className="flex flex-col items-center justify-center min-h-[60vh] w-full gap-4 p-8"
+        aria-busy="true"
+      >
         <div className="w-10 h-10 rounded-xl bg-[#A855F7]/10 border border-[#A855F7]/30 flex items-center justify-center animate-pulse">
           <div className="w-4 h-4 rounded-full bg-[#A855F7]" />
         </div>
@@ -94,11 +104,12 @@ export const ActiveStrengthSessionPage: React.FC = () => {
 
   // Redireciona de forma declarativa para /strength caso não haja treino ativo
   if (!session) {
-    return <Navigate to="/strength" replace />;
+    return <Navigate to="/sessions?tab=strength" replace />;
   }
 
   async function handleSelectExercise(exercise: Exercise) {
     setShowExerciseSearch(false);
+    setMutationError(null);
     await mutations.addExercise({
       exerciseKey: exercise.key,
       exerciseNameSnapshot: exercise.name,
@@ -122,6 +133,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   }
 
   async function handleAddSet(exerciseId: string, setType: StrengthSetType = 'working') {
+    setMutationError(null);
     const exercise = session?.exercises.find((e) => e.id === exerciseId);
     const lastSet = exercise?.sets.filter((s) => s.status === 'completed').at(-1);
 
@@ -139,12 +151,12 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     setId: string,
     data: { reps?: number; load?: number }
   ) {
+    setMutationError(null);
     await mutations.completeSet({
       exerciseId,
       setId,
       ...data,
     });
-    // Iniciar timer de descanso
     restTimerHook.start(90, { exerciseId, setId });
   }
 
@@ -154,7 +166,6 @@ export const ActiveStrengthSessionPage: React.FC = () => {
       return;
     }
 
-    // Calcula RPE sugerido a partir das séries se preenchido
     const completedSetsWithRpe: number[] = [];
     session.exercises.forEach((ex) => {
       ex.sets.forEach((s) => {
@@ -173,33 +184,38 @@ export const ActiveStrengthSessionPage: React.FC = () => {
       setFinishRpe(7);
     }
 
-    if (session) {
-      setFinishStartedAt(toLocalInputDateTime(session.startedAt));
-    }
+    setFinishStartedAt(toLocalInputDateTime(session.startedAt));
     setFinishDurationMinutes(durationMinutes);
-
     setShowFinishModal(true);
   }
 
   async function handleConfirmFinish() {
     if (!session) return;
+    const finishedSessionId = session.id;
     setIsFinishing(true);
     try {
       if (finishStartedAt) {
         const newStartedAtIso = new Date(finishStartedAt).toISOString();
         if (newStartedAtIso !== session.startedAt) {
-          await strengthApi.patchSession(session.id, { startedAt: newStartedAtIso });
+          await mutations.patchSession({ startedAt: newStartedAtIso });
         }
       }
 
-      const completed = await strengthApi.finishSession(session.id, {
+      const completed = await mutations.finish({
         rpe: finishRpe,
         durationMinutes: finishDurationMinutes,
         notes: finishNotes.trim() || undefined,
       });
-      navigate('/strength/review', {
-        state: { sessionId: session.id, completedSession: completed },
-      });
+
+      setShowFinishModal(false);
+      if (completed) {
+        navigate('/strength/review', {
+          replace: true,
+          state: { sessionId: finishedSessionId, completedSession: completed },
+        });
+      } else {
+        navigate('/sessions?tab=strength', { replace: true });
+      }
     } catch (err: any) {
       setMutationError(err?.message || 'Erro ao finalizar treino.');
       setShowFinishModal(false);
@@ -213,10 +229,11 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     setIsDiscarding(true);
     try {
       await mutations.cancel();
-      navigate('/sessions', { replace: true });
+      navigate('/sessions?tab=strength', { replace: true });
     } catch (err) {
       console.error('Erro ao descartar sessão:', err);
-      navigate('/sessions', { replace: true });
+      setSession(null);
+      navigate('/sessions?tab=strength', { replace: true });
     } finally {
       setIsDiscarding(false);
       setShowDiscardModal(false);
@@ -226,9 +243,9 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   const exercisesList = session?.exercises || [];
 
   return (
-    <div className="flex flex-col h-full bg-[#051424] min-h-screen relative pb-32">
+    <div className="flex flex-col bg-[#051424] rounded-xl border border-[#1F2937] relative">
       {/* Header fixo */}
-      <div className="sticky top-0 z-10 bg-[#051424] border-b border-[#1F2937]">
+      <div className="sticky top-0 z-10 bg-[#051424] border-b border-[#1F2937] rounded-t-xl">
         <ActiveSessionHeader
           session={session}
           elapsedSeconds={elapsedSeconds}
@@ -236,7 +253,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           onResume={mutations.resume}
           onFinish={handleFinish}
           onCancel={() => setShowDiscardModal(true)}
-          onMinimize={() => navigate('/sessions')}
+          onMinimize={() => navigate('/sessions?tab=strength')}
         />
       </div>
 
@@ -251,9 +268,19 @@ export const ActiveStrengthSessionPage: React.FC = () => {
 
       {/* Erros */}
       {(error || mutationError) && (
-        <div className="bg-red-500/10 border border-red-500/50 text-red-500 p-3 m-4 rounded-[4px] flex justify-between items-center text-sm" role="alert">
-          {error || mutationError}
-          <button onClick={() => setMutationError(null)} className="text-xl leading-none">&times;</button>
+        <div
+          className="bg-red-500/10 border border-red-500/50 text-red-400 p-3 m-4 rounded-[4px] flex justify-between items-center gap-3 text-xs font-mono"
+          role="alert"
+        >
+          <span>{error || mutationError}</span>
+          <button
+            type="button"
+            onClick={() => setMutationError(null)}
+            className="text-lg leading-none shrink-0 px-1"
+            aria-label="Fechar alerta"
+          >
+            &times;
+          </button>
         </div>
       )}
 
@@ -264,7 +291,8 @@ export const ActiveStrengthSessionPage: React.FC = () => {
             <div className="flex flex-col items-center justify-center p-6 border border-dashed border-[#1F2937] rounded-[4px] gap-1.5 text-center text-[#8F9380]">
               <p className="font-mono text-sm uppercase">Nenhum exercício adicionado</p>
               <p className="text-xs">
-                Adicione exercícios manualmente abaixo ou peça uma sugestão opcional à <strong className="text-[#D4F684]">IA Personal</strong>.
+                Adicione exercícios manualmente abaixo ou peça uma sugestão opcional à{' '}
+                <strong className="text-[#D4F684]">IA Personal</strong>.
               </p>
             </div>
 
@@ -287,9 +315,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               onEditSet={(exerciseId, setId, data) =>
                 mutations.editSet(exerciseId, setId, data as Partial<StrengthSet>)
               }
-              onRemoveSet={(exerciseId, setId) =>
-                mutations.removeSet(exerciseId, setId)
-              }
+              onRemoveSet={(exerciseId, setId) => mutations.removeSet(exerciseId, setId)}
               onRemoveExercise={mutations.removeExercise}
             />
           ))}
@@ -297,7 +323,8 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         {/* Adicionar exercício */}
         <button
           id="btn-add-exercise"
-          className="w-full py-4 mt-2 border border-[#A855F7]/30 text-[#A855F7] hover:bg-[#A855F7]/10 font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors flex items-center justify-center gap-2"
+          type="button"
+          className="w-full py-4 mt-2 border border-[#A855F7]/30 text-[#A855F7] hover:bg-[#A855F7]/10 font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
           onClick={() => setShowExerciseSearch(true)}
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -307,183 +334,189 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Modal de busca de exercícios */}
-      {showExerciseSearch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4" role="presentation">
-          <ExerciseSearch
-            onSelect={handleSelectExercise}
-            onClose={() => setShowExerciseSearch(false)}
-          />
-        </div>
-      )}
+      {/* Modal de busca de exercícios acima da BottomNav */}
+      {showExerciseSearch &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowExerciseSearch(false);
+            }}
+          >
+            <ExerciseSearch
+              onSelect={handleSelectExercise}
+              onClose={() => setShowExerciseSearch(false)}
+            />
+          </div>,
+          document.body
+        )}
 
-      {/* Modal de Finalização do Treino (RPE + Notas) */}
-      {showFinishModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in" role="dialog" aria-modal="true">
-          <div className="bg-[#0D1C2D] border border-[#A855F7]/40 p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(168,85,247,0.2)]">
-            {/* Header do Modal */}
-            <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#A855F7] animate-pulse" />
-                <h3 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
-                  Finalizar Treino
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowFinishModal(false)}
-                className="text-[#8F9380] hover:text-[#D4E4FA] text-lg leading-none"
+      {/* Modal de Finalização do Treino padronizado no AppBottomSheet */}
+      <AppBottomSheet
+        isOpen={showFinishModal}
+        onClose={() => {
+          if (!isFinishing) setShowFinishModal(false);
+        }}
+        title="Finalizar Treino"
+        subtitle="Revise o tempo e registre a percepção de esforço"
+        footer={
+          <div className="flex gap-3">
+            <button
+              type="button"
+              className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              onClick={() => setShowFinishModal(false)}
+              disabled={isFinishing}
+            >
+              Voltar
+            </button>
+            <button
+              type="button"
+              className="flex-1 py-2.5 px-3 bg-gradient-to-r from-[#A855F7] to-[#7B2CBF] text-white hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(168,85,247,0.3)] disabled:opacity-50 flex items-center justify-center gap-2"
+              onClick={handleConfirmFinish}
+              disabled={isFinishing}
+            >
+              {isFinishing ? (
+                <>
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Salvando…
+                </>
+              ) : (
+                'Concluir Treino'
+              )}
+            </button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-3 gap-2 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
+            <div className="flex flex-col items-center">
+              <span className="font-mono text-[9px] text-[#8F9380] uppercase">Tempo</span>
+              <span className="font-display text-base font-bold text-[#D4E4FA]">
+                {formatDuration(elapsedSeconds)}
+              </span>
+            </div>
+            <div className="flex flex-col items-center border-x border-[#1F2937]">
+              <span className="font-mono text-[9px] text-[#8F9380] uppercase">Séries Feitas</span>
+              <span className="font-display text-base font-bold text-[#A855F7]">
+                {completedSetsCount} sets
+              </span>
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="font-mono text-[9px] text-[#8F9380] uppercase">Volume</span>
+              <span className="font-display text-base font-bold text-[#D4F684]">
+                {Math.round(totalVolumeKg)} kg
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
+            <label
+              htmlFor="finish-started-at"
+              className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest"
+            >
+              Data e Hora de Início
+            </label>
+            <input
+              id="finish-started-at"
+              type="datetime-local"
+              value={finishStartedAt}
+              onChange={(e) => setFinishStartedAt(e.target.value)}
+              className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#A855F7] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-2 outline-none"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="finish-duration"
+                className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest"
               >
-                &times;
-              </button>
-            </div>
-
-            {/* Resumo da Sessão */}
-            <div className="grid grid-cols-3 gap-2 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
-              <div className="flex flex-col items-center">
-                <span className="font-mono text-[9px] text-[#8F9380] uppercase">Tempo</span>
-                <span className="font-display text-base font-bold text-[#D4E4FA]">
-                  {formatDuration(elapsedSeconds)}
-                </span>
-              </div>
-              <div className="flex flex-col items-center border-x border-[#1F2937]">
-                <span className="font-mono text-[9px] text-[#8F9380] uppercase">Séries Feitas</span>
-                <span className="font-display text-base font-bold text-[#A855F7]">
-                  {completedSetsCount} sets
-                </span>
-              </div>
-              <div className="flex flex-col items-center">
-                <span className="font-mono text-[9px] text-[#8F9380] uppercase">Volume</span>
-                <span className="font-display text-base font-bold text-[#D4F684]">
-                  {Math.round(totalVolumeKg)} kg
-                </span>
-              </div>
-            </div>
-
-            {/* Data e Hora de Início do Treino */}
-            <div className="flex flex-col gap-1.5 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
-              <label htmlFor="finish-started-at" className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest">
-                Data e Hora de Início
+                Duração do Treino
               </label>
-              <input
-                id="finish-started-at"
-                type="datetime-local"
-                value={finishStartedAt}
-                onChange={(e) => setFinishStartedAt(e.target.value)}
-                className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#A855F7] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-2 outline-none"
-              />
+              <span className="font-mono text-[10px] text-[#A855F7]">
+                {formatDuration(finishDurationMinutes * 60)}
+              </span>
             </div>
-
-            {/* Duração do Treino (editável) */}
-            <div className="flex flex-col gap-1.5 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
-              <div className="flex items-center justify-between">
-                <label htmlFor="finish-duration" className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest">
-                  Duração do Treino
-                </label>
-                <span className="font-mono text-[10px] text-[#A855F7]">
-                  {formatDuration(finishDurationMinutes * 60)}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  id="finish-duration"
-                  type="number"
-                  min={1}
-                  max={1440}
-                  value={finishDurationMinutes}
-                  onChange={(e) => setFinishDurationMinutes(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))}
-                  className="w-24 bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-sm font-bold rounded px-2.5 py-1.5 outline-none"
-                />
-                <span className="font-mono text-xs text-[#8F9380]">minutos</span>
-              </div>
-              {forgottenTimerCheck && finishDurationMinutes !== forgottenTimerCheck.durationUntilLastSetMinutes && (
+            <div className="flex items-center gap-2">
+              <input
+                id="finish-duration"
+                type="number"
+                min={1}
+                max={1440}
+                value={finishDurationMinutes}
+                onChange={(e) =>
+                  setFinishDurationMinutes(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))
+                }
+                className="w-24 bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-sm font-bold rounded px-2.5 py-1.5 outline-none"
+              />
+              <span className="font-mono text-xs text-[#8F9380]">minutos</span>
+            </div>
+            {forgottenTimerCheck &&
+              finishDurationMinutes !== forgottenTimerCheck.durationUntilLastSetMinutes && (
                 <button
                   type="button"
-                  onClick={() => setFinishDurationMinutes(forgottenTimerCheck.durationUntilLastSetMinutes)}
+                  onClick={() =>
+                    setFinishDurationMinutes(forgottenTimerCheck.durationUntilLastSetMinutes)
+                  }
                   className="mt-1 text-left font-mono text-[11px] text-[#FFB800] bg-[#FFB800]/10 border border-[#FFB800]/30 hover:bg-[#FFB800]/20 p-2 rounded transition-colors flex items-center gap-1.5 leading-tight"
                 >
                   <Clock className="h-3.5 w-3.5 shrink-0 text-[#FFB800]" />
-                  <span>Esqueceu o timer aberto? Usar tempo até a última série ({forgottenTimerCheck.durationUntilLastSetMinutes} min)</span>
+                  <span>
+                    Esqueceu o timer aberto? Usar tempo até a última série (
+                    {forgottenTimerCheck.durationUntilLastSetMinutes} min)
+                  </span>
                 </button>
               )}
-            </div>
-
-            {/* Percepção Subjetiva de Esforço (RPE) & Notas */}
-            <RpeSelector
-              rpe={finishRpe}
-              onChangeRpe={setFinishRpe}
-              durationMinutes={finishDurationMinutes}
-              notes={finishNotes}
-              onChangeNotes={setFinishNotes}
-              notesPlaceholder="Como sentiu o treino? Dor articular, bom pump, ajuste de carga..."
-            />
-
-            {/* Botões de Ação */}
-            <div className="flex gap-3 mt-1">
-              <button
-                type="button"
-                className="flex-1 py-3 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
-                onClick={() => setShowFinishModal(false)}
-                disabled={isFinishing}
-              >
-                Voltar
-              </button>
-              <button
-                type="button"
-                className="flex-1 py-3 px-3 bg-gradient-to-r from-[#A855F7] to-[#7B2CBF] text-white hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(168,85,247,0.3)] disabled:opacity-50 flex items-center justify-center gap-2"
-                onClick={handleConfirmFinish}
-                disabled={isFinishing}
-              >
-                {isFinishing ? (
-                  <>
-                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    Salvando…
-                  </>
-                ) : (
-                  'Concluir Treino'
-                )}
-              </button>
-            </div>
           </div>
+
+          <RpeSelector
+            rpe={finishRpe}
+            onChangeRpe={setFinishRpe}
+            durationMinutes={finishDurationMinutes}
+            notes={finishNotes}
+            onChangeNotes={setFinishNotes}
+            notesPlaceholder="Como sentiu o treino? Dor articular, bom pump, ajuste de carga..."
+          />
         </div>
-      )}
+      </AppBottomSheet>
 
-      {/* Modal de confirmação para Descartar / Cancelar Sessão */}
-      {showDiscardModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in" role="dialog" aria-modal="true">
-          <div className="bg-[#0D1C2D] border border-[#1F2937] p-6 rounded-[4px] max-w-sm w-full flex flex-col gap-4 shadow-2xl">
-            <div className="flex flex-col gap-1.5">
-              <h3 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
-                {session?.exercises.length === 0 ? 'Nenhum Exercício Registrado' : 'Descartar Treino?'}
-              </h3>
-              <p className="font-mono text-xs text-[#8F9380] leading-relaxed">
-                {session?.exercises.length === 0
-                  ? 'Você ainda não adicionou nenhum exercício nesta sessão. Deseja desistir e descartar este treino?'
-                  : 'Tem certeza que deseja desistir desta sessão? O progresso deste treino não será salvo no histórico.'}
-              </p>
-            </div>
-
-            <div className="flex gap-3 mt-2">
-              <button
-                type="button"
-                className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-[2px] transition-colors"
-                onClick={() => setShowDiscardModal(false)}
-                disabled={isDiscarding}
-              >
-                Voltar
-              </button>
-              <button
-                type="button"
-                className="flex-1 py-2.5 px-3 bg-[#FF6B35] text-[#0A0D14] hover:bg-[#e05a2b] font-mono text-xs uppercase font-bold tracking-widest rounded-[2px] transition-colors shadow-[0_0_10px_rgba(255,107,53,0.2)] disabled:opacity-50"
-                onClick={handleConfirmDiscard}
-                disabled={isDiscarding}
-              >
-                {isDiscarding ? 'Descartando…' : 'Descartar'}
-              </button>
-            </div>
+      {/* Modal de confirmação para Descartar / Cancelar Sessão padronizado no AppBottomSheet */}
+      <AppBottomSheet
+        isOpen={showDiscardModal}
+        onClose={() => {
+          if (!isDiscarding) setShowDiscardModal(false);
+        }}
+        title={session?.exercises.length === 0 ? 'Nenhum Exercício Registrado' : 'Descartar Treino?'}
+        maxWidthClassName="sm:max-w-sm"
+        footer={
+          <div className="flex gap-3">
+            <button
+              type="button"
+              className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              onClick={() => setShowDiscardModal(false)}
+              disabled={isDiscarding}
+            >
+              Voltar
+            </button>
+            <button
+              type="button"
+              className="flex-1 py-2.5 px-3 bg-[#FF6B35] text-[#0A0D14] hover:bg-[#e05a2b] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors disabled:opacity-50"
+              onClick={handleConfirmDiscard}
+              disabled={isDiscarding}
+            >
+              {isDiscarding ? 'Descartando…' : 'Descartar'}
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <p className="font-mono text-xs text-[#C5C8B4] leading-relaxed">
+          {session?.exercises.length === 0
+            ? 'Você ainda não adicionou nenhum exercício nesta sessão. Deseja desistir e descartar este treino?'
+            : 'Tem certeza que deseja desistir desta sessão? O progresso deste treino não será salvo no histórico.'}
+        </p>
+      </AppBottomSheet>
     </div>
   );
 };
