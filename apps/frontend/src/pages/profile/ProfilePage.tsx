@@ -140,7 +140,7 @@ export const ProfilePage: React.FC = () => {
   const overallRank = ranking?.overall;
 
   return (
-    <div className="flex flex-col gap-5 font-sans max-w-2xl mx-auto w-full">
+    <div className="flex flex-col gap-5 font-sans max-w-2xl mx-auto w-full min-w-0">
       {/* Header compacto */}
       <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
         <h1 className="font-display text-xl sm:text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
@@ -150,8 +150,8 @@ export const ProfilePage: React.FC = () => {
 
       {/* 1. Card Limpo de Identidade do Atleta + Patente e Barra Compacta de Progresso */}
       <Card variant="watch" className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4 rounded-xl">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5 min-w-0">
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <div className="w-14 h-14 rounded-full bg-[#161C24] border border-[#1F2937] flex items-center justify-center shrink-0">
               <User className="h-6 w-6 text-[#5CA9E6]" />
             </div>
@@ -163,16 +163,16 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          <RankingBadgePill />
+          <RankingBadgePill compact />
         </div>
 
         {/* Barra compacta de progresso de Rank dentro do card de identidade */}
         {overallRank && (
           <Link
             to="/progress?tab=rank"
-            className="flex flex-col gap-1.5 px-3 py-2.5 rounded-lg bg-[#161C24] border border-[#1F2937] hover:border-[#2D3B4E] transition-colors"
+            className="flex flex-col gap-1.5 px-3 py-2.5 rounded-lg bg-[#161C24] border border-[#1F2937] hover:border-[#2D3B4E] transition-colors min-w-0"
           >
-            <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+            <div className="flex items-center justify-between gap-2 font-mono text-[10px] min-w-0">
               <span className="text-[#C5C8B4] truncate">
                 <strong style={{ color: overallRank.tier.accentColor }}>
                   NV {overallRank.tier.level} • {overallRank.tier.title}

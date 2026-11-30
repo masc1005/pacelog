@@ -84,7 +84,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
     <>
       <nav
         aria-label="Navegação principal"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#051424]/95 backdrop-blur-md border-t border-[#1F2937] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] transform-gpu after:content-[''] after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-[#051424] after:pointer-events-none"
+        className="md:hidden fixed bottom-0 insetinset-xx-0 z-40 bg-[#051424] border-t border-[#1F2937] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] transform-gpu"
       >
         <div className="flex items-stretch justify-between px-1 pt-1">
           {/* Lado esquerdo */}
