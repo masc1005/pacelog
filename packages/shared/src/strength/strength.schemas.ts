@@ -3,7 +3,6 @@ import {
   LOAD_UNITS,
   SET_STATUSES,
   STRENGTH_SET_TYPES,
-  ACTIVE_SESSION_STATUSES,
   STRENGTH_SESSION_STATUSES,
 } from './strength.enums.js';
 
@@ -135,6 +134,7 @@ export const applyWorkoutTemplateInputSchema = z.object({
 export type ApplyWorkoutTemplateInput = z.infer<typeof applyWorkoutTemplateInputSchema>;
 
 export const addExerciseInputSchema = z.object({
+  id: z.string().uuid().optional(),
   operationId: z.string().uuid(),
   exerciseKey: z.string().min(1),
   exerciseNameSnapshot: z.string().min(1).max(200),
@@ -145,6 +145,7 @@ export const addExerciseInputSchema = z.object({
 export type AddExerciseInput = z.infer<typeof addExerciseInputSchema>;
 
 export const addSetInputSchema = z.object({
+  id: z.string().uuid().optional(),
   operationId: z.string().uuid(),
   exerciseId: z.string().uuid(),
   type: z.enum(STRENGTH_SET_TYPES).default('working'),
