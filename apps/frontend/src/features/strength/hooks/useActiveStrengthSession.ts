@@ -11,6 +11,16 @@ type SessionState = {
 
 const RECOVERY_KEY = 'pacelog_strength_session_id';
 
+export function normalizeActiveSession(
+  candidate: ActiveStrengthSession | { status?: string } | null | undefined
+): ActiveStrengthSession | null {
+  if (!candidate || typeof candidate.status !== 'string') return null;
+  if (!['active', 'paused', 'finishing'].includes(candidate.status)) {
+    return null;
+  }
+  return candidate as ActiveStrengthSession;
+}
+
 // Estado compartilhado em nível de módulo para sincronizar múltiplos consumidores
 // (ex.: ActiveStrengthSessionPage, StrengthHomePage e ActiveStrengthFloatingBar no MainLayout)
 let sharedState: SessionState = {
@@ -53,7 +63,8 @@ async function fetchActiveSessionFromServer(): Promise<ActiveStrengthSession | n
 
   fetchPromise = (async () => {
     try {
-      const session = await strengthApi.getActiveSession();
+      const rawSession = await strengthApi.getActiveSession();
+      const session = normalizeActiveSession(rawSession);
       hasFetchedInitial = true;
       persistRecoveryId(session);
       updateSharedState({ session, isLoading: false, error: null });
@@ -77,8 +88,8 @@ async function fetchActiveSessionFromServer(): Promise<ActiveStrengthSession | n
 /**
  * Hook principal de gerenciamento da sessão ativa de musculação.
  * - Recupera sessão ao montar (verificando backend)
+ * - Ignora/limpa automaticamente sessões com status completed/cancelled/abandoned
  * - Reseta cache em memória caso o usuário autenticado mude (logout/login)
- * - Persiste id localmente para recuperação após reload
  * - Compartilha estado reativo entre todas as instâncias montadas
  */
 export function useActiveStrengthSession() {
@@ -95,7 +106,6 @@ export function useActiveStrengthSession() {
       }
     };
     listeners.add(listener);
-    // Sincroniza caso tenha mudado antes do efeito rodar
     setState(sharedState);
 
     return () => {
@@ -104,7 +114,6 @@ export function useActiveStrengthSession() {
     };
   }, []);
 
-  // Reseta estado compartilhado ao trocar/deslogar usuário e carrega sessão ativa na primeira montagem
   useEffect(() => {
     if (activeUserId !== userId) {
       activeUserId = userId;
@@ -129,8 +138,9 @@ export function useActiveStrengthSession() {
         | null
         | ((prev: ActiveStrengthSession | null) => ActiveStrengthSession | null)
     ) => {
-      const newSession =
+      const rawNext =
         typeof updater === 'function' ? updater(sharedState.session) : updater;
+      const newSession = normalizeActiveSession(rawNext);
       hasFetchedInitial = true;
       persistRecoveryId(newSession);
       updateSharedState({ session: newSession, isLoading: false, error: null });
