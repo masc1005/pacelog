@@ -8,7 +8,11 @@ import { apiClient } from '../../lib/api';
 import type { GoalDTO, SportKey } from '@pacelog/shared';
 import { Plus, Target, CheckCircle2, TrendingUp } from 'lucide-react';
 
-export const GoalsPage: React.FC = () => {
+interface GoalsPageProps {
+  embedded?: boolean;
+}
+
+export const GoalsPage: React.FC<GoalsPageProps> = ({ embedded = false }) => {
   const navigate = useNavigate();
   const [goals, setGoals] = useState<GoalDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,53 +75,85 @@ export const GoalsPage: React.FC = () => {
   }, [goals, statusFilter, sportFilter]);
 
   return (
-    <div className="flex flex-col gap-4 font-sans max-w-5xl mx-auto w-full pb-24">
+    <div
+      className={`flex flex-col gap-3.5 font-sans ${
+        embedded ? 'w-full' : 'max-w-5xl mx-auto w-full'
+      }`}
+    >
       {/* Header compacto */}
-      <div className="flex items-center justify-between gap-3 border-b border-[#1F2937] pb-3">
-        <div className="flex items-center gap-2">
-          <Target className="w-5 h-5 text-[#D4F684]" />
-          <h1 className="font-display text-xl sm:text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
-            Metas
-          </h1>
+      {!embedded ? (
+        <div className="flex items-center justify-between gap-3 border-b border-[#1F2937] pb-3">
+          <div className="flex items-center gap-2">
+            <Target className="w-5 h-5 text-[#D4F684]" />
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
+              Metas
+            </h1>
+          </div>
+
+          <Button
+            variant="tactile"
+            size="sm"
+            onClick={() => navigate('/progress/goals/new')}
+            leftIcon={<Plus className="h-4 w-4" />}
+            className="font-mono text-xs uppercase tracking-wider shrink-0"
+          >
+            Nova Meta
+          </Button>
         </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-wider text-[#8F9380]">
+            <span className="inline-flex items-center gap-1">
+              <TrendingUp className="w-3.5 h-3.5 text-[#5CA9E6]" />
+              <strong className="text-[#D4E4FA]">{counts.active}</strong> ativas
+            </span>
+            <span>•</span>
+            <span className="inline-flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#D4F684]" />
+              <strong className="text-[#D4F684]">{counts.completed}</strong> concluídas
+            </span>
+          </div>
 
-        <Button
-          variant="tactile"
-          size="sm"
-          onClick={() => navigate('/goals/new')}
-          leftIcon={<Plus className="h-4 w-4" />}
-          className="font-mono text-xs uppercase tracking-wider shrink-0"
-        >
-          Nova Meta
-        </Button>
-      </div>
+          <Button
+            variant="tactile"
+            size="sm"
+            onClick={() => navigate('/progress/goals/new')}
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            className="font-mono text-[11px] uppercase tracking-wider shrink-0"
+          >
+            Nova Meta
+          </Button>
+        </div>
+      )}
 
-      {/* Resumo compacto */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="px-3 py-2 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-[#5CA9E6] shrink-0" />
-          <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="font-display text-base font-bold text-[#D4E4FA]">{counts.active}</span>
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase truncate">Ativas</span>
+      {/* Resumo compacto (somente na rota dedicada /progress/goals) */}
+      {!embedded && (
+        <div className="grid grid-cols-3 gap-2">
+          <div className="px-3 py-2 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-[#5CA9E6] shrink-0" />
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="font-display text-base font-bold text-[#D4E4FA]">{counts.active}</span>
+              <span className="font-mono text-[9px] text-[#8F9380] uppercase truncate">Ativas</span>
+            </div>
+          </div>
+
+          <div className="px-3 py-2 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-[#D4F684] shrink-0" />
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="font-display text-base font-bold text-[#D4F684]">{counts.completed}</span>
+              <span className="font-mono text-[9px] text-[#8F9380] uppercase truncate">Concluídas</span>
+            </div>
+          </div>
+
+          <div className="px-3 py-2 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] flex items-center gap-2">
+            <Target className="w-4 h-4 text-[#A855F7] shrink-0" />
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="font-display text-base font-bold text-[#D4E4FA]">{counts.all}</span>
+              <span className="font-mono text-[9px] text-[#8F9380] uppercase truncate">Total</span>
+            </div>
           </div>
         </div>
-
-        <div className="px-3 py-2 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-[#D4F684] shrink-0" />
-          <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="font-display text-base font-bold text-[#D4F684]">{counts.completed}</span>
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase truncate">Concluídas</span>
-          </div>
-        </div>
-
-        <div className="px-3 py-2 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] flex items-center gap-2">
-          <Target className="w-4 h-4 text-[#A855F7] shrink-0" />
-          <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="font-display text-base font-bold text-[#D4E4FA]">{counts.all}</span>
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase truncate">Total</span>
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* Filtros horizontais */}
       <GoalFilters

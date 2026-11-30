@@ -1,23 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
 import {
   Activity,
   BarChart2,
   Target,
   Trophy,
   AlertTriangle,
-  Zap,
-  Calendar,
-  TrendingUp,
-  Sparkles,
   Scale,
+  HeartPulse,
+  ScanLine,
+  Shield,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import type {
   ProgressOverviewDTO,
   ProgressSummaryDTO,
-  ProgressLoadDTO,
   ProgressComparisonDTO,
   ProgressBySportDTO,
   SportProgressV2,
@@ -32,22 +31,32 @@ import { WeekNavigator } from '../../components/progress/WeekNavigator';
 import { MuscleFatigueTelemetry } from '../../components/progress/MuscleFatigueTelemetry';
 import { AIProgressInsight } from '../../components/ui/AIProgressInsight';
 import { InjuryStatusCard } from '../../features/injuries/components/InjuryStatusCard';
+import { PhysiqueAssessmentModal } from '../../features/physique/components/PhysiqueAssessmentModal';
+import { GoalsPage } from '../goals/GoalsPage';
 
 // ==========================================
-// ABAS SEGMENTADAS DA PÁGINA
+// ABAS SEGMENTADAS DA PÁGINA (4 VISÕES)
 // ==========================================
 
-type Tab = 'load' | 'sports';
+type ProgressSubTab = 'overview' | 'body' | 'goals' | 'rank';
+
 type WeightHistory = {
   points: Array<{ dateKey: string; weightKg: number }>;
   currentWeightKg: number | null;
   deltaKg: number;
 };
 
-const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
-  { key: 'load', label: 'Carga & Distribuição', icon: BarChart2 },
-  { key: 'sports', label: 'Esportes', icon: TrendingUp },
+const TABS: { key: ProgressSubTab; label: string; icon: React.ElementType }[] = [
+  { key: 'overview', label: 'Geral', icon: BarChart2 },
+  { key: 'body', label: 'Corpo', icon: HeartPulse },
+  { key: 'goals', label: 'Metas', icon: Target },
+  { key: 'rank', label: 'Rank', icon: Trophy },
 ];
+
+function parseTabParam(raw: string | null): ProgressSubTab {
+  if (raw === 'body' || raw === 'goals' || raw === 'rank') return raw;
+  return 'overview';
+}
 
 // ==========================================
 // PÁGINA
@@ -55,20 +64,31 @@ const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
 
 export const ProgressPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseTabParam(searchParams.get('tab'));
+
   const { settings, userSports, formatWeight } = useSettings();
-  const [activeTab, setActiveTab] = useState<Tab>('load');
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [isWeekLoading, setIsWeekLoading] = useState<boolean>(false);
+  const [showPhysiqueModal, setShowPhysiqueModal] = useState(false);
 
   const [data, setData] = useState<ProgressOverviewDTO | null>(null);
   const [summary, setSummary] = useState<ProgressSummaryDTO | null>(null);
-  const [loadData, setLoadData] = useState<ProgressLoadDTO | null>(null);
-  const [comparison, setComparison] = useState<ProgressComparisonDTO | null>(null);
   const [sportProgressList, setSportProgressList] = useState<SportProgressV2[]>([]);
   const [weightHistory, setWeightHistory] = useState<WeightHistory | null>(null);
   const [deloadNeed, setDeloadNeed] = useState<{ needed: boolean; reasons: string[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const handleSelectTab = (tab: ProgressSubTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'overview') {
+      next.delete('tab');
+    } else {
+      next.set('tab', tab);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const resolveSportName = (key: string, fallback?: string) => {
     const found = userSports.find((s) => s.sportKey === key);
@@ -108,11 +128,10 @@ export const ProgressPage: React.FC = () => {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [overviewData, summaryData, loadTimeline, compData, weightData, deloadData] =
+        const [overviewData, summaryData, compData, weightData, deloadData] =
           await Promise.all([
             apiClient<ProgressOverviewDTO>('/api/progress/overview').catch(() => null),
             apiClient<ProgressSummaryDTO>('/api/progress/summary?weekOffset=0').catch(() => null),
-            apiClient<ProgressLoadDTO>('/api/progress/load').catch(() => null),
             apiClient<ProgressComparisonDTO>('/api/progress/comparison?period=30').catch(() => null),
             apiClient<WeightHistory>('/api/progress/weight-history').catch(() => null),
             apiClient<{ needed: boolean; reasons: string[] }>('/api/progress/deload').catch(() => null),
@@ -120,8 +139,6 @@ export const ProgressPage: React.FC = () => {
 
         if (overviewData) setData(overviewData);
         if (summaryData) setSummary(summaryData);
-        if (loadTimeline) setLoadData(loadTimeline);
-        if (compData) setComparison(compData);
         if (weightData) setWeightHistory(weightData);
         if (deloadData) setDeloadNeed(deloadData);
 
@@ -154,7 +171,7 @@ export const ProgressPage: React.FC = () => {
     fetchData();
   }, []);
 
-  if (loading) {
+  if (loading && activeTab === 'overview') {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#D4F684]" />
@@ -162,7 +179,7 @@ export const ProgressPage: React.FC = () => {
     );
   }
 
-  if (error && !data && !summary) {
+  if (error && !data && !summary && activeTab === 'overview') {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
         <AlertTriangle className="h-10 w-10 text-[#FF6B35]" />
@@ -171,61 +188,20 @@ export const ProgressPage: React.FC = () => {
     );
   }
 
-  void comparison;
-
   return (
-    <div className="flex flex-col gap-4 font-sans max-w-4xl mx-auto w-full pb-24">
-      <InjuryStatusCard compact />
-      {/* Header compacto + atalhos em linha */}
+    <div className="flex flex-col gap-4 font-sans max-w-4xl mx-auto w-full">
+      {/* Header limpo */}
       <div className="flex items-center justify-between gap-3 border-b border-[#1F2937] pb-3">
         <h1 className="font-display text-xl sm:text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
           Progresso
         </h1>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/progress/goals"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#0D1C2D] border border-[#1F2937] hover:border-[#D4F684]/50 font-mono text-[10px] font-bold text-[#D4E4FA] uppercase tracking-wider transition-colors"
-          >
-            <Target className="h-3.5 w-3.5 text-[#D4F684]" aria-hidden="true" />
-            <span>Metas</span>
-          </Link>
-          <Link
-            to="/progress/insights"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#0D1C2D] border border-[#1F2937] hover:border-[#A855F7]/50 font-mono text-[10px] font-bold text-[#D4E4FA] uppercase tracking-wider transition-colors"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[#A855F7]" aria-hidden="true" />
-            <span>Insights</span>
-          </Link>
-        </div>
       </div>
 
-      {/* Navegador semanal compacto no topo */}
-      <WeekNavigator
-        weekOffset={weekOffset}
-        periodLabel={summary?.period?.label}
-        onPrevWeek={handlePrevWeek}
-        onNextWeek={handleNextWeek}
-        onResetWeek={handleResetWeek}
-        isLoading={isWeekLoading}
-      />
-
-      {/* Banner de IA recolhível de 1 linha */}
-      <AIProgressInsight />
-
-      {/* Resumo principal de carga */}
-      {summary && (
-        <LoadSummaryCard
-          load={summary.load}
-          deloadNeed={deloadNeed ?? undefined}
-          compact
-        />
-      )}
-
-      {/* Controle Segmentado (Tabs) */}
+      {/* Controle Segmentado (4 visões: Geral | Corpo | Metas | Rank) */}
       <div
         role="tablist"
         aria-label="Seções de progresso"
-        className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0B1521] border border-[#1F2937]"
+        className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0B1521] border border-[#1F2937]"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -236,8 +212,8 @@ export const ProgressPage: React.FC = () => {
               role="tab"
               type="button"
               aria-selected={active}
-              onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[11px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              onClick={() => handleSelectTab(tab.key)}
+              className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[11px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 active
                   ? 'bg-[#D4F684] text-[#051424] shadow-sm'
                   : 'text-[#8F9380] hover:text-[#D4E4FA]'
@@ -251,10 +227,29 @@ export const ProgressPage: React.FC = () => {
       </div>
 
       {/* ==========================================
-          ABA 1: CARGA & DISTRIBUIÇÃO
+          ABA 1: GERAL
       ========================================== */}
-      {activeTab === 'load' && (
+      {activeTab === 'overview' && (
         <div className="flex flex-col gap-4">
+          <WeekNavigator
+            weekOffset={weekOffset}
+            periodLabel={summary?.period?.label}
+            onPrevWeek={handlePrevWeek}
+            onNextWeek={handleNextWeek}
+            onResetWeek={handleResetWeek}
+            isLoading={isWeekLoading}
+          />
+
+          {/* Banner de IA recolhido em 1 linha com parse seguro de JSON */}
+          <AIProgressInsight showHistoryLink />
+
+          {summary && (
+            <LoadSummaryCard
+              load={summary.load}
+              deloadNeed={deloadNeed ?? undefined}
+            />
+          )}
+
           {summary && (
             <SportDistributionCard
               distribution={summary.distribution}
@@ -262,110 +257,6 @@ export const ProgressPage: React.FC = () => {
             />
           )}
 
-          <MuscleFatigueTelemetry compact />
-
-          {loadData && (
-            <Card className="p-4 border-[#1F2937] bg-[#0D1C2D] rounded-2xl">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <BarChart2 className="h-4 w-4 text-[#5CA9E6]" />
-                  <h2 className="font-mono text-[10px] font-bold text-[#C5C8B4] uppercase tracking-widest">
-                    Carga Semanal (sRPE-TL)
-                  </h2>
-                </div>
-                <span className="font-mono text-[10px] text-[#8F9380]">
-                  Média 4 sem: <strong className="text-[#D4E4FA]">{loadData.baseline.fourWeekAvg} AU</strong>
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                {loadData.weekly.slice(-6).map((week) => {
-                  const maxSrpe = Math.max(...loadData.weekly.map((w) => w.totalSrpe), 1);
-                  const widthPct = Math.round((week.totalSrpe / maxSrpe) * 100);
-                  return (
-                    <div key={week.weekLabel} className="flex items-center gap-2.5">
-                      <span className="font-mono text-[10px] text-[#8F9380] w-10 shrink-0">
-                        {week.weekLabel}
-                      </span>
-                      <div className="flex-1 h-1.5 bg-[#1F2937] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[#5CA9E6] rounded-full transition-all"
-                          style={{ width: `${widthPct}%` }}
-                        />
-                      </div>
-                      <span className="font-mono text-[11px] text-[#D4E4FA] w-16 text-right shrink-0">
-                        {week.totalSrpe} AU
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
-
-          {/* Indicadores rápidos: Sequência e Peso Corporal */}
-          {(data || (weightHistory && weightHistory.currentWeightKg !== null)) && (
-            <div className="grid grid-cols-2 gap-3">
-              {data && (
-                <Card className="p-3.5 border-[#1F2937] bg-[#0D1C2D] rounded-2xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-[#161C24] border border-[#1F2937] flex items-center justify-center shrink-0">
-                    <Zap className="h-4 w-4 text-[#D4F684]" />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-display text-xl font-bold text-[#D4E4FA] leading-none">
-                      {data.totalActiveDaysStreak}
-                    </span>
-                    <span className="font-mono text-[9px] text-[#8F9380] uppercase tracking-wider mt-1 truncate">
-                      Dias na sequência
-                    </span>
-                  </div>
-                </Card>
-              )}
-
-              {weightHistory && weightHistory.currentWeightKg !== null && (
-                <Card className="p-3.5 border-[#1F2937] bg-[#0D1C2D] rounded-2xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-[#161C24] border border-[#1F2937] flex items-center justify-center shrink-0">
-                    <Scale className="h-4 w-4 text-[#5CA9E6]" />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="font-display text-xl font-bold text-[#D4E4FA] leading-none">
-                        {formatWeight(weightHistory.currentWeightKg, 1)}
-                      </span>
-                      <span
-                        className={`font-mono text-[10px] ${
-                          weightHistory.deltaKg <= 0 ? 'text-[#D4F684]' : 'text-[#FFB800]'
-                        }`}
-                      >
-                        {weightHistory.deltaKg > 0 ? '+' : ''}
-                        {(settings?.weightUnit === 'lb'
-                          ? weightHistory.deltaKg * 2.20462262
-                          : weightHistory.deltaKg
-                        ).toFixed(1)}
-                      </span>
-                    </div>
-                    <span className="font-mono text-[9px] text-[#8F9380] uppercase tracking-wider mt-1 truncate">
-                      Peso corporal
-                    </span>
-                  </div>
-                </Card>
-              )}
-            </div>
-          )}
-
-          {!summary && !loadData && (
-            <div className="flex flex-col items-center justify-center py-10 gap-3">
-              <AlertTriangle className="h-7 w-7 text-[#8F9380]" />
-              <p className="font-mono text-xs text-[#8F9380]">Dados de carga indisponíveis</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ==========================================
-          ABA 2: ESPORTES
-      ========================================== */}
-      {activeTab === 'sports' && (
-        <div className="flex flex-col gap-4">
           {sportProgressList.length > 0 ? (
             <SportProgressSummary
               sports={sportProgressList}
@@ -394,45 +285,153 @@ export const ProgressPage: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center py-10 gap-3">
-              <Activity className="h-7 w-7 text-[#8F9380]" />
-              <p className="font-mono text-xs text-[#8F9380]">
-                Nenhum dado de esporte disponível para o período.
-              </p>
-            </div>
-          )}
-
-          {data?.recentPersonalRecords && data.recentPersonalRecords.length > 0 && (
-            <section className="flex flex-col gap-2.5">
-              <h2 className="font-mono text-[10px] font-bold text-[#C5C8B4] uppercase tracking-widest flex items-center gap-1.5 border-b border-[#1F2937] pb-2">
-                <Trophy className="h-3.5 w-3.5 text-[#D4F684]" />
-                Recordes Pessoais Recentes
-              </h2>
-              <div className="flex flex-col gap-2">
-                {data.recentPersonalRecords.slice(0, 4).map((pr) => (
-                  <div
-                    key={pr.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-[#0D1C2D] border border-[#1F2937]"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Trophy className="h-4 w-4 text-[#D4F684] shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-display text-sm font-bold text-[#D4E4FA] truncate">
-                          {pr.metricLabel}
-                        </p>
-                        <p className="font-mono text-[10px] text-[#5CA9E6]">{pr.value}</p>
-                      </div>
-                    </div>
-                    <span className="font-mono text-[10px] text-[#8F9380] flex items-center gap-1 shrink-0">
-                      <Calendar className="h-3 w-3" />
-                      {new Date(pr.achievedAt).toLocaleDateString('pt-BR')}
-                    </span>
-                  </div>
-                ))}
+            !summary && (
+              <div className="flex flex-col items-center justify-center py-10 gap-3">
+                <Activity className="h-7 w-7 text-[#8F9380]" />
+                <p className="font-mono text-xs text-[#8F9380]">
+                  Nenhum dado de progresso disponível para o período.
+                </p>
               </div>
-            </section>
+            )
           )}
         </div>
+      )}
+
+      {/* ==========================================
+          ABA 2: CORPO
+      ========================================== */}
+      {activeTab === 'body' && (
+        <div className="flex flex-col gap-4">
+          <MuscleFatigueTelemetry />
+
+          <InjuryStatusCard showEmpty />
+
+          {/* Histórico de Peso Corporal */}
+          <Card className="p-4 border-[#1F2937] bg-[#0D1C2D] rounded-xl flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-[4px] bg-[#5CA9E6]/10 border border-[#5CA9E6]/30 flex items-center justify-center text-[#5CA9E6] shrink-0">
+                  <Scale className="h-4 w-4" />
+                </div>
+                <div className="flex flex-col">
+                  <h2 className="font-mono text-[10px] font-bold text-[#C5C8B4] uppercase tracking-widest">
+                    Histórico de Peso Corporal
+                  </h2>
+                  <span className="font-mono text-[10px] text-[#8F9380]">
+                    Telemetria registrada na prontidão diária
+                  </span>
+                </div>
+              </div>
+
+              {weightHistory && weightHistory.currentWeightKg !== null && (
+                <div className="flex items-baseline gap-1.5 shrink-0">
+                  <span className="font-display text-xl font-bold text-[#D4E4FA]">
+                    {formatWeight(weightHistory.currentWeightKg, 1)}
+                  </span>
+                  {weightHistory.deltaKg !== 0 && (
+                    <span
+                      className={`font-mono text-[10px] font-bold ${
+                        weightHistory.deltaKg <= 0 ? 'text-[#D4F684]' : 'text-[#FFB800]'
+                      }`}
+                    >
+                      {weightHistory.deltaKg > 0 ? '+' : ''}
+                      {(settings?.weightUnit === 'lb'
+                        ? weightHistory.deltaKg * 2.20462262
+                        : weightHistory.deltaKg
+                      ).toFixed(1)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {weightHistory && weightHistory.points.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#1F2937]">
+                {weightHistory.points.slice(-8).map((point) => {
+                  const formattedDate = point.dateKey.includes('-')
+                    ? point.dateKey.split('-').slice(1).reverse().join('/')
+                    : point.dateKey;
+                  return (
+                    <div
+                      key={point.dateKey}
+                      className="px-2.5 py-2 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex items-center justify-between gap-2"
+                    >
+                      <span className="font-mono text-[10px] text-[#8F9380]">{formattedDate}</span>
+                      <span className="font-mono text-xs font-bold text-[#D4E4FA]">
+                        {formatWeight(point.weightKg, 1)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="font-mono text-[11px] text-[#8F9380] pt-2 border-t border-[#1F2937]">
+                Registre o peso corporal no check-in de prontidão para acompanhar a curva.
+              </p>
+            )}
+          </Card>
+
+          {/* Card compacto da Avaliação Física IA */}
+          <Card className="p-4 border-[#A855F7]/30 bg-[#0D1C2D] rounded-xl flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-[4px] bg-[#A855F7]/15 border border-[#A855F7]/40 flex items-center justify-center text-[#A855F7] shrink-0">
+                <ScanLine className="h-4 w-4" />
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase tracking-wide truncate">
+                  Avaliação Física IA
+                </span>
+                <span className="font-mono text-[10px] text-[#8F9380] truncate">
+                  Simetria muscular, BF% estimado e plano para pontos fracos
+                </span>
+              </div>
+            </div>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowPhysiqueModal(true)}
+              className="shrink-0 border-[#A855F7]/40 hover:border-[#A855F7] text-[#D4E4FA] font-mono text-[10px] uppercase"
+            >
+              Avaliar
+            </Button>
+          </Card>
+
+          <PhysiqueAssessmentModal
+            isOpen={showPhysiqueModal}
+            onClose={() => setShowPhysiqueModal(false)}
+            onPlanGenerated={() => {
+              setShowPhysiqueModal(false);
+              navigate('/sessions?tab=strength');
+            }}
+          />
+        </div>
+      )}
+
+      {/* ==========================================
+          ABA 3: METAS
+      ========================================== */}
+      {activeTab === 'goals' && <GoalsPage embedded />}
+
+      {/* ==========================================
+          ABA 4: RANK (Placeholder Estruturado)
+      ========================================== */}
+      {activeTab === 'rank' && (
+        <Card className="p-8 bg-[#0D1C2D] border-[#1F2937] rounded-xl flex flex-col items-center text-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-[#161C24] border border-[#D4F684]/30 flex items-center justify-center text-[#D4F684]">
+            <Shield className="h-6 w-6" />
+          </div>
+          <span className="font-mono text-[10px] uppercase tracking-widest text-[#D4F684] px-2.5 py-0.5 rounded-full bg-[#D4F684]/10 border border-[#D4F684]/30">
+            TELEMETRIA COMPETITIVA // PRÓXIMA ETAPA
+          </span>
+          <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
+            Ranking & Patentes Atléticas
+          </h2>
+          <p className="font-sans text-xs text-[#8F9380] max-w-md leading-relaxed">
+            Estrutura reservada para o sistema de classificação por índice de performance,
+            consistência e evolução multi-esporte.
+          </p>
+        </Card>
       )}
     </div>
   );
