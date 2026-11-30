@@ -320,9 +320,13 @@ export class StrengthSessionService {
     }
 
     const order = input.order ?? session.exercises.length;
+    const desiredId =
+      input.id && !session.exercises.some((e) => e.id === input.id)
+        ? input.id
+        : randomUUID();
 
     session.exercises.push({
-      id: randomUUID(),
+      id: desiredId,
       exerciseKey: input.exerciseKey,
       exerciseNameSnapshot: input.exerciseNameSnapshot,
       primaryMuscleGroup: input.primaryMuscleGroup,
@@ -402,9 +406,13 @@ export class StrengthSessionService {
     if (!exercise) throw new StrengthExerciseNotFoundError(input.exerciseId);
 
     const setNumber = exercise.sets.length + 1;
+    const desiredId =
+      input.id && !exercise.sets.some((s) => s.id === input.id)
+        ? input.id
+        : randomUUID();
 
     exercise.sets.push({
-      id: randomUUID(),
+      id: desiredId,
       setNumber,
       status: 'planned',
       type: input.type ?? 'working',
