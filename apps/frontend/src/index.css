@@ -245,3 +245,8 @@ select.input-precision {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Safe-area bottom padding utility */
+.pb-safe {
+  padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
+}
