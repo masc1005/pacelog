@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Sparkles, RotateCw, ChevronDown, ChevronUp } from 'lucide-react';
 import { strengthApi } from '../../../services/strength.api';
+import { extractHeadline } from '../../../components/ui/AICoachWidget';
 import type { AIInsightDTO } from '@pacelog/shared';
 
 interface StrengthInsightCardProps {
@@ -15,13 +17,10 @@ type State =
 
 /**
  * Exibe o insight de IA de uma sessão de força finalizada.
- * - Tenta buscar insight existente (GET)
- * - Se não existe (404), dispara geração automática (POST)
- * - Mostra estado de carregamento / geração / conteúdo / erro
+ * Regra global: sempre inicia recolhido em banner de 1 linha.
  */
 export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
   sessionId,
-  compact = false,
 }) => {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [expanded, setExpanded] = useState(false);
@@ -32,14 +31,18 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
     async function load() {
       try {
         const insight = await strengthApi.getInsight(sessionId);
-        console.info(`[Gemini AI] Strength Session Insight — model executed: ${insight.modelUsed ?? 'cached'}`);
+        console.info(
+          `[Gemini AI] Strength Session Insight — model executed: ${insight.modelUsed ?? 'cached'}`
+        );
         if (!cancelled) setState({ phase: 'done', insight });
       } catch (err: any) {
         if (err?.status === 404 || err?.message?.includes('404')) {
           if (!cancelled) setState({ phase: 'generating' });
           try {
             const insight = await strengthApi.generateInsight(sessionId);
-            console.info(`[Gemini AI] Strength Session Insight generated — model executed: ${insight.modelUsed ?? 'unknown'}`);
+            console.info(
+              `[Gemini AI] Strength Session Insight generated — model executed: ${insight.modelUsed ?? 'unknown'}`
+            );
             if (!cancelled) setState({ phase: 'done', insight });
           } catch {
             if (!cancelled) {
@@ -55,101 +58,113 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
     }
 
     load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [sessionId]);
 
-  async function handleRegenerate() {
+  async function handleRegenerate(e?: React.MouseEvent) {
+    e?.stopPropagation();
     setState({ phase: 'generating' });
     try {
       const insight = await strengthApi.generateInsight(sessionId, true);
-      console.info(`[Gemini AI] Strength Session Insight regenerated — model executed: ${insight.modelUsed ?? 'unknown'}`);
+      console.info(
+        `[Gemini AI] Strength Session Insight regenerated — model executed: ${insight.modelUsed ?? 'unknown'}`
+      );
       setState({ phase: 'done', insight });
     } catch {
       setState({ phase: 'error', message: 'Falha ao regenerar o insight.' });
     }
   }
 
+  const previewLine =
+    state.phase === 'done'
+      ? extractHeadline(state.insight.content).split(/\r?\n/)[0] || state.insight.content
+      : state.phase === 'generating'
+        ? 'Analisando seu treino com IA…'
+        : state.phase === 'loading'
+          ? 'Carregando análise…'
+          : state.message;
+
   return (
     <section
       aria-label="Insight de IA"
-      className={`flex flex-col ${compact ? 'gap-2 p-3' : 'gap-3 p-4'} bg-[#0A0D1A] border border-[#A855F7]/30 rounded-[4px] relative overflow-hidden`}
+      className="bg-[#0D1C2D] border border-[#A855F7]/30 rounded-xl relative overflow-hidden"
     >
-      {/* Glow sutil */}
-      <div className="absolute inset-0 bg-gradient-to-br from-[#A855F7]/5 to-transparent pointer-events-none" />
+      <div
+        role={state.phase === 'done' ? 'button' : undefined}
+        tabIndex={state.phase === 'done' ? 0 : undefined}
+        aria-expanded={state.phase === 'done' ? expanded : undefined}
+        onClick={() => {
+          if (state.phase === 'done') setExpanded((prev) => !prev);
+        }}
+        onKeyDown={(e) => {
+          if (state.phase === 'done' && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            setExpanded((prev) => !prev);
+          }
+        }}
+        className={`flex items-center gap-2.5 px-3.5 py-2.5 ${
+          state.phase === 'done' ? 'cursor-pointer hover:bg-[#161C24]/60 transition-colors' : ''
+        }`}
+      >
+        <Sparkles className="h-4 w-4 shrink-0 text-[#A855F7]" />
+        <span className="font-mono text-[10px] text-[#A855F7] uppercase tracking-widest font-bold shrink-0">
+          Análise IA
+        </span>
 
-      {/* Header */}
-      <div className="flex items-center justify-between relative gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#A855F7]/20 border border-[#A855F7]/40 shrink-0">
-            <svg className="w-2.5 h-2.5 text-[#A855F7]" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 17.93V18a1 1 0 0 0-2 0v1.93A8 8 0 0 1 4.07 13H6a1 1 0 0 0 0-2H4.07A8 8 0 0 1 11 4.07V6a1 1 0 0 0 2 0V4.07A8 8 0 0 1 19.93 11H18a1 1 0 0 0 0 2h1.93A8 8 0 0 1 13 19.93z" />
-            </svg>
-          </span>
-          <span className="font-mono text-[10px] text-[#A855F7] uppercase tracking-widest font-bold truncate">
-            Análise IA{!compact && state.phase === 'done' && state.insight.modelUsed ? ` • ${state.insight.modelUsed}` : ''}
-          </span>
-        </div>
+        <p
+          className={`font-sans text-xs truncate flex-1 min-w-0 ${
+            state.phase === 'loading' || state.phase === 'generating'
+              ? 'text-[#8F9380] animate-pulse font-mono text-[11px]'
+              : state.phase === 'error'
+                ? 'text-[#8F9380]'
+                : 'text-[#D4E4FA]'
+          }`}
+        >
+          {previewLine}
+        </p>
+
+        {state.phase === 'error' && (
+          <button
+            type="button"
+            onClick={handleRegenerate}
+            className="font-mono text-[10px] text-[#A855F7] uppercase tracking-wider hover:underline shrink-0"
+          >
+            Tentar
+          </button>
+        )}
 
         {state.phase === 'done' && (
-          <div className="flex items-center gap-2 shrink-0">
-            {compact && (
-              <button
-                type="button"
-                onClick={() => setExpanded((prev) => !prev)}
-                className="font-mono text-[9px] text-[#5CA9E6] uppercase tracking-wider hover:underline"
-              >
-                {expanded ? 'Recolher' : 'Ver mais'}
-              </button>
-            )}
+          <>
             <button
               type="button"
               onClick={handleRegenerate}
               title="Regenerar insight"
-              className="font-mono text-[9px] text-[#8F9380] uppercase tracking-wider hover:text-[#A855F7] transition-colors"
+              aria-label="Regenerar insight"
+              className="p-1 text-[#8F9380] hover:text-[#A855F7] transition-colors shrink-0"
             >
-              ↺
+              <RotateCw className="h-3.5 w-3.5" />
             </button>
-          </div>
+            <span className="text-[#8F9380] shrink-0">
+              {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </span>
+          </>
         )}
       </div>
 
-      {/* Conteúdo */}
-      <div className="relative">
-        {state.phase === 'loading' && (
-          <span className="font-mono text-[11px] text-[#8F9380] animate-pulse">
-            Carregando análise…
-          </span>
-        )}
-
-        {state.phase === 'generating' && (
-          <span className="font-mono text-[11px] text-[#C5C8B4] animate-pulse">
-            Analisando seu treino com IA…
-          </span>
-        )}
-
-        {state.phase === 'done' && (
-          <p
-            className={`${compact ? 'text-xs leading-snug' : 'text-sm leading-relaxed'} text-[#C5C8B4] ${
-              compact && !expanded ? 'line-clamp-2' : ''
-            }`}
-          >
+      {state.phase === 'done' && expanded && (
+        <div className="px-3.5 pb-3.5 pt-2 border-t border-[#1F2937] flex flex-col gap-2">
+          <p className="text-xs text-[#C5C8B4] leading-relaxed whitespace-pre-line">
             {state.insight.content}
           </p>
-        )}
-
-        {state.phase === 'error' && (
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-[#8F9380]">{state.message}</p>
-            <button
-              type="button"
-              onClick={handleRegenerate}
-              className="font-mono text-[10px] text-[#A855F7] uppercase tracking-wider hover:underline shrink-0"
-            >
-              Tentar novamente
-            </button>
-          </div>
-        )}
-      </div>
+          {state.insight.modelUsed && (
+            <span className="font-mono text-[9px] text-[#8F9380] uppercase tracking-wider">
+              Motor Gemini IA • {state.insight.modelUsed}
+            </span>
+          )}
+        </div>
+      )}
     </section>
   );
 };
