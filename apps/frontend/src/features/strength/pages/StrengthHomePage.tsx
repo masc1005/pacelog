@@ -11,8 +11,6 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useSettings } from '../../../hooks/useSettings';
 import { AIWorkoutBuilderCard } from '../components/AIWorkoutBuilderCard';
 import { StrengthInsightCard } from '../components/StrengthInsightCard';
-import { MuscleFatigueTelemetry } from '../../../components/progress/MuscleFatigueTelemetry';
-import { PhysiqueAssessmentModal } from '../../physique/components/PhysiqueAssessmentModal';
 import {
   Dumbbell,
   ArrowLeft,
@@ -24,7 +22,6 @@ import {
   ChevronRight,
   ChevronDown,
   Clock,
-  ScanLine,
 } from 'lucide-react';
 import type {
   StrengthRoutineDTO,
@@ -32,14 +29,19 @@ import type {
   CompletedStrengthSession,
 } from '@pacelog/shared';
 
+interface StrengthHomePageProps {
+  embedded?: boolean;
+}
+
 function getFriendlyStartError(err: any, fallback: string): string {
   return (err?.details as any)?.message || err?.message || fallback;
 }
 
 /**
- * Ponto de entrada do módulo de musculação.
+ * Ponto de entrada enxuto do módulo de musculação.
+ * Pode ser renderizado na rota direta `/strength` ou embutido na sub-aba de `SessionsPage`.
  */
-export const StrengthHomePage: React.FC = () => {
+export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error: toastError } = useToast();
@@ -57,7 +59,6 @@ export const StrengthHomePage: React.FC = () => {
   const [expandedRoutineId, setExpandedRoutineId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [autoStartFailed, setAutoStartFailed] = useState(false);
-  const [showPhysiqueModal, setShowPhysiqueModal] = useState(false);
   const startedRef = useRef(false);
 
   const state = location.state as { startedAt?: string; autoStart?: boolean; routineId?: string } | null;
@@ -86,12 +87,12 @@ export const StrengthHomePage: React.FC = () => {
   useEffect(() => {
     if (isLoading) return;
 
-    if (session) {
+    if (session && !embedded) {
       navigate('/strength/active', { replace: true });
       return;
     }
 
-    if (autoStart && passedStartedAt && !startedRef.current) {
+    if (!embedded && autoStart && passedStartedAt && !startedRef.current) {
       startedRef.current = true;
       setIsStarting(true);
       strengthApi
@@ -118,9 +119,23 @@ export const StrengthHomePage: React.FC = () => {
           setError(getFriendlyStartError(err, 'Erro ao iniciar treino.'));
         });
     }
-  }, [isLoading, session, autoStart, passedStartedAt, passedRoutineId, navigate, setSession, refreshSession]);
+  }, [
+    isLoading,
+    session,
+    embedded,
+    autoStart,
+    passedStartedAt,
+    passedRoutineId,
+    navigate,
+    setSession,
+    refreshSession,
+  ]);
 
   const handleStart = async (routineId?: string) => {
+    if (session) {
+      navigate('/strength/active');
+      return;
+    }
     if (isStarting || startingRoutineId) return;
     if (routineId) {
       setStartingRoutineId(routineId);
@@ -137,13 +152,13 @@ export const StrengthHomePage: React.FC = () => {
         routineId,
       });
       setSession(created);
-      navigate('/strength/active', { replace: true });
+      navigate('/strength/active', { replace: !embedded });
     } catch (err: any) {
       console.error('Erro ao iniciar treino:', err);
       if (err?.code === 'STRENGTH_SESSION_ALREADY_ACTIVE') {
         const active = await refreshSession();
         if (active) {
-          navigate('/strength/active', { replace: true });
+          navigate('/strength/active', { replace: !embedded });
           return;
         }
       }
@@ -154,6 +169,10 @@ export const StrengthHomePage: React.FC = () => {
   };
 
   const handleStartGeneratedWorkout = async (workout: GeneratedStrengthWorkoutDTO) => {
+    if (session) {
+      navigate('/strength/active');
+      return;
+    }
     if (isStarting || startingRoutineId) return;
     setIsStarting(true);
     setError(null);
@@ -167,13 +186,13 @@ export const StrengthHomePage: React.FC = () => {
         exercises: workout.exercises,
       });
       setSession(created);
-      navigate('/strength/active', { replace: true });
+      navigate('/strength/active', { replace: !embedded });
     } catch (err: any) {
       console.error('Erro ao iniciar treino gerado pela IA:', err);
       if (err?.code === 'STRENGTH_SESSION_ALREADY_ACTIVE') {
         const active = await refreshSession();
         if (active) {
-          navigate('/strength/active', { replace: true });
+          navigate('/strength/active', { replace: !embedded });
           return;
         }
       }
@@ -196,10 +215,10 @@ export const StrengthHomePage: React.FC = () => {
     }
   };
 
-  if (isLoading || (autoStart && passedStartedAt && !autoStartFailed)) {
+  if (isLoading || (!embedded && autoStart && passedStartedAt && !autoStartFailed)) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]" aria-busy="true">
-        <p className="font-mono text-sm text-[#8F9380] animate-pulse uppercase tracking-widest">
+      <div className="flex items-center justify-center min-h-[30vh]" aria-busy="true">
+        <p className="font-mono text-xs text-[#8F9380] animate-pulse uppercase tracking-widest">
           {autoStart ? 'Iniciando Treino…' : 'Carregando…'}
         </p>
       </div>
@@ -207,10 +226,13 @@ export const StrengthHomePage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col max-w-lg mx-auto w-full gap-4 pb-24 font-sans">
-      {/* Header compacto */}
-      <header className="flex items-center justify-between border-b border-[#1F2937] pb-3">
-        <div className="flex items-center gap-3">
+    <div
+      className={`flex flex-col ${
+        embedded ? 'w-full' : 'max-w-lg mx-auto w-full'
+      } gap-4 font-sans`}
+    >
+      {!embedded && (
+        <header className="flex items-center justify-between border-b border-[#1F2937] pb-3">
           <button
             type="button"
             className="flex items-center gap-1.5 font-mono text-xs text-[#8F9380] hover:text-[#D4E4FA] transition-colors"
@@ -220,17 +242,42 @@ export const StrengthHomePage: React.FC = () => {
             <ArrowLeft className="h-4 w-4" />
             <span>Sessões</span>
           </button>
-        </div>
-        <Link
-          to="/strength/history"
-          className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#5CA9E6] hover:underline"
-        >
-          <History className="h-3.5 w-3.5" />
-          <span>Histórico</span>
-        </Link>
-      </header>
+          <Link
+            to="/strength/history"
+            className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#5CA9E6] hover:underline"
+          >
+            <History className="h-3.5 w-3.5" />
+            <span>Histórico</span>
+          </Link>
+        </header>
+      )}
 
-      {/* 1. Ação rápida de iniciar treino no topo */}
+      {/* Banner de sessão ativa quando embutido na aba */}
+      {session && (
+        <Card className="p-3.5 bg-[#A855F7]/10 border-[#A855F7]/40 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-[#D4F684] animate-pulse shrink-0" />
+            <div className="flex flex-col min-w-0">
+              <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase truncate">
+                Sessão em andamento
+              </span>
+              <span className="font-mono text-[10px] text-[#C5C8B4]">
+                {session.exercises.length} exerc. registrados
+              </span>
+            </div>
+          </div>
+          <Button
+            variant="tactile"
+            size="sm"
+            onClick={() => navigate('/strength/active')}
+            leftIcon={<Play className="h-3.5 w-3.5" />}
+          >
+            Retomar
+          </Button>
+        </Card>
+      )}
+
+      {/* 1. Ação rápida de iniciar treino */}
       <Card className="p-4 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -238,9 +285,9 @@ export const StrengthHomePage: React.FC = () => {
               <Dumbbell className="h-5 w-5" />
             </div>
             <div className="flex flex-col min-w-0">
-              <h1 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide leading-tight">
+              <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide leading-tight">
                 Musculação
-              </h1>
+              </h2>
               <span className="font-mono text-[10px] text-[#8F9380] uppercase">
                 Início rápido
               </span>
@@ -256,7 +303,7 @@ export const StrengthHomePage: React.FC = () => {
             leftIcon={<Play className="h-4 w-4" />}
             className="shrink-0"
           >
-            Treino Livre
+            {session ? 'Abrir Ativo' : 'Treino Livre'}
           </Button>
         </div>
 
@@ -266,7 +313,6 @@ export const StrengthHomePage: React.FC = () => {
           </div>
         )}
 
-        {/* Horário de início compacto em 1 linha */}
         <div className="flex items-center gap-2 pt-2 border-t border-[#1F2937]">
           <Clock className="h-3.5 w-3.5 text-[#8F9380] shrink-0" />
           <label
@@ -292,14 +338,21 @@ export const StrengthHomePage: React.FC = () => {
         </div>
       </Card>
 
-      {/* 2. Seção de rotinas salvas (Accordion compacto) */}
+      {/* 2. Botão recolhido da IA Personal (abre AppBottomSheet ao clicar) */}
+      <AIWorkoutBuilderCard
+        onStartGeneratedWorkout={handleStartGeneratedWorkout}
+        onRoutineSaved={(newRoutine) => setRoutines((prev) => [newRoutine, ...prev])}
+        disabled={isStarting || !!startingRoutineId}
+      />
+
+      {/* 3. Seção de rotinas salvas (Accordion compacto) */}
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Bookmark className="h-4 w-4 text-[#A855F7]" />
-            <h2 className="font-mono text-[11px] uppercase tracking-widest text-[#D4E4FA] font-bold">
+            <h3 className="font-mono text-[11px] uppercase tracking-widest text-[#D4E4FA] font-bold">
               Minhas Fichas
-            </h2>
+            </h3>
           </div>
           <Badge variant="purple" size="sm">
             {routines.length} {routines.length === 1 ? 'ficha' : 'fichas'}
@@ -352,9 +405,9 @@ export const StrengthHomePage: React.FC = () => {
                         }`}
                       />
                       <div className="flex flex-col min-w-0">
-                        <h3 className="font-display text-xs font-bold text-[#D4E4FA] tracking-wide truncate leading-tight">
+                        <h4 className="font-display text-xs font-bold text-[#D4E4FA] tracking-wide truncate leading-tight">
                           {routine.name}
-                        </h3>
+                        </h4>
                         <div className="flex items-center gap-1.5 font-mono text-[10px] text-[#A855F7] uppercase leading-tight mt-0.5">
                           <span>{routine.exercises.length} exerc.</span>
                           <span>•</span>
@@ -421,50 +474,18 @@ export const StrengthHomePage: React.FC = () => {
         )}
       </section>
 
-      {/* 3. Banner compacto da IA Personal (abre Modal/Sheet ao clicar) */}
-      <AIWorkoutBuilderCard
-        onStartGeneratedWorkout={handleStartGeneratedWorkout}
-        onRoutineSaved={(newRoutine) => setRoutines((prev) => [newRoutine, ...prev])}
-        disabled={isStarting || !!startingRoutineId}
-      />
-
-      {/* 3b. Atalho Avaliação Física por IA (Calibração Dimensional & Pontos Fracos) */}
-      <button
-        type="button"
-        onClick={() => setShowPhysiqueModal(true)}
-        className="w-full p-3.5 rounded-[4px] bg-[#0D1C2D] border border-[#5CA9E6]/30 hover:border-[#5CA9E6] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-[4px] bg-[#5CA9E6]/10 border border-[#5CA9E6]/30 flex items-center justify-center text-[#5CA9E6] shrink-0">
-            <ScanLine className="h-4 w-4" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="font-display text-xs font-bold text-[#D4E4FA] uppercase tracking-wide">
-              Avaliação Física por IA
-            </span>
-            <span className="font-mono text-[10px] text-[#8F9380] truncate">
-              Calibração espacial efêmera & fichas para pontos fracos
-            </span>
-          </div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-[#5CA9E6] shrink-0" />
-      </button>
-
-      {/* 4. Mapa de fadiga muscular compacto */}
-      <MuscleFatigueTelemetry compact />
-
-      {/* 5. Insight compacto da última sessão concluída */}
+      {/* 4. Insight recolhido em 1 linha da última sessão concluída */}
       {recentSessions[0]?.id && (
         <StrengthInsightCard sessionId={recentSessions[0].id} compact />
       )}
 
-      {/* 6. Prévia limitada de histórico recente direcionando para StrengthSessionHistoryPage */}
+      {/* 5. Prévia limitada de histórico recente */}
       {recentSessions.length > 0 && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h2 className="font-mono text-[11px] uppercase tracking-widest text-[#8F9380] font-bold">
-              Histórico Recente
-            </h2>
+            <h3 className="font-mono text-[11px] uppercase tracking-widest text-[#8F9380] font-bold">
+              Últimos Treinos de Força
+            </h3>
             <Link
               to="/strength/history"
               className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#5CA9E6] hover:underline"
@@ -514,13 +535,6 @@ export const StrengthHomePage: React.FC = () => {
           </div>
         </section>
       )}
-      <PhysiqueAssessmentModal
-        isOpen={showPhysiqueModal}
-        onClose={() => setShowPhysiqueModal(false)}
-        onPlanGenerated={(newRoutines) => {
-          setRoutines((prev) => [...newRoutines, ...prev]);
-        }}
-      />
     </div>
   );
 };
