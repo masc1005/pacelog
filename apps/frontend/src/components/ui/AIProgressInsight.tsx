@@ -14,7 +14,7 @@ import { apiClient } from '../../lib/api';
 import { SPORT_LABELS } from '../../lib/utils';
 import type { AIInsightDTO } from '@pacelog/shared';
 
-type AIProgressData = {
+export type AIProgressData = {
   headline: string;
   summary: string;
   hasEvolution?: boolean;
@@ -30,11 +30,10 @@ type AIProgressData = {
 };
 
 interface AIProgressInsightProps {
-  defaultExpanded?: boolean;
   showHistoryLink?: boolean;
 }
 
-function parseProgressInsight(content: string): AIProgressData | null {
+export function parseProgressInsight(content: string): AIProgressData | null {
   const source = content.trim();
   if (!source) return null;
 
@@ -97,14 +96,14 @@ function parseProgressInsight(content: string): AIProgressData | null {
 }
 
 export const AIProgressInsight: React.FC<AIProgressInsightProps> = ({
-  defaultExpanded = false,
-  showHistoryLink = false,
+  showHistoryLink = true,
 }) => {
   const [data, setData] = useState<AIProgressData | null>(null);
   const [modelUsed, setModelUsed] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  // Regra global: nunca inicia expandido ocupando a dobra da tela
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const loadInsight = async (force = false) => {
     try {
@@ -145,7 +144,7 @@ export const AIProgressInsight: React.FC<AIProgressInsightProps> = ({
       >
         <BrainCircuit className="h-4 w-4 text-[#5CA9E6] animate-pulse shrink-0" />
         <span className="font-mono text-[10px] text-[#5CA9E6] uppercase tracking-widest animate-pulse">
-          Analisando evolução...
+          Analisando evolução…
         </span>
       </Card>
     );
@@ -158,7 +157,7 @@ export const AIProgressInsight: React.FC<AIProgressInsightProps> = ({
       variant="watch"
       className="relative overflow-hidden bg-[#0D1C2D] border-[#5CA9E6]/30 rounded-xl p-0"
     >
-      {/* Cabeçalho recolhível */}
+      {/* Cabeçalho recolhível em 1 linha */}
       <div
         role="button"
         tabIndex={0}
