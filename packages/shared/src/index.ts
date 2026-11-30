@@ -28,6 +28,13 @@ export * from './physique/physique.types.js';
 export * from './physique/physique.schemas.js';
 
 // ==========================================
+// MÓDULO DE RANKEAMENTO & ARQUÉTIPOS (RANKING)
+// ==========================================
+export * from './ranking/ranking.types.js';
+export * from './ranking/ranking.schemas.js';
+export * from './ranking/ranking-tiers.js';
+
+// ==========================================
 // MÓDULO DE MÉTRICAS V2 (CARGA E PROGRESSO)
 // ==========================================
 export * from './metrics/load.types.js';
