@@ -3,6 +3,7 @@ import { UserSportModel, type IUserSport } from './userSport.model.js';
 import { OFFICIAL_SPORTS } from '../sports/sport.seed.js';
 import { randomUUID } from 'crypto';
 import { HttpError } from '../../utils/httpError.js';
+import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
 import type {
   UserSettingsDTO,
   TrainingReminder,
@@ -48,6 +49,14 @@ export class SettingsService {
       { $set: input },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
+
+    if (
+      input.timezone !== undefined ||
+      input.weekStart !== undefined ||
+      input.streakGraceDays !== undefined
+    ) {
+      await invalidateUserRankingCache(userId);
+    }
 
     return this.mapSettingsToDTO(settings);
   }
@@ -130,6 +139,7 @@ export class SettingsService {
       }));
 
       await UserSportModel.insertMany(initialSports);
+      await invalidateUserRankingCache(userId);
       userSports = await UserSportModel.find({ userId }).sort({ isCustom: 1, createdAt: 1 });
     }
 
@@ -167,6 +177,8 @@ export class SettingsService {
       metricsConfig: defaultMetrics,
     });
 
+    await invalidateUserRankingCache(userId);
+
     return this.mapSportToDTO(newSport);
   }
 
@@ -191,6 +203,10 @@ export class SettingsService {
 
     if (!updated) {
       throw new HttpError(404, 'SPORT_NOT_FOUND', { sportKey });
+    }
+
+    if (input.isActive !== undefined) {
+      await invalidateUserRankingCache(userId);
     }
 
     return this.mapSportToDTO(updated);
