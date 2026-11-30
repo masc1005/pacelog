@@ -2,16 +2,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { RankingSummarySchema } from '@pacelog/shared';
+import { RankingDetailsSchema, RankingSummarySchema } from '@pacelog/shared';
 import { app } from '../../src/app.js';
 import { auth } from '../../src/config/auth.js';
 import { cache } from '../../src/config/cache.js';
 import { SessionModel } from '../../src/modules/sessions/session.model.js';
 import { ActiveStrengthSessionModel } from '../../src/modules/strength/strength-session.model.js';
 import { UserSportModel } from '../../src/modules/settings/userSport.model.js';
-import { buildUserRankingCacheKey } from '../../src/modules/ranking/ranking.service.js';
+import {
+  buildUserRankingCacheKey,
+  buildUserRankingDetailsCacheKey,
+} from '../../src/modules/ranking/ranking.service.js';
 
-describe('Ranking API (/api/ranking)', () => {
+describe('Ranking API (/api/ranking & /api/ranking/details)', () => {
   let mongoServer: MongoMemoryServer;
   let userId = 'usr_rank_main';
 
@@ -33,8 +36,12 @@ describe('Ranking API (/api/ranking)', () => {
       ActiveStrengthSessionModel.deleteMany({}),
       UserSportModel.deleteMany({}),
     ]);
-    await cache.del(buildUserRankingCacheKey('usr_rank_main'));
-    await cache.del(buildUserRankingCacheKey('usr_rank_other'));
+    await Promise.all([
+      cache.del(buildUserRankingCacheKey('usr_rank_main')),
+      cache.del(buildUserRankingDetailsCacheKey('usr_rank_main')),
+      cache.del(buildUserRankingCacheKey('usr_rank_other')),
+      cache.del(buildUserRankingDetailsCacheKey('usr_rank_other')),
+    ]);
 
     userId = 'usr_rank_main';
     vi.spyOn(auth.api, 'getSession').mockImplementation(async () => ({
@@ -57,10 +64,14 @@ describe('Ranking API (/api/ranking)', () => {
     }) as any);
   });
 
-  it('exige autenticação (401 UNAUTHORIZED quando deslogado)', async () => {
+  it('exige autenticação em /api/ranking e /api/ranking/details (401 UNAUTHORIZED quando deslogado)', async () => {
     vi.mocked(auth.api.getSession).mockResolvedValueOnce(null as any);
     const res = await request(app).get('/api/ranking');
     expect(res.status).toBe(401);
+
+    vi.mocked(auth.api.getSession).mockResolvedValueOnce(null as any);
+    const detailsRes = await request(app).get('/api/ranking/details');
+    expect(detailsRes.status).toBe(401);
   });
 
   it('retorna payload válido segundo RankingSummarySchema e inicia em Humano Comum (Nv. 1)', async () => {
@@ -89,7 +100,6 @@ describe('Ranking API (/api/ranking)', () => {
       { userId, sportKey: 'boxing', displayName: 'Boxe', isActive: false },
     ]);
 
-    // Sessão histórica de boxe (esporte desativado) + natação (nem configurado)
     await SessionModel.insertMany([
       {
         userId,
@@ -117,12 +127,10 @@ describe('Ranking API (/api/ranking)', () => {
 
     const initialRes = await request(app).get('/api/ranking');
     expect(initialRes.status).toBe(200);
-    // Pontos das sessões históricas contam no overall, mas bySport traz SOMENTE 'running'
     expect(initialRes.body.overall.points).toBeGreaterThan(0);
     expect(initialRes.body.bySport.map((s: any) => s.sportSlug)).toEqual(['running']);
     expect(await cache.get(buildUserRankingCacheKey(userId))).not.toBeNull();
 
-    // Ativar 'boxing' via PATCH /api/settings/sports/boxing deve invalidar o cache e exibi-lo em bySport
     const toggleRes = await request(app)
       .patch('/api/settings/sports/boxing')
       .send({ isActive: true });
@@ -189,5 +197,85 @@ describe('Ranking API (/api/ranking)', () => {
     const otherRes = await request(app).get('/api/ranking');
     expect(otherRes.status).toBe(200);
     expect(otherRes.body.overall.points).toBeGreaterThan(updatedRes.body.overall.points);
+  });
+
+  it('GET /api/ranking/details valida RankingDetailsSchema, bate 100% com /api/ranking, isola userId e invalida cache após nova sessão', async () => {
+    await UserSportModel.insertMany([
+      { userId, sportKey: 'running', displayName: 'Corrida', isActive: true },
+      { userId, sportKey: 'strength', displayName: 'Musculação', isActive: true },
+      { userId, sportKey: 'boxing', displayName: 'Boxe', isActive: false },
+    ]);
+
+    const now = Date.now();
+    // Sessões de outro tenant não podem vazar
+    await SessionModel.create({
+      userId: 'usr_rank_other',
+      sportKey: 'running',
+      startedAt: new Date(now - 86400_000),
+      durationSeconds: 5400,
+      rpe: 9,
+      sessionalLoad: 810,
+      load: { srpe: 810, rpe: 9, durationMinutes: 90, calculationVersion: 1 },
+      status: 'completed',
+      metrics: { distanceMeters: 18000, durationSeconds: 5400, paceSecondsPerKm: 300 },
+    });
+
+    // Sessões próprias que fazem cruzar de Nv. 1 para Nv. 2+
+    for (const daysAgo of [12, 10, 8, 5, 3, 1]) {
+      await SessionModel.create({
+        userId,
+        sportKey: 'running',
+        startedAt: new Date(now - daysAgo * 86400_000),
+        durationSeconds: 3600,
+        rpe: 8,
+        sessionalLoad: 480,
+        load: { srpe: 480, rpe: 8, durationMinutes: 60, calculationVersion: 1 },
+        status: 'completed',
+        metrics: { distanceMeters: 10000, durationSeconds: 3600, paceSecondsPerKm: 360 },
+      });
+    }
+
+    const [summaryRes, detailsRes] = await Promise.all([
+      request(app).get('/api/ranking'),
+      request(app).get('/api/ranking/details'),
+    ]);
+
+    expect(summaryRes.status).toBe(200);
+    expect(detailsRes.status).toBe(200);
+    expect(RankingDetailsSchema.safeParse(detailsRes.body).success).toBe(true);
+
+    // Soma de pillarsBreakdown igual a overall.points
+    const pillarsSum = detailsRes.body.pillarsBreakdown.reduce(
+      (acc: number, p: any) => acc + p.points,
+      0
+    );
+    expect(detailsRes.body.summary.points).toBe(summaryRes.body.overall.points);
+    expect(pillarsSum).toBe(summaryRes.body.overall.points);
+
+    // Filtra apenas esportes ativos
+    expect(detailsRes.body.sportContributions.map((s: any) => s.sportSlug)).toEqual([
+      'running',
+      'strength',
+    ]);
+    expect(detailsRes.body.unlockedMilestones.length).toBeGreaterThanOrEqual(2);
+    expect(await cache.get(buildUserRankingDetailsCacheKey(userId))).not.toBeNull();
+
+    // Criar nova sessão invalida user:${userId}:ranking:details
+    const createRes = await request(app).post('/api/sessions').send({
+      sportKey: 'running',
+      startedAt: new Date().toISOString(),
+      durationSeconds: 3000,
+      rpe: 7,
+      metrics: {
+        distanceMeters: 9000,
+        durationSeconds: 3000,
+      },
+    });
+    expect(createRes.status).toBe(201);
+    expect(await cache.get(buildUserRankingDetailsCacheKey(userId))).toBeNull();
+
+    const updatedDetailsRes = await request(app).get('/api/ranking/details');
+    expect(updatedDetailsRes.status).toBe(200);
+    expect(updatedDetailsRes.body.summary.points).toBeGreaterThan(detailsRes.body.summary.points);
   });
 });

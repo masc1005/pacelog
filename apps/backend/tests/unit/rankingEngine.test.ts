@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   RANKING_TIERS,
+  RankingDetailsSchema,
   RankingSummarySchema,
   SPORT_RANK_SCALE,
   getScaledRankingTiers,
 } from '@pacelog/shared';
 import {
+  computeRankingDetailsFromData,
   computeRankingSummaryFromData,
   type RankingSessionRecord,
 } from '../../src/modules/ranking/ranking.service.js';
@@ -128,7 +130,6 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
   });
 
   it('calibra curva hardcore realista: 1–2 meses entre Genin (Nv. 5) e Chunin (Nv. 7), Cavaleiro de Prata (Nv. 14) exige 1+ ano e topo em Instinto Superior (Nv. 25)', () => {
-    // ~6 semanas (1.5 mês), 4-5x/semana com melhora gradual -> Genin (Nv. 5) / Aspirante (Nv. 6)
     const sixWeeksSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 6; w++) {
       for (const offset of [0, 1, 3, 5, 6]) {
@@ -148,10 +149,9 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       sessions: sixWeeksSessions,
       referenceDate: BASE_REF,
     });
-    expect(oneAndHalfMonth.overall.tier.level).toBeGreaterThanOrEqual(5); // >= Genin
-    expect(oneAndHalfMonth.overall.tier.level).toBeLessThanOrEqual(7); // <= Chunin
+    expect(oneAndHalfMonth.overall.tier.level).toBeGreaterThanOrEqual(5);
+    expect(oneAndHalfMonth.overall.tier.level).toBeLessThanOrEqual(7);
 
-    // ~9 semanas (~2 meses fortes), 5x/semana + evolução clara -> Chunin (Nv. 7)
     const twoMonthsSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 9; w++) {
       for (const offset of [0, 1, 2, 4, 5]) {
@@ -174,7 +174,6 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
     expect(twoMonths.overall.tier.level).toBeGreaterThanOrEqual(6);
     expect(twoMonths.overall.tier.level).toBeLessThanOrEqual(7);
 
-    // 26 semanas (6 meses) NÃO alcança Cavaleiro de Prata (Nv. 14, 12600 pts)
     const sixMonthsSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 26; w++) {
       for (const offset of [0, 1, 2, 4, 5]) {
@@ -195,10 +194,9 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
     });
     expect(sixMonths.overall.tier.level).toBeLessThan(14);
 
-    // 56 semanas (~13 meses) consistentes + evolução real -> alcança Cavaleiro de Prata (Nv. 14+)
     const oneYearPlusSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 56; w++) {
-      const cycleIndex = Math.floor((55 - w) / 4); // 0 no início -> 13 no presente
+      const cycleIndex = Math.floor((55 - w) / 4);
       for (const offset of [0, 1, 2, 4, 5]) {
         const daysAgo = w * 7 + offset;
         oneYearPlusSessions.push(
@@ -217,7 +215,6 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
     });
     expect(oneYearPlus.overall.tier.level).toBeGreaterThanOrEqual(14);
 
-    // ~390 semanas multi-esporte de elite -> Instinto Superior (Nv. 25)
     const ultraSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 390; w++) {
       const progressStep = Math.floor((389 - w) / 8);
@@ -317,8 +314,7 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       userSports: [
         { sportKey: 'running', displayName: 'Corrida', isActive: true },
         { sportKey: 'strength', displayName: 'Musculação', isActive: true },
-        { sportKey: 'boxing', displayName: 'Boxe', isActive: false }, // Desativado!
-        // 'swimming' nem sequer selecionado
+        { sportKey: 'boxing', displayName: 'Boxe', isActive: false },
       ],
       referenceDate: BASE_REF,
     });
@@ -328,12 +324,94 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
     expect(slugs).not.toContain('boxing');
     expect(slugs).not.toContain('swimming');
 
-    // Sessões históricas de boxe e natação continuam compondo o overall
     const onlyRunningSummary = computeRankingSummaryFromData({
       sessions: sessions.filter((s) => s.sportKey === 'running'),
       userSports: [{ sportKey: 'running', displayName: 'Corrida', isActive: true }],
       referenceDate: BASE_REF,
     });
     expect(summary.overall.points).toBeGreaterThan(onlyRunningSummary.overall.points);
+  });
+
+  it('gera auditoria determinística em computeRankingDetailsFromData com soma exata de pilares, marcos cronológicos e filtro de esportes ativos', () => {
+    const sessions: RankingSessionRecord[] = [];
+    for (let w = 0; w < 10; w++) {
+      for (const offset of [0, 1, 3, 5]) {
+        const daysAgo = w * 7 + offset;
+        const isRecent = w < 5;
+        sessions.push(
+          makeRunningSession(`aud-r-${daysAgo}`, daysAgo, {
+            durationSeconds: isRecent ? 3900 : 3000,
+            rpe: 8,
+            paceSecondsPerKm: isRecent ? 305 : 345,
+            distanceKm: isRecent ? 12 : 9,
+          })
+        );
+      }
+    }
+    // Sessão antiga de modalidade desativada ('boxing')
+    sessions.push({
+      id: 'aud-box-inactive',
+      sportKey: 'boxing',
+      startedAt: new Date(BASE_REF.getTime() - 40 * MS_PER_DAY),
+      durationSeconds: 3600,
+      rpe: 7,
+      metrics: { rounds: 8 },
+    });
+
+    const input = {
+      sessions,
+      userSports: [
+        { sportKey: 'running', displayName: 'Corrida', isActive: true },
+        { sportKey: 'strength', displayName: 'Musculação', isActive: true },
+        { sportKey: 'boxing', displayName: 'Boxe', isActive: false },
+      ],
+      referenceDate: BASE_REF,
+    };
+
+    const summary = computeRankingSummaryFromData(input);
+    const details = computeRankingDetailsFromData(input);
+
+    expect(RankingDetailsSchema.safeParse(details).success).toBe(true);
+    expect(details.summary.points).toBe(summary.overall.points);
+    expect(details.summary.level).toBe(summary.overall.tier.level);
+
+    // Soma dos 4 pilares bate 100% com overall.points (inclusive sob decaimento de inatividade)
+    const sumPillars = details.pillarsBreakdown.reduce((acc, p) => acc + p.points, 0);
+    expect(sumPillars).toBe(summary.overall.points);
+
+    const decayedRef = new Date(BASE_REF.getTime() + 24 * MS_PER_DAY);
+    const decayedSummary = computeRankingSummaryFromData({ ...input, referenceDate: decayedRef });
+    const decayedDetails = computeRankingDetailsFromData({ ...input, referenceDate: decayedRef });
+    const decayedSumPillars = decayedDetails.pillarsBreakdown.reduce(
+      (acc, p) => acc + p.points,
+      0
+    );
+    expect(decayedSumPillars).toBe(decayedSummary.overall.points);
+
+    // unlockedMilestones cobre todos os níveis 1..currentLevel em ordem cronológica não-decrescente
+    expect(details.unlockedMilestones).toHaveLength(details.summary.level);
+    expect(details.unlockedMilestones[0].level).toBe(1);
+    expect(
+      details.unlockedMilestones[details.unlockedMilestones.length - 1].level
+    ).toBe(details.summary.level);
+    for (let i = 1; i < details.unlockedMilestones.length; i++) {
+      const prevMs = new Date(details.unlockedMilestones[i - 1].reachedAt).getTime();
+      const currMs = new Date(details.unlockedMilestones[i].reachedAt).getTime();
+      expect(currMs).toBeGreaterThanOrEqual(prevMs);
+    }
+
+    // sportContributions respeita exclusivamente os esportes ativos em userSports
+    expect(details.sportContributions.map((s) => s.sportSlug)).toEqual(['running', 'strength']);
+    expect(details.sportContributions.map((s) => s.sportSlug)).not.toContain('boxing');
+    expect(details.highlights.topContributingSport?.sportSlug).toBe('running');
+    expect(details.highlights.baselineBreakthroughsCount).toBeGreaterThanOrEqual(1);
+
+    // Extrato recente <= 20 eventos e plano concreto para próximo patamar preenchido
+    expect(details.recentPointsTimeline.length).toBeGreaterThan(0);
+    expect(details.recentPointsTimeline.length).toBeLessThanOrEqual(20);
+    expect(details.nextTierPlan.nextLevel).toBe(details.summary.level + 1);
+    expect(details.nextTierPlan.pointsRemaining).toBe(summary.overall.pointsToNextTier);
+    expect(details.nextTierPlan.estimatedWeeksAtCurrentPace).toBeGreaterThanOrEqual(1);
+    expect(details.nextTierPlan.actionableSteps.length).toBeGreaterThanOrEqual(3);
   });
 });

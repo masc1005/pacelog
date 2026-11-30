@@ -1,9 +1,16 @@
 import {
+  RANKING_TIERS,
   SPORT_KEYS,
+  RankingDetailsSchema,
   RankingSummarySchema,
   resolveSportTierByPoints,
   resolveTierByPoints,
+  type RankingDetails,
+  type RankingPillarBreakdownItem,
+  type RankingSportContribution,
   type RankingSummary,
+  type RankingTimelineEvent,
+  type RankingUnlockedMilestone,
   type SportKey,
   type SportRankingItemDTO,
   type SportRankTrend,
@@ -71,6 +78,7 @@ const SPORT_DISPLAY_NAMES: Record<string, string> = {
 export interface RankingSessionRecord {
   id: string;
   sportKey: string;
+  title?: string;
   startedAt: Date | string;
   durationSeconds: number;
   rpe?: number;
@@ -97,6 +105,7 @@ export interface ComputeRankingInput {
 interface NormalizedRankingSession {
   id: string;
   sportKey: string;
+  title?: string;
   startedAt: Date;
   dayKey: string;
   durationSeconds: number;
@@ -108,17 +117,52 @@ interface NormalizedRankingSession {
   metrics: Record<string, any>;
 }
 
+interface ProgressionCycleEvent {
+  sportKey: string;
+  endedAt: Date;
+  rawBonus: number;
+  bestImprovementPct: number;
+  loadDeltaPct: number;
+}
+
+interface CountedSessionAudit {
+  session: NormalizedRankingSession;
+  awardedPoints: number;
+}
+
+interface WeekAuditEntry {
+  weekIdx: number;
+  activeDays: number;
+  consecutiveWeeks: number;
+  cappedSessionPts: number;
+  weekLoadPts: number;
+  weekConsistencyPts: number;
+  endedAt: Date;
+}
+
 interface ScopeScoreResult {
   points: number;
   consistencyPoints: number;
   volumePoints: number;
+  sessionsPoints: number;
+  loadPoints: number;
   progressionPoints: number;
   inactivityShieldDaysLeft: number;
+  decayMultiplier: number;
   trend: SportRankTrend;
+  totalValidSessions: number;
+  activeWeeksCount: number;
+  longestStreakWeeks: number;
+  totalLoadAu: number;
+  activeStreakBonus: number;
+  countedSessionsAudit: CountedSessionAudit[];
+  weekAudits: WeekAuditEntry[];
+  progressionCycles: Array<ProgressionCycleEvent & { weightedBonus: number }>;
 }
 
 interface SportProgressionEval {
   totalBonusPoints: number;
+  cycles: ProgressionCycleEvent[];
   recentImproved: boolean;
   recentDeclined: boolean;
   recentLoadDeltaPct: number;
@@ -203,6 +247,7 @@ function normalizeSessions(
     normalized.push({
       id: String(item.id),
       sportKey: String(item.sportKey),
+      title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : undefined,
       startedAt,
       dayKey: formatDateInTimeZone(startedAt, tz),
       durationSeconds,
@@ -343,6 +388,7 @@ function evaluateSportProgression(
   if (dayCounts.size < 5 || sportSessions.length < 6) {
     return {
       totalBonusPoints: 0,
+      cycles: [],
       recentImproved: false,
       recentDeclined: false,
       recentLoadDeltaPct: 0,
@@ -361,6 +407,7 @@ function evaluateSportProgression(
   if (historySpanDays < 21) {
     return {
       totalBonusPoints: 0,
+      cycles: [],
       recentImproved: false,
       recentDeclined: false,
       recentLoadDeltaPct: 0,
@@ -379,6 +426,7 @@ function evaluateSportProgression(
 
   const blockMs = 28 * MS_PER_DAY;
   let totalBonusPoints = 0;
+  const cycles: ProgressionCycleEvent[] = [];
 
   if (lastMs - firstMs < blockMs) {
     // Entre 3 e 4 semanas de histórico consistente: compara metade final com linha de base inicial
@@ -387,9 +435,19 @@ function evaluateSportProgression(
     const currHalf = sportSessions.slice(mid);
     const res = scoreComparisonWindow(sportKey, currHalf, baseHalf, confidenceMult, weekStart);
     totalBonusPoints += res.bonus;
+    if (res.bonus > 0) {
+      cycles.push({
+        sportKey,
+        endedAt: currHalf[currHalf.length - 1]?.startedAt ?? anchorDate,
+        rawBonus: res.bonus,
+        bestImprovementPct: res.bestImprovementPct,
+        loadDeltaPct: res.loadDeltaPct,
+      });
+    }
 
     return {
       totalBonusPoints,
+      cycles,
       recentImproved: res.bonus > 0,
       recentDeclined: res.hasDecline,
       recentLoadDeltaPct: res.loadDeltaPct,
@@ -420,6 +478,16 @@ function evaluateSportProgression(
       weekStart
     );
     totalBonusPoints += cycleRes.bonus;
+    if (cycleRes.bonus > 0) {
+      const lastInWindow = currentWindow[currentWindow.length - 1];
+      cycles.push({
+        sportKey,
+        endedAt: lastInWindow ? lastInWindow.startedAt : new Date(clampedEndMs),
+        rawBonus: cycleRes.bonus,
+        bestImprovementPct: cycleRes.bestImprovementPct,
+        loadDeltaPct: cycleRes.loadDeltaPct,
+      });
+    }
 
     if (clampedEndMs >= anchorMs) break;
     windowEndMs += blockMs;
@@ -435,6 +503,7 @@ function evaluateSportProgression(
 
   return {
     totalBonusPoints,
+    cycles,
     recentImproved: recentEval.bonus > 0 || recentEval.bestImprovementPct >= 2,
     recentDeclined: recentEval.hasDecline,
     recentLoadDeltaPct: recentEval.loadDeltaPct,
@@ -459,9 +528,20 @@ function computeScopeScore(
       points: 0,
       consistencyPoints: 0,
       volumePoints: 0,
+      sessionsPoints: 0,
+      loadPoints: 0,
       progressionPoints: 0,
       inactivityShieldDaysLeft: INACTIVITY_GRACE_DAYS,
+      decayMultiplier: 1,
       trend: 'stable',
+      totalValidSessions: 0,
+      activeWeeksCount: 0,
+      longestStreakWeeks: 0,
+      totalLoadAu: 0,
+      activeStreakBonus: 0,
+      countedSessionsAudit: [],
+      weekAudits: [],
+      progressionCycles: [],
     };
   }
 
@@ -499,29 +579,46 @@ function computeScopeScore(
     activeDays: number;
     sessionPointsSum: number;
     srpeSum: number;
+    countedSessions: NormalizedRankingSession[];
+    endedAt: Date;
   }
 
   const weekMap = new Map<number, WeekAggregate>();
+  let totalValidSessions = 0;
+  let totalLoadAu = 0;
+
   for (const [dayKey, daySessions] of sessionsByDay.entries()) {
     const sortedByPts = [...daySessions].sort((a, b) => b.sessionPoints - a.sessionPoints);
-    const countedSessions = sortedByPts.slice(0, MAX_COUNTED_SESSIONS_PER_DAY);
+    const countedSessions = sortedByPts
+      .slice(0, MAX_COUNTED_SESSIONS_PER_DAY)
+      .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
     const daySessionPts = countedSessions.reduce((sum, s) => sum + s.sessionPoints, 0);
     const daySrpe = Math.min(
       DAILY_SRPE_CAP,
       daySessions.reduce((sum, s) => sum + s.srpe, 0)
     );
 
+    totalValidSessions += countedSessions.length;
+    totalLoadAu += daySrpe;
+
+    const lastDaySession = daySessions[daySessions.length - 1];
     const weekIdx = getCalendarWeekIndex(dayKey, weekStart);
     const existing = weekMap.get(weekIdx);
     if (existing) {
       existing.activeDays += 1;
       existing.sessionPointsSum += daySessionPts;
       existing.srpeSum += daySrpe;
+      existing.countedSessions.push(...countedSessions);
+      if (lastDaySession.startedAt.getTime() > existing.endedAt.getTime()) {
+        existing.endedAt = lastDaySession.startedAt;
+      }
     } else {
       weekMap.set(weekIdx, {
         activeDays: 1,
         sessionPointsSum: daySessionPts,
         srpeSum: daySrpe,
+        countedSessions: [...countedSessions],
+        endedAt: lastDaySession.startedAt,
       });
     }
   }
@@ -537,7 +634,11 @@ function computeScopeScore(
   let totalLoadPts = 0;
   let totalWeeklyConsistencyPts = 0;
   let consecutiveActiveWeeks = 0;
+  let longestStreakWeeks = 0;
   let prevWeekIdx: number | null = null;
+
+  const countedSessionsAudit: CountedSessionAudit[] = [];
+  const weekAudits: WeekAuditEntry[] = [];
 
   for (const weekIdx of sortedWeekIndices) {
     const wk = weekMap.get(weekIdx)!;
@@ -555,9 +656,20 @@ function computeScopeScore(
     const cappedWeekSessionPts = Math.min(WEEKLY_SESSION_PTS_CAP, wk.sessionPointsSum);
     totalSessionPts += cappedWeekSessionPts;
 
+    const orderedWeekSessions = [...wk.countedSessions].sort(
+      (a, b) => a.startedAt.getTime() - b.startedAt.getTime()
+    );
+    let remainingWeekCap = WEEKLY_SESSION_PTS_CAP;
+    for (const cs of orderedWeekSessions) {
+      const awarded = Math.max(0, Math.min(cs.sessionPoints, remainingWeekCap));
+      remainingWeekCap = Math.max(0, remainingWeekCap - awarded);
+      countedSessionsAudit.push({ session: cs, awardedPoints: awarded });
+    }
+
     const clampedWeekSrpe = Math.min(weeklySrpeCap, wk.srpeSum);
+    let weekLoadPts = 0;
     if (clampedWeekSrpe > 0) {
-      const weekLoadPts =
+      weekLoadPts =
         mode === 'overall'
           ? Math.min(
               WEEKLY_LOAD_PTS_CAP,
@@ -570,21 +682,35 @@ function computeScopeScore(
       totalLoadPts += weekLoadPts;
     }
 
+    let weekConsistencyPts = 0;
     if (wk.activeDays >= 2) {
       consecutiveActiveWeeks += 1;
-      const weekConsistencyBonus = Math.min(
+      longestStreakWeeks = Math.max(longestStreakWeeks, consecutiveActiveWeeks);
+      weekConsistencyPts = Math.min(
         WEEKLY_CONSISTENCY_PTS_CAP,
         WEEKLY_CONSISTENCY_BASE_PTS + (consecutiveActiveWeeks - 1) * WEEKLY_CONSISTENCY_STEP_PTS
       );
-      totalWeeklyConsistencyPts += weekConsistencyBonus;
+      totalWeeklyConsistencyPts += weekConsistencyPts;
     } else if (wk.activeDays === 1) {
       if (mode === 'sport') {
+        weekConsistencyPts = 10;
         totalWeeklyConsistencyPts += 10;
       } else {
         consecutiveActiveWeeks = 0;
+        weekConsistencyPts = 5;
         totalWeeklyConsistencyPts += 5;
       }
     }
+
+    weekAudits.push({
+      weekIdx,
+      activeDays: wk.activeDays,
+      consecutiveWeeks: consecutiveActiveWeeks,
+      cappedSessionPts: cappedWeekSessionPts,
+      weekLoadPts,
+      weekConsistencyPts,
+      endedAt: wk.endedAt,
+    });
 
     prevWeekIdx = weekIdx;
   }
@@ -607,10 +733,14 @@ function computeScopeScore(
   // 3. Evolução real (bônus de +35 a +70 pts por ciclo superando baseline histórica)
   let rawProgression = 0;
   let trend: SportRankTrend = 'stable';
+  const progressionCycles: Array<ProgressionCycleEvent & { weightedBonus: number }> = [];
 
   if (mode === 'sport' && options.sportKey) {
     const evalRes = evaluateSportProgression(options.sportKey, sessions, anchorDate, weekStart);
     rawProgression = evalRes.totalBonusPoints;
+    for (const c of evalRes.cycles) {
+      progressionCycles.push({ ...c, weightedBonus: c.rawBonus });
+    }
 
     if (
       daysOverGrace > 0 ||
@@ -631,24 +761,38 @@ function computeScopeScore(
       bySportMap.set(s.sportKey, arr);
     }
 
-    const sportBonuses: number[] = [];
+    const sportEvals: Array<{ sportKey: string; evalRes: SportProgressionEval }> = [];
     for (const [sportKey, sportList] of bySportMap.entries()) {
-      const res = evaluateSportProgression(sportKey, sportList, anchorDate, weekStart);
-      if (res.totalBonusPoints > 0) {
-        sportBonuses.push(res.totalBonusPoints);
+      const evalRes = evaluateSportProgression(sportKey, sportList, anchorDate, weekStart);
+      if (evalRes.totalBonusPoints > 0) {
+        sportEvals.push({ sportKey, evalRes });
       }
     }
-    sportBonuses.sort((a, b) => b - a);
+    sportEvals.sort((a, b) => b.evalRes.totalBonusPoints - a.evalRes.totalBonusPoints);
 
     // Modalidade principal soma 100%, modalidades adicionais somam sinergia controlada (60% / 40%)
-    rawProgression = sportBonuses.reduce((acc, bonus, idx) => {
+    rawProgression = sportEvals.reduce((acc, entry, idx) => {
       const weight = idx === 0 ? 1 : idx === 1 ? 0.6 : 0.4;
-      return acc + Math.round(bonus * weight);
+      const weightedSportTotal = Math.round(entry.evalRes.totalBonusPoints * weight);
+
+      let distributed = 0;
+      entry.evalRes.cycles.forEach((c, cIdx) => {
+        const isLast = cIdx === entry.evalRes.cycles.length - 1;
+        const cycleWeighted = isLast
+          ? Math.max(0, weightedSportTotal - distributed)
+          : Math.round(c.rawBonus * weight);
+        distributed += cycleWeighted;
+        progressionCycles.push({ ...c, weightedBonus: cycleWeighted });
+      });
+
+      return acc + weightedSportTotal;
     }, 0);
   }
 
   const consistencyPoints = Math.round(rawConsistency * decayMultiplier);
   const volumePoints = Math.round(rawVolume * decayMultiplier);
+  const sessionsPoints = Math.min(volumePoints, Math.round(totalSessionPts * decayMultiplier));
+  const loadPoints = Math.max(0, volumePoints - sessionsPoints);
   const progressionPoints = Math.round(rawProgression * decayMultiplier);
   const points = consistencyPoints + volumePoints + progressionPoints;
 
@@ -656,10 +800,28 @@ function computeScopeScore(
     points,
     consistencyPoints,
     volumePoints,
+    sessionsPoints,
+    loadPoints,
     progressionPoints,
     inactivityShieldDaysLeft,
+    decayMultiplier,
     trend,
+    totalValidSessions,
+    activeWeeksCount: sortedWeekIndices.length,
+    longestStreakWeeks,
+    totalLoadAu: Math.round(totalLoadAu),
+    activeStreakBonus,
+    countedSessionsAudit,
+    weekAudits,
+    progressionCycles,
   };
+}
+
+function formatSessionTimelineTitle(session: NormalizedRankingSession): string {
+  const sportLabel = SPORT_DISPLAY_NAMES[session.sportKey] || session.sportKey;
+  const durationMin = Math.max(1, Math.round(session.durationSeconds / 60));
+  const baseTitle = session.title ? session.title : sportLabel;
+  return `${baseTitle} (${durationMin} min, RPE ${session.rpe})`;
 }
 
 /**
@@ -745,14 +907,480 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
   return RankingSummarySchema.parse(summary);
 }
 
+/**
+ * Motor determinístico puro de Auditoria Detalhada do Patamar ("O que eu fiz para chegar aqui").
+ * Reutiliza exatamente `computeScopeScore` para garantir convergência 100% entre telas:
+ * `sum(pillarsBreakdown.points) === summary.points`.
+ */
+export function computeRankingDetailsFromData(input: ComputeRankingInput): RankingDetails {
+  const tz = resolveValidTimeZone(input.timezone);
+  const weekStart: WeekStart = input.weekStart === 'sunday' ? 'sunday' : 'monday';
+  const streakGraceDays = Math.max(0, Math.min(3, Number(input.streakGraceDays ?? 1)));
+  const referenceDate = input.referenceDate ?? new Date();
+
+  const normalizedSessions = normalizeSessions(input.sessions, tz);
+
+  const overallScore = computeScopeScore(normalizedSessions, 'overall', {
+    tz,
+    weekStart,
+    streakGraceDays,
+    referenceDate,
+  });
+
+  const overallTierInfo = resolveTierByPoints(overallScore.points);
+  const totalPoints = overallScore.points;
+
+  const pct = (part: number): number =>
+    totalPoints > 0 ? Math.min(100, Math.max(0, Math.round((part / totalPoints) * 100))) : 0;
+
+  const baselineBreakthroughsCount = overallScore.progressionCycles.length;
+
+  const pillarsBreakdown: RankingPillarBreakdownItem[] = [
+    {
+      key: 'sessions',
+      label: 'Sessões Concluídas',
+      points: overallScore.sessionsPoints,
+      sharePercent: pct(overallScore.sessionsPoints),
+      metricSummary: `${overallScore.totalValidSessions} ${
+        overallScore.totalValidSessions === 1 ? 'sessão válida concluída' : 'sessões válidas concluídas'
+      }`,
+      explanation:
+        'Cada sessão válida (≥ 15 min) rende de 18 a 25 pts conforme duração e RPE, com teto diário e semanal anti-inflação.',
+    },
+    {
+      key: 'consistency',
+      label: 'Consistência Semanal',
+      points: overallScore.consistencyPoints,
+      sharePercent: pct(overallScore.consistencyPoints),
+      metricSummary: `${overallScore.activeWeeksCount} ${
+        overallScore.activeWeeksCount === 1 ? 'semana ativa' : 'semanas ativas'
+      } (maior sequência: ${overallScore.longestStreakWeeks} sem.)`,
+      explanation:
+        'Premia semanas consecutivas com pelo menos 2 dias ativos (+15 até +50 pts/sem.) somado ao embalo da sequência atual.',
+    },
+    {
+      key: 'load',
+      label: 'Carga Sustentada',
+      points: overallScore.loadPoints,
+      sharePercent: pct(overallScore.loadPoints),
+      metricSummary: `${overallScore.totalLoadAu.toLocaleString('pt-BR')} AU de carga sustentada`,
+      explanation:
+        'Converte o sRPE-TL semanal em curva logarítmica controlada (até +60 pts/sem.), valorizando volume sustentável.',
+    },
+    {
+      key: 'progression',
+      label: 'Evolução vs. Base',
+      points: overallScore.progressionPoints,
+      sharePercent: pct(overallScore.progressionPoints),
+      metricSummary: `${baselineBreakthroughsCount} ${
+        baselineBreakthroughsCount === 1
+          ? 'superação de linha de base'
+          : 'superações de linha de base'
+      }`,
+      explanation:
+        'Atribui +35 a +70 pts por ciclo de 4 semanas quando pace, carga ou volume superam sua linha de base anterior.',
+    },
+  ];
+
+  // Contribuição por esporte (estritamente esportes ativos em userSports)
+  const activeSportsMap = new Map<string, string>();
+  for (const us of input.userSports ?? []) {
+    if (us.isActive === true) {
+      activeSportsMap.set(
+        us.sportKey,
+        us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey
+      );
+    }
+  }
+
+  // Pontuação de todos os esportes praticados para determinar topContributingSport e proporção real
+  const allSportSlugs = new Set<string>([
+    ...activeSportsMap.keys(),
+    ...normalizedSessions.map((s) => s.sportKey),
+  ]);
+
+  const computedBySlug = new Map<
+    string,
+    {
+      sportName: string;
+      score: ScopeScoreResult;
+      sessionsCount: number;
+      lastSessionDate: string | null;
+    }
+  >();
+
+  let sumAllSportScores = 0;
+  for (const slug of allSportSlugs) {
+    const sportSessions = normalizedSessions.filter((s) => s.sportKey === slug);
+    const sportScore = computeScopeScore(sportSessions, 'sport', {
+      tz,
+      weekStart,
+      streakGraceDays,
+      referenceDate,
+      sportKey: slug,
+    });
+    sumAllSportScores += sportScore.points;
+    computedBySlug.set(slug, {
+      sportName: activeSportsMap.get(slug) || SPORT_DISPLAY_NAMES[slug] || slug,
+      score: sportScore,
+      sessionsCount: sportSessions.length,
+      lastSessionDate:
+        sportSessions.length > 0
+          ? sportSessions[sportSessions.length - 1].startedAt.toISOString()
+          : null,
+    });
+  }
+
+  const sportContributions: RankingSportContribution[] = [];
+  for (const [sportSlug, sportName] of activeSportsMap.entries()) {
+    const entry = computedBySlug.get(sportSlug)!;
+    const tierInfo = resolveSportTierByPoints(entry.score.points);
+    const shareOfOverallPercent =
+      sumAllSportScores > 0 && entry.score.points > 0
+        ? Math.min(100, Math.max(1, Math.round((entry.score.points / sumAllSportScores) * 100)))
+        : 0;
+
+    sportContributions.push({
+      sportSlug,
+      sportName,
+      level: tierInfo.tier.level,
+      title: tierInfo.tier.title,
+      accentColor: tierInfo.tier.accentColor,
+      universe: tierInfo.tier.universe,
+      points: entry.score.points,
+      shareOfOverallPercent,
+      sessionsCount: entry.sessionsCount,
+      baselineImprovementsCount: entry.score.progressionCycles.length,
+      lastSessionDate: entry.lastSessionDate,
+    });
+  }
+
+  sportContributions.sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.sessionsCount - a.sessionsCount ||
+      a.sportName.localeCompare(b.sportName)
+  );
+
+  // Top Contributing Sport (prioriza esportes ativos com pontos > 0; senão maior histórico > 0)
+  let topContributingSport: RankingDetails['highlights']['topContributingSport'] = null;
+  const activeWithPoints = sportContributions.find((s) => s.points > 0);
+  if (activeWithPoints) {
+    topContributingSport = {
+      sportSlug: activeWithPoints.sportSlug,
+      sportName: activeWithPoints.sportName,
+      points: activeWithPoints.points,
+    };
+  } else {
+    let bestOverall: { sportSlug: string; sportName: string; points: number } | null = null;
+    for (const [slug, data] of computedBySlug.entries()) {
+      if (data.score.points > 0 && (!bestOverall || data.score.points > bestOverall.points)) {
+        bestOverall = {
+          sportSlug: slug,
+          sportName: data.sportName,
+          points: data.score.points,
+        };
+      }
+    }
+    topContributingSport = bestOverall;
+  }
+
+  // Varredura cronológica para timeline e desbloqueio cumulativo de patamares
+  interface RawAuditEvent {
+    id: string;
+    timestampMs: number;
+    orderPriority: number;
+    date: string;
+    type: 'session' | 'consistency_bonus' | 'progression_bonus';
+    title: string;
+    subtitle: string;
+    sportSlug?: string;
+    rawPoints: number;
+    displayPoints: number;
+    emitInTimeline: boolean;
+  }
+
+  const rawEvents: RawAuditEvent[] = [];
+
+  for (const item of overallScore.countedSessionsAudit) {
+    if (item.awardedPoints <= 0) continue;
+    const sportName =
+      activeSportsMap.get(item.session.sportKey) ||
+      SPORT_DISPLAY_NAMES[item.session.sportKey] ||
+      item.session.sportKey;
+    rawEvents.push({
+      id: `sess-${item.session.id}`,
+      timestampMs: item.session.startedAt.getTime(),
+      orderPriority: 1,
+      date: item.session.startedAt.toISOString(),
+      type: 'session',
+      title: formatSessionTimelineTitle(item.session),
+      subtitle: `${sportName} • ${Math.round(item.session.srpe)} AU de carga`,
+      sportSlug: item.session.sportKey,
+      rawPoints: item.awardedPoints,
+      displayPoints: Math.max(1, Math.round(item.awardedPoints * overallScore.decayMultiplier)),
+      emitInTimeline: true,
+    });
+  }
+
+  for (const wk of overallScore.weekAudits) {
+    const combinedWeekBonus = wk.weekConsistencyPts + wk.weekLoadPts;
+    if (combinedWeekBonus <= 0) continue;
+    rawEvents.push({
+      id: `wk-${wk.weekIdx}`,
+      timestampMs: wk.endedAt.getTime(),
+      orderPriority: 2,
+      date: wk.endedAt.toISOString(),
+      type: 'consistency_bonus',
+      title:
+        wk.activeDays >= 2
+          ? `Semana consistente fechada (${wk.activeDays} dias ativos)`
+          : 'Bônus semanal de carga e presença',
+      subtitle:
+        wk.consecutiveWeeks >= 2
+          ? `${wk.consecutiveWeeks} semanas seguidas (+${wk.weekConsistencyPts} consistência • +${wk.weekLoadPts} carga)`
+          : `+${wk.weekConsistencyPts} consistência • +${wk.weekLoadPts} carga sustentada`,
+      rawPoints: combinedWeekBonus,
+      displayPoints: Math.max(1, Math.round(combinedWeekBonus * overallScore.decayMultiplier)),
+      emitInTimeline: wk.activeDays >= 2 || wk.weekLoadPts >= 15,
+    });
+  }
+
+  overallScore.progressionCycles.forEach((cyc, idx) => {
+    if (cyc.weightedBonus <= 0) return;
+    const sportName =
+      activeSportsMap.get(cyc.sportKey) ||
+      SPORT_DISPLAY_NAMES[cyc.sportKey] ||
+      cyc.sportKey;
+    const metricDesc =
+      cyc.bestImprovementPct >= 1.5
+        ? `+${Math.round(cyc.bestImprovementPct * 10) / 10}% vs. linha de base`
+        : `+${Math.round(cyc.loadDeltaPct)}% de carga sustentada`;
+
+    rawEvents.push({
+      id: `prog-${cyc.sportKey}-${idx}`,
+      timestampMs: cyc.endedAt.getTime(),
+      orderPriority: 3,
+      date: cyc.endedAt.toISOString(),
+      type: 'progression_bonus',
+      title: `Superação de linha de base em ${sportName}`,
+      subtitle: `Evolução confirmada no ciclo de 4 semanas (${metricDesc})`,
+      sportSlug: cyc.sportKey,
+      rawPoints: cyc.weightedBonus,
+      displayPoints: Math.max(1, Math.round(cyc.weightedBonus * overallScore.decayMultiplier)),
+      emitInTimeline: true,
+    });
+  });
+
+  if (overallScore.activeStreakBonus > 0 && normalizedSessions.length > 0) {
+    const latestSession = normalizedSessions[normalizedSessions.length - 1];
+    rawEvents.push({
+      id: `streak-active-${latestSession.id}`,
+      timestampMs: latestSession.startedAt.getTime(),
+      orderPriority: 4,
+      date: latestSession.startedAt.toISOString(),
+      type: 'consistency_bonus',
+      title: 'Bônus de ofensiva diária ativa',
+      subtitle: 'Sequência contínua de dias ativos sem quebrar a carência',
+      rawPoints: overallScore.activeStreakBonus,
+      displayPoints: Math.max(
+        1,
+        Math.round(overallScore.activeStreakBonus * overallScore.decayMultiplier)
+      ),
+      emitInTimeline: true,
+    });
+  }
+
+  rawEvents.sort(
+    (a, b) => a.timestampMs - b.timestampMs || a.orderPriority - b.orderPriority
+  );
+
+  const firstReachedIso =
+    normalizedSessions.length > 0
+      ? normalizedSessions[0].startedAt.toISOString()
+      : referenceDate.toISOString();
+
+  const currentLevel = overallTierInfo.tier.level;
+  const milestoneMap = new Map<number, string>();
+  milestoneMap.set(1, firstReachedIso);
+
+  const chronologicalTimeline: RankingTimelineEvent[] = [];
+  let cumulativeScaledPts = 0;
+
+  for (const ev of rawEvents) {
+    cumulativeScaledPts += ev.rawPoints * overallScore.decayMultiplier;
+    const roundedCum = Math.round(cumulativeScaledPts);
+
+    if (ev.emitInTimeline) {
+      chronologicalTimeline.push({
+        id: ev.id,
+        date: ev.date,
+        type: ev.type,
+        title: ev.title,
+        subtitle: ev.subtitle,
+        ...(ev.sportSlug ? { sportSlug: ev.sportSlug } : {}),
+        pointsAwarded: ev.displayPoints,
+      });
+    }
+
+    for (let lvl = 2; lvl <= currentLevel; lvl++) {
+      if (!milestoneMap.has(lvl)) {
+        const tierObj = RANKING_TIERS[lvl - 1];
+        if (roundedCum >= tierObj.minPoints) {
+          milestoneMap.set(lvl, ev.date);
+          chronologicalTimeline.push({
+            id: `tier-unlock-${lvl}`,
+            date: ev.date,
+            type: 'tier_unlocked',
+            title: `Alcançou Nv. ${tierObj.level} • ${tierObj.title}`,
+            subtitle: `Patamar desbloqueado ao cruzar ${tierObj.minPoints.toLocaleString('pt-BR')} pts`,
+            pointsAwarded: 0,
+          });
+        }
+      }
+    }
+  }
+
+  const fallbackLatestIso =
+    normalizedSessions.length > 0
+      ? normalizedSessions[normalizedSessions.length - 1].startedAt.toISOString()
+      : firstReachedIso;
+
+  const unlockedMilestones: RankingUnlockedMilestone[] = [];
+  for (let lvl = 1; lvl <= currentLevel; lvl++) {
+    const tierObj = RANKING_TIERS[lvl - 1];
+    unlockedMilestones.push({
+      level: tierObj.level,
+      title: tierObj.title,
+      universe: tierObj.universe,
+      minPoints: tierObj.minPoints,
+      accentColor: tierObj.accentColor,
+      reachedAt: milestoneMap.get(lvl) ?? fallbackLatestIso,
+    });
+  }
+
+  // Últimos 20 eventos em ordem reversa (mais recente no topo)
+  const recentPointsTimeline = chronologicalTimeline.slice(-20).reverse();
+
+  // Plano concreto para o próximo nível com base no ritmo real das últimas 4 semanas
+  let nextTierPlan: RankingDetails['nextTierPlan'];
+  if (!overallTierInfo.nextTier) {
+    nextTierPlan = {
+      nextLevel: null,
+      nextTitle: null,
+      pointsRemaining: 0,
+      estimatedWeeksAtCurrentPace: null,
+      actionableSteps: [
+        'Registrar ao menos 1 sessão válida a cada 14 dias para manter a Proteção de Patamar intacta',
+        'Sustentar 3+ sessões semanais para preservar o topo absoluto (Instinto Superior)',
+      ],
+    };
+  } else {
+    const twentyEightDaysAgoMs = referenceDate.getTime() - 28 * MS_PER_DAY;
+    const recentPoints28d = rawEvents
+      .filter(
+        (ev) =>
+          ev.timestampMs >= twentyEightDaysAgoMs &&
+          ev.timestampMs <= referenceDate.getTime() &&
+          ev.id.indexOf('streak-active-') !== 0
+      )
+      .reduce((acc, ev) => acc + ev.rawPoints, 0);
+
+    const avgWeeklyPts = recentPoints28d / 4;
+    const pointsRemaining = overallTierInfo.pointsToNextTier;
+    const estimatedWeeksAtCurrentPace =
+      avgWeeklyPts >= 10 ? Math.max(1, Math.ceil(pointsRemaining / avgWeeklyPts)) : null;
+
+    const activeNames = Array.from(activeSportsMap.values());
+    const sportsPhrase =
+      activeNames.length >= 2
+        ? `${activeNames[0]} ou ${activeNames[1]}`
+        : activeNames.length === 1
+          ? activeNames[0]
+          : 'suas modalidades principais';
+
+    const steps: string[] = [];
+    if (estimatedWeeksAtCurrentPace !== null) {
+      steps.push(
+        `Manter o ritmo atual (~${Math.round(avgWeeklyPts)} pts/sem.) por cerca de ~${estimatedWeeksAtCurrentPace} ${
+          estimatedWeeksAtCurrentPace === 1 ? 'semana' : 'semanas'
+        }`
+      );
+    } else {
+      const approxSessionsNeeded = Math.max(1, Math.ceil(pointsRemaining / 22));
+      steps.push(
+        `Retomar constância de 3 a 4 sessões válidas/semana (~${approxSessionsNeeded} sessões completas se pontuar apenas volume base)`
+      );
+    }
+
+    steps.push(
+      `Superar sua linha de base de 4 semanas em ${sportsPhrase} (+35 a +70 pts extras por ciclo)`
+    );
+
+    if (overallScore.inactivityShieldDaysLeft <= 5) {
+      steps.push(
+        `Concluir 1 sessão nos próximos ${overallScore.inactivityShieldDaysLeft} dias para renovar os 14 dias de Proteção de Patamar`
+      );
+    } else {
+      steps.push(
+        'Garantir pelo menos 2 dias ativos por semana para escalar o bônus semanal de consistência (+15 até +50 pts)'
+      );
+    }
+
+    nextTierPlan = {
+      nextLevel: overallTierInfo.nextTier.level,
+      nextTitle: overallTierInfo.nextTier.title,
+      pointsRemaining,
+      estimatedWeeksAtCurrentPace,
+      actionableSteps: steps,
+    };
+  }
+
+  const details: RankingDetails = {
+    summary: {
+      level: overallTierInfo.tier.level,
+      title: overallTierInfo.tier.title,
+      universe: overallTierInfo.tier.universe,
+      tagline: overallTierInfo.tier.tagline,
+      accentColor: overallTierInfo.tier.accentColor,
+      tier: overallTierInfo.tier,
+      points: totalPoints,
+      nextTier: overallTierInfo.nextTier,
+      pointsToNextTier: overallTierInfo.pointsToNextTier,
+      progressPercent: overallTierInfo.progressPercent,
+      inactivityShieldDaysLeft: overallScore.inactivityShieldDaysLeft,
+    },
+    pillarsBreakdown,
+    highlights: {
+      totalValidSessions: overallScore.totalValidSessions,
+      activeWeeksCount: overallScore.activeWeeksCount,
+      longestStreakWeeks: overallScore.longestStreakWeeks,
+      totalLoadAu: overallScore.totalLoadAu,
+      baselineBreakthroughsCount,
+      topContributingSport,
+    },
+    sportContributions,
+    recentPointsTimeline,
+    unlockedMilestones,
+    nextTierPlan,
+  };
+
+  return RankingDetailsSchema.parse(details);
+}
+
 export function buildUserRankingCacheKey(userId: string): string {
   return `user:${userId}:ranking`;
+}
+
+export function buildUserRankingDetailsCacheKey(userId: string): string {
+  return `user:${userId}:ranking:details`;
 }
 
 export async function invalidateUserRankingCache(userId: string): Promise<void> {
   try {
     const exactKey = buildUserRankingCacheKey(userId);
-    await cache.del(exactKey);
+    const detailsKey = buildUserRankingDetailsCacheKey(userId);
+    await Promise.all([cache.del(exactKey), cache.del(detailsKey)]);
     const extraKeys = await cache.keys(`${exactKey}*`);
     if (extraKeys.length > 0) {
       await Promise.all(extraKeys.map((k) => cache.del(k)));
@@ -763,30 +1391,16 @@ export async function invalidateUserRankingCache(userId: string): Promise<void> 
 }
 
 export class RankingService {
-  async getUserRanking(userId: string, options?: { bypassCache?: boolean }): Promise<RankingSummary> {
-    const cacheKey = buildUserRankingCacheKey(userId);
-
-    if (!options?.bypassCache) {
-      const cached = await cache.get(cacheKey);
-      if (cached) {
-        try {
-          const parsed = RankingSummarySchema.safeParse(JSON.parse(cached));
-          if (parsed.success) {
-            return parsed.data;
-          }
-        } catch {
-          // Cache inválido/expirado: recalcula abaixo
-        }
-      }
-    }
-
+  private async loadUserRankingInput(userId: string): Promise<ComputeRankingInput> {
     const [mainSessions, strengthSessions, activeUserSports, userSettings] = await Promise.all([
       SessionModel.find(scopedFilter(userId, { status: 'completed' }))
-        .select('sportKey startedAt durationSeconds rpe sessionalLoad load metrics')
+        .select('sportKey startedAt durationSeconds rpe sessionalLoad load metrics notes')
         .sort({ startedAt: 1 })
         .lean(),
       ActiveStrengthSessionModel.find(scopedFilter(userId, { status: 'completed' }))
-        .select('startedAt finishedAt durationSeconds rpe totalVolumeKg totalSets completedSets totalReps estimatedOneRepMax exercises')
+        .select(
+          'routineName startedAt finishedAt durationSeconds rpe totalVolumeKg totalSets completedSets totalReps estimatedOneRepMax exercises'
+        )
         .sort({ startedAt: 1 })
         .lean(),
       UserSportModel.find(scopedFilter(userId, { isActive: true }))
@@ -804,15 +1418,22 @@ export class RankingService {
     for (const s of mainSessions) {
       const id = String(s._id);
       seenIds.add(id);
+      const metricsObj = (s.metrics as Record<string, any>) ?? {};
+      const customTitle =
+        typeof metricsObj.title === 'string' && metricsObj.title.trim()
+          ? metricsObj.title.trim()
+          : undefined;
+
       unifiedSessions.push({
         id,
         sportKey: s.sportKey as SportKey,
+        title: customTitle,
         startedAt: s.startedAt,
         durationSeconds: s.durationSeconds,
         rpe: s.rpe,
         sessionalLoad: s.sessionalLoad,
         load: s.load as any,
-        metrics: (s.metrics as Record<string, any>) ?? {},
+        metrics: metricsObj,
       });
     }
 
@@ -824,10 +1445,15 @@ export class RankingService {
       const durationSeconds = st.durationSeconds || 1800;
       const rpe = st.rpe ?? 6;
       const loadPayload = buildSessionLoad(rpe, durationSeconds, 'completed');
+      const routineTitle =
+        typeof (st as any).routineName === 'string' && (st as any).routineName.trim()
+          ? `Musculação — ${(st as any).routineName.trim()}`
+          : 'Musculação';
 
       unifiedSessions.push({
         id,
         sportKey: SPORT_KEYS[4], // 'strength'
+        title: routineTitle,
         startedAt: st.startedAt,
         durationSeconds,
         rpe,
@@ -843,7 +1469,7 @@ export class RankingService {
       });
     }
 
-    const summary = computeRankingSummaryFromData({
+    return {
       sessions: unifiedSessions,
       userSports: activeUserSports.map((us) => ({
         sportKey: us.sportKey,
@@ -853,11 +1479,63 @@ export class RankingService {
       timezone: userSettings?.timezone,
       weekStart: userSettings?.weekStart === 'sunday' ? 'sunday' : 'monday',
       streakGraceDays: userSettings?.streakGraceDays ?? 1,
-    });
+    };
+  }
+
+  async getUserRanking(
+    userId: string,
+    options?: { bypassCache?: boolean }
+  ): Promise<RankingSummary> {
+    const cacheKey = buildUserRankingCacheKey(userId);
+
+    if (!options?.bypassCache) {
+      const cached = await cache.get(cacheKey);
+      if (cached) {
+        try {
+          const parsed = RankingSummarySchema.safeParse(JSON.parse(cached));
+          if (parsed.success) {
+            return parsed.data;
+          }
+        } catch {
+          // Cache inválido/expirado: recalcula abaixo
+        }
+      }
+    }
+
+    const input = await this.loadUserRankingInput(userId);
+    const summary = computeRankingSummaryFromData(input);
 
     await cache.set(cacheKey, JSON.stringify(summary), { ex: RANKING_CACHE_TTL_SECONDS });
 
     return summary;
+  }
+
+  async getRankingDetails(
+    userId: string,
+    options?: { bypassCache?: boolean }
+  ): Promise<RankingDetails> {
+    const cacheKey = buildUserRankingDetailsCacheKey(userId);
+
+    if (!options?.bypassCache) {
+      const cached = await cache.get(cacheKey);
+      if (cached) {
+        try {
+          const parsed = RankingDetailsSchema.safeParse(JSON.parse(cached));
+          if (parsed.success) {
+            return parsed.data;
+          }
+        } catch {
+          // Cache inválido/expirado: recalcula abaixo
+        }
+      }
+    }
+
+    const input = await this.loadUserRankingInput(userId);
+    const details = computeRankingDetailsFromData(input);
+
+    await cache.set(cacheKey, JSON.stringify(details), { ex: RANKING_CACHE_TTL_SECONDS });
+
+    return details;
   }
 }
 

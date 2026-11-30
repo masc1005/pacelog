@@ -8,3 +8,4 @@ rankingRoutes.use(requireAuth);
 
 rankingRoutes.get('/', (req, res, next) => rankingController.getSummary(req, res, next));
 rankingRoutes.get('/summary', (req, res, next) => rankingController.getSummary(req, res, next));
+rankingRoutes.get('/details', (req, res, next) => rankingController.getDetails(req, res, next));
