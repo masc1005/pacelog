@@ -4,6 +4,14 @@ import { injuryApi } from '../../../services/injury.api';
 import { enqueueOperation } from '../../../pwa/services/syncQueue.service';
 import { useAuth } from '../../../contexts/AuthContext';
 
+const INJURIES_UPDATED_EVENT = 'pacelog:injuries-updated';
+
+function notifyInjuriesUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(INJURIES_UPDATED_EVENT));
+  }
+}
+
 export function useInjuries(initialStatus?: InjuryStatus) {
   const { user } = useAuth();
   const [injuries, setInjuries] = useState<InjuryDTO[]>([]);
@@ -13,6 +21,8 @@ export function useInjuries(initialStatus?: InjuryStatus) {
     setLoading(true);
     try {
       setInjuries(await injuryApi.list(initialStatus));
+    } catch {
+      // Silencioso em inicialização offline sem cache
     } finally {
       setLoading(false);
     }
@@ -20,6 +30,15 @@ export function useInjuries(initialStatus?: InjuryStatus) {
 
   useEffect(() => {
     void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleSync = () => {
+      void refresh();
+    };
+    window.addEventListener(INJURIES_UPDATED_EVENT, handleSync);
+    return () => window.removeEventListener(INJURIES_UPDATED_EVENT, handleSync);
   }, [refresh]);
 
   const create = useCallback(async (payload: CreateInjuryInput) => {
@@ -44,10 +63,12 @@ export function useInjuries(initialStatus?: InjuryStatus) {
         method: 'POST',
       });
       setInjuries((current) => [optimistic, ...current]);
+      notifyInjuriesUpdated();
       return optimistic;
     }
     const created = await injuryApi.create(payload);
     setInjuries((current) => [created, ...current]);
+    notifyInjuriesUpdated();
     return created;
   }, [user?.id]);
 
@@ -71,10 +92,12 @@ export function useInjuries(initialStatus?: InjuryStatus) {
             }
           : item
       ));
+      notifyInjuriesUpdated();
       return;
     }
     const updated = await injuryApi.update(id, payload);
     setInjuries((current) => current.map((item) => item.id === id ? updated : item));
+    notifyInjuriesUpdated();
   }, [user?.id]);
 
   const remove = useCallback(async (id: string) => {
@@ -91,6 +114,7 @@ export function useInjuries(initialStatus?: InjuryStatus) {
       await injuryApi.remove(id);
     }
     setInjuries((current) => current.filter((item) => item.id !== id));
+    notifyInjuriesUpdated();
   }, [user?.id]);
 
   return { injuries, loading, refresh, create, update, remove };
