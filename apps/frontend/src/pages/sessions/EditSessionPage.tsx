@@ -15,11 +15,11 @@ import { RpeSelector } from '../../components/ui/RpeSelector';
 
 const sportMeta: Record<SportKey, { name: string; color: string; icon: any }> = {
   running: { name: 'Corrida', color: '#5CA9E6', icon: Activity },
-  football: { name: 'Futebol', color: '#D4F684', icon: Flame },
+  football: { name: 'Futebol', color: '#C8FF47', icon: Flame },
   futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun },
   boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap },
   jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield },
-  strength: { name: 'Musculação', color: '#A855F7', icon: Dumbbell },
+  strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell },
   swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
   cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
 };
@@ -190,7 +190,7 @@ export const EditSessionPage: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#D4F684]"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#C8FF47]"></div>
       </div>
     );
   }
@@ -199,7 +199,7 @@ export const EditSessionPage: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
         <AlertTriangle className="h-10 w-10 text-[#FF6B35]" />
-        <p className="font-mono text-sm text-[#8F9380] uppercase">{error}</p>
+        <p className="font-mono text-sm text-[#94A3B8] uppercase">{error}</p>
         <button onClick={() => navigate(-1)} className="text-[#5CA9E6] font-mono text-xs hover:underline">
           Voltar
         </button>
@@ -212,12 +212,12 @@ export const EditSessionPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 font-sans max-w-2xl mx-auto w-full">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#1F2937] pb-4">
+      <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <h1 className="font-sans text-2xl font-bold text-[#F1F5F9] ">
             Editar Telemetria
           </h1>
-          <p className="font-mono text-xs text-[#8F9380] mt-1 uppercase">
+          <p className="font-mono text-xs text-[#94A3B8] mt-1 uppercase">
             Passo {step} de 3 — {step === 1 ? 'Fundação' : step === 2 ? 'Métricas de Campo' : 'Carga de Esforço'}
           </p>
         </div>
@@ -227,9 +227,9 @@ export const EditSessionPage: React.FC = () => {
       {/* STEP 1: Foundation */}
       {step === 1 && (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4">
-          <Card className="p-6 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-5">
+          <Card className="p-6 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-5">
             <div className="flex flex-col gap-2">
-              <label htmlFor="select-edit-sport-key" className="block font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+              <label htmlFor="select-edit-sport-key" className="block font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
                 Modalidade
               </label>
               <div className="relative flex items-center">
@@ -240,22 +240,22 @@ export const EditSessionPage: React.FC = () => {
                   id="select-edit-sport-key"
                   value={sportKey}
                   onChange={(e) => setSportKey(e.target.value as SportKey)}
-                  className="w-full pl-11 pr-10 py-3 bg-[#161C24] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none transition-colors appearance-none cursor-pointer hover:border-[#454839]"
+                  className="w-full pl-11 pr-10 py-3 bg-[#0E1520] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none transition-colors appearance-none cursor-pointer hover:border-[#454839]"
                 >
                   {SPORT_KEYS.map((key) => (
-                    <option key={key} value={key} className="bg-[#0D1C2D] text-[#D4E4FA] py-2">
+                    <option key={key} value={key} className="bg-[#0D1C2D] text-[#F1F5F9] py-2">
                       {sportMeta[key].name}
                     </option>
                   ))}
                 </select>
-                <div className="absolute right-3.5 pointer-events-none text-[#8F9380]">
+                <div className="absolute right-3.5 pointer-events-none text-[#94A3B8]">
                   <ChevronDown className="h-4 w-4" />
                 </div>
               </div>
             </div>
 
-            <div className="border-t border-[#1F2937] pt-4 flex flex-col gap-4">
-              <label className="block font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+            <div className="border-t border-white/[0.06] pt-4 flex flex-col gap-4">
+              <label className="block font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
                 Parâmetros Básicos
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -281,10 +281,10 @@ export const EditSessionPage: React.FC = () => {
       {/* STEP 2: Dynamic Metrics */}
       {step === 2 && (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4">
-          <Card className="p-6 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4">
+          <Card className="p-6 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
             <div className="flex items-center gap-2 mb-2">
               {React.createElement(sportMeta[sportKey as SportKey].icon, { className: "h-5 w-5", style: { color: sportMeta[sportKey as SportKey].color } })}
-              <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+              <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
                 Métricas Específicas: {sportMeta[sportKey as SportKey].name}
               </label>
             </div>
@@ -350,7 +350,7 @@ export const EditSessionPage: React.FC = () => {
             {sportKey === 'swimming' && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Ambiente
                   </label>
                   <select
@@ -415,11 +415,11 @@ export const EditSessionPage: React.FC = () => {
             {sportKey === 'cycling' && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Tipo de Pedal
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-[#1F2937] text-[#D4E4FA] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.cyclingType || 'road'}
                     onChange={e => setMetrics({...metrics, cyclingType: e.target.value})}
                   >
@@ -446,9 +446,9 @@ export const EditSessionPage: React.FC = () => {
                 />
                 
                 {/* Live Speed Preview */}
-                <div className="flex flex-col gap-1 p-3 bg-[#161C24] border border-[#10B981]/40 rounded justify-center col-span-2 sm:col-span-1">
-                  <span className="font-mono text-[9px] text-[#8F9380] uppercase">Velocidade Média Prevista</span>
-                  <span className="font-display text-lg font-bold text-[#10B981]">
+                <div className="flex flex-col gap-1 p-3 bg-[#0E1520] border border-[#10B981]/40 rounded justify-center col-span-2 sm:col-span-1">
+                  <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Velocidade Média Prevista</span>
+                  <span className="font-sans text-lg font-bold text-[#10B981]">
                     {metrics.distanceKm && durationMinutes > 0
                       ? `${((metrics.distanceKm / (durationMinutes / 60))).toFixed(1)} km/h`
                       : '-- km/h'}
@@ -494,11 +494,11 @@ export const EditSessionPage: React.FC = () => {
             {sportKey === 'jiujitsu' && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Tipo de Treino
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-[#1F2937] text-[#D4E4FA] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.trainingType || 'technique'}
                     onChange={e => setMetrics({...metrics, trainingType: e.target.value})}
                   >
@@ -511,11 +511,11 @@ export const EditSessionPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Estilo / Vestimenta
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-[#1F2937] text-[#D4E4FA] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.gi === false ? 'no_gi' : 'gi'}
                     onChange={e => setMetrics({...metrics, gi: e.target.value === 'gi', gearId: null})}
                   >
@@ -566,11 +566,11 @@ export const EditSessionPage: React.FC = () => {
                 )}
 
                 <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Faixa
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-[#1F2937] text-[#D4E4FA] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.beltRank || 'white'}
                     onChange={e => setMetrics({...metrics, beltRank: e.target.value})}
                   >
@@ -583,11 +583,11 @@ export const EditSessionPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Grau na Faixa
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-[#1F2937] text-[#D4E4FA] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.beltDegree ?? 0}
                     onChange={e => setMetrics({...metrics, beltDegree: Number(e.target.value)})}
                   >
@@ -649,7 +649,7 @@ export const EditSessionPage: React.FC = () => {
                   onChange={e => setMetrics({...metrics, punchesThrownEstimate: Number(e.target.value)})}
                 />
                 <div className="flex flex-col gap-1.5 col-span-2">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Foco do Treino
                   </label>
                   <select
@@ -666,7 +666,7 @@ export const EditSessionPage: React.FC = () => {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1.5 col-span-2">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Teve Sparring?
                   </label>
                   <select
@@ -722,7 +722,7 @@ export const EditSessionPage: React.FC = () => {
             {sportKey === 'football' && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Resultado
                   </label>
                   <select
@@ -736,7 +736,7 @@ export const EditSessionPage: React.FC = () => {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Tipo de Partida
                   </label>
                   <select
@@ -752,7 +752,7 @@ export const EditSessionPage: React.FC = () => {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Posição
                   </label>
                   <select
@@ -865,7 +865,7 @@ export const EditSessionPage: React.FC = () => {
                   onChange={e => setMetrics({...metrics, partnerName: e.target.value})}
                 />
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
                     Tipo de Quadra
                   </label>
                   <select
@@ -894,7 +894,7 @@ export const EditSessionPage: React.FC = () => {
       {/* STEP 3: RPE and Notes */}
       {step === 3 && (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4">
-          <Card className="p-6 bg-[#0D1C2D] border-[#1F2937]">
+          <Card className="p-6 bg-[#0D1C2D] border-white/[0.06]">
             <RpeSelector
               rpe={rpe}
               onChangeRpe={setRpe}

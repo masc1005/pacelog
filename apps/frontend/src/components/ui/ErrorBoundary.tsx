@@ -31,24 +31,24 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="flex-1 min-h-dvh bg-[#0B1117] flex flex-col items-center justify-center p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] text-white font-sans text-center">
+        <div className="flex-1 min-h-dvh bg-[#070B11] flex flex-col items-center justify-center p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] text-white font-sans text-center">
           <div className="bg-[#0D1C2D] border border-[#FF6B35]/40 rounded-xl p-6 max-w-md w-full flex flex-col items-center gap-4 shadow-[0_0_40px_rgba(255,107,53,0.15)]">
             <div className="w-12 h-12 rounded-full bg-[#FF6B35]/15 border border-[#FF6B35]/30 flex items-center justify-center text-[#FF6B35]">
               <AlertTriangle className="w-6 h-6" />
             </div>
 
             <div className="flex flex-col gap-1">
-              <h2 className="font-display text-lg font-bold uppercase tracking-wide text-[#D4E4FA]">
+              <h2 className="font-sans text-lg font-bold text-[#F1F5F9]">
                 Instabilidade Detectada
               </h2>
-              <p className="font-mono text-xs text-[#8F9380] leading-relaxed">
+              <p className="font-mono text-xs text-[#94A3B8] leading-relaxed">
                 Ocorreu uma falha inesperada na interface. Clique abaixo para reiniciar a navegação com segurança.
               </p>
             </div>
 
             {this.state.error?.message && (
-              <div className="w-full bg-[#161C24] p-3 rounded border border-[#1F2937] text-left">
-                <p className="font-mono text-[11px] text-[#FFB4AB] break-words">
+              <div className="w-full bg-[#0E1520] p-3 rounded border border-white/[0.06] text-left">
+                <p className="font-mono text-[11px] text-[#FF6B4A] break-words">
                   {this.state.error.message}
                 </p>
               </div>
@@ -56,7 +56,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
             <button
               onClick={this.handleReload}
-              className="w-full py-3 px-4 bg-[#D4F684] text-[#051424] hover:bg-[#c8f060] font-mono text-xs uppercase font-bold tracking-wider rounded-lg transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(212,246,132,0.25)] active:scale-[0.98]"
+              className="w-full py-3 px-4 bg-[#C8FF47] text-[#0E1520] hover:bg-[#c8f060] font-mono text-xs uppercase font-bold tracking-wider rounded-lg transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(212,246,132,0.25)] active:scale-[0.98]"
             >
               <RefreshCw className="w-4 h-4" />
               Recarregar Aplicativo

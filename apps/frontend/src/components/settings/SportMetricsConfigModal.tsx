@@ -74,8 +74,8 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-[#0D1C2D] border border-[#1F2937] p-6 rounded-xl max-w-lg w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)] max-h-[85vh]">
-        <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
+      <div className="bg-[#0D1C2D] border border-white/[0.06] p-6 rounded-xl max-w-lg w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)] max-h-[85vh]">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2.5">
             <div
               className="w-8 h-8 rounded-lg border flex items-center justify-center"
@@ -88,10 +88,10 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
               <Sliders className="w-4 h-4" />
             </div>
             <div className="flex flex-col">
-              <h3 className="font-display text-base font-bold text-[#D4E4FA] uppercase tracking-wide">
+              <h3 className="font-sans text-base font-bold text-[#F1F5F9] ">
                 Métricas — {sport.displayName}
               </h3>
-              <span className="text-[11px] text-[#8F9380]">
+              <span className="text-[11px] text-[#94A3B8]">
                 Defina os campos visíveis no wizard de telemetria.
               </span>
             </div>
@@ -99,7 +99,7 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="text-[#8F9380] hover:text-[#D4E4FA] text-lg leading-none"
+            className="text-[#94A3B8] hover:text-[#F1F5F9] text-lg leading-none"
           >
             <X className="w-5 h-5" />
           </button>
@@ -112,8 +112,8 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
               key={metric.metricKey}
               className={`p-3 rounded-lg border flex items-center justify-between gap-3 transition-colors ${
                 metric.visible
-                  ? 'bg-[#161C24] border-[#1F2937]'
-                  : 'bg-[#0D1C2D]/50 border-[#1F2937]/50 opacity-60'
+                  ? 'bg-[#0E1520] border-white/[0.06]'
+                  : 'bg-[#0D1C2D]/50 border-white/[0.06]/50 opacity-60'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -123,17 +123,17 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
                   checked={metric.visible}
                   disabled={metric.isMandatory}
                   onChange={() => handleToggleVisible(metric.metricKey)}
-                  className="w-4 h-4 rounded accent-[#D4F684] cursor-pointer"
+                  className="w-4 h-4 rounded accent-[#C8FF47] cursor-pointer"
                 />
                 <label
                   htmlFor={`metric-check-${metric.metricKey}`}
                   className="flex flex-col cursor-pointer"
                 >
-                  <span className="font-mono text-xs font-bold text-[#D4E4FA]">
+                  <span className="font-mono text-xs font-bold text-[#F1F5F9]">
                     {metric.label}
                   </span>
                   {metric.isMandatory && (
-                    <span className="text-[10px] text-[#8F9380] font-mono uppercase">
+                    <span className="text-[10px] text-[#94A3B8] font-mono uppercase">
                       Campo Obrigatório
                     </span>
                   )}
@@ -146,7 +146,7 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
                   type="button"
                   disabled={idx === 0}
                   onClick={() => handleMove(idx, 'up')}
-                  className="p-1 text-[#8F9380] hover:text-[#D4E4FA] disabled:opacity-20 rounded"
+                  className="p-1 text-[#94A3B8] hover:text-[#F1F5F9] disabled:opacity-20 rounded"
                   aria-label="Mover para cima"
                 >
                   <ArrowUp className="w-3.5 h-3.5" />
@@ -155,7 +155,7 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
                   type="button"
                   disabled={idx === metrics.length - 1}
                   onClick={() => handleMove(idx, 'down')}
-                  className="p-1 text-[#8F9380] hover:text-[#D4E4FA] disabled:opacity-20 rounded"
+                  className="p-1 text-[#94A3B8] hover:text-[#F1F5F9] disabled:opacity-20 rounded"
                   aria-label="Mover para baixo"
                 >
                   <ArrowDown className="w-3.5 h-3.5" />
@@ -166,12 +166,12 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
         </div>
 
         {/* Footer com Restaurar Padrões e Salvar */}
-        <div className="flex items-center justify-between border-t border-[#1F2937] pt-4 mt-1">
+        <div className="flex items-center justify-between border-t border-white/[0.06] pt-4 mt-1">
           <button
             type="button"
             onClick={handleRestore}
             disabled={isSubmitting}
-            className="flex items-center gap-1.5 text-xs font-mono text-[#8F9380] hover:text-[#FF6B35] transition-colors"
+            className="flex items-center gap-1.5 text-xs font-mono text-[#94A3B8] hover:text-[#FF6B35] transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Restaurar Padrões
@@ -180,7 +180,7 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
           <div className="flex gap-2">
             <button
               type="button"
-              className="py-2 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              className="py-2 px-3 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
               onClick={onClose}
               disabled={isSubmitting}
             >
@@ -190,7 +190,7 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
               type="button"
               onClick={handleSave}
               disabled={isSubmitting}
-              className="flex items-center gap-1.5 py-2 px-4 bg-[#D4F684] text-[#051424] hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(212,246,132,0.3)] disabled:opacity-50"
+              className="flex items-center gap-1.5 py-2 px-4 bg-[#C8FF47] text-[#0E1520] hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(212,246,132,0.3)] disabled:opacity-50"
             >
               <Check className="w-4 h-4" />
               {isSubmitting ? 'Salvando…' : 'Salvar'}

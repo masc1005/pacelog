@@ -101,7 +101,7 @@ export const StrengthSessionReviewPage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]" aria-busy="true">
-        <p className="font-mono text-sm text-[#8F9380] animate-pulse uppercase tracking-widest">
+        <p className="font-mono text-sm text-[#94A3B8] animate-pulse uppercase tracking-widest">
           Calculando métricas…
         </p>
       </div>
@@ -117,16 +117,16 @@ export const StrengthSessionReviewPage: React.FC = () => {
           </svg>
         </div>
         <div className="flex flex-col gap-1">
-          <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <h2 className="font-sans text-lg font-bold text-[#F1F5F9] ">
             Nenhum Exercício Registrado
           </h2>
-          <p className="font-mono text-xs text-[#8F9380] leading-relaxed">
+          <p className="font-mono text-xs text-[#94A3B8] leading-relaxed">
             Não é possível finalizar uma sessão sem exercícios. Você pode voltar para adicionar exercícios ou descartar este treino.
           </p>
         </div>
         <div className="flex gap-3 w-full mt-2">
           <button
-            className="flex-1 py-2.5 px-4 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-[2px] transition-colors"
+            className="flex-1 py-2.5 px-4 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-[2px] transition-colors"
             onClick={() => navigate('/strength/active')}
           >
             Voltar ao Treino
@@ -150,7 +150,7 @@ export const StrengthSessionReviewPage: React.FC = () => {
         </p>
         <div className="flex gap-3 w-full mt-2">
           <button
-            className="flex-1 py-2.5 px-4 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-[2px] transition-colors"
+            className="flex-1 py-2.5 px-4 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-[2px] transition-colors"
             onClick={() => navigate('/strength/active')}
           >
             Voltar ao Treino

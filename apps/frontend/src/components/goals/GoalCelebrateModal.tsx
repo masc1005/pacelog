@@ -22,14 +22,14 @@ export const GoalCelebrateModal: React.FC<GoalCelebrateModalProps> = ({ goal, on
         angle: 60,
         spread: 55,
         origin: { x: 0, y: 0.7 },
-        colors: ['#D4F684', '#5CA9E6', '#FFB800', '#A855F7'],
+        colors: ['#C8FF47', '#5CA9E6', '#FFB800', '#9B7BFF'],
       });
       confetti({
         particleCount: 4,
         angle: 120,
         spread: 55,
         origin: { x: 1, y: 0.7 },
-        colors: ['#D4F684', '#5CA9E6', '#FFB800', '#A855F7'],
+        colors: ['#C8FF47', '#5CA9E6', '#FFB800', '#9B7BFF'],
       });
 
       if (Date.now() < end) {
@@ -45,43 +45,43 @@ export const GoalCelebrateModal: React.FC<GoalCelebrateModalProps> = ({ goal, on
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-300"
     >
-      <Card className="max-w-md w-full p-6 bg-[#0D1C2D] border-[#D4F684]/40 shadow-[0_0_50px_rgba(212,246,132,0.15)] flex flex-col items-center text-center gap-5 relative animate-in zoom-in-95 duration-300">
+      <Card className="max-w-md w-full p-6 bg-[#0D1C2D] border-[#C8FF47]/40 shadow-[0_0_50px_rgba(212,246,132,0.15)] flex flex-col items-center text-center gap-5 relative animate-in zoom-in-95 duration-300">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-[#8F9380] hover:text-[#D4E4FA] transition-colors p-1"
+          className="absolute top-4 right-4 text-[#94A3B8] hover:text-[#F1F5F9] transition-colors p-1"
           aria-label="Fechar"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Ícone de Troféu / Conquista */}
-        <div className="w-20 h-20 rounded-full bg-[#D4F684]/15 border border-[#D4F684]/50 flex items-center justify-center text-[#D4F684] shadow-[0_0_25px_rgba(212,246,132,0.3)] animate-bounce">
+        <div className="w-20 h-20 rounded-full bg-[#C8FF47]/15 border border-[#C8FF47]/50 flex items-center justify-center text-[#C8FF47] shadow-[0_0_25px_rgba(212,246,132,0.3)] animate-bounce">
           <Trophy className="w-10 h-10" />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="font-mono text-xs text-[#D4F684] uppercase tracking-widest font-bold flex items-center justify-center gap-1.5">
+          <span className="font-mono text-xs text-[#C8FF47] uppercase tracking-widest font-bold flex items-center justify-center gap-1.5">
             <CheckCircle2 className="w-4 h-4" /> MARCO ALCANÇADO
           </span>
-          <h2 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase">
+          <h2 className="font-sans text-2xl font-bold text-[#F1F5F9] ">
             Meta Concluída!
           </h2>
-          <p className="font-mono text-sm text-[#C5C8B4] mt-1">
+          <p className="font-mono text-sm text-[#CBD5E1] mt-1">
             {goal.title}
           </p>
         </div>
 
-        <div className="w-full bg-[#161C24] p-4 rounded-[4px] border border-[#1F2937] flex items-center justify-around">
+        <div className="w-full bg-[#0E1520] p-4 rounded-[4px] border border-white/[0.06] flex items-center justify-around">
           <div className="flex flex-col">
-            <span className="font-mono text-[10px] text-[#8F9380] uppercase">Alvo Atingido</span>
-            <span className="font-display text-lg font-bold text-[#D4E4FA]">
+            <span className="font-mono text-[10px] text-[#94A3B8] uppercase">Alvo Atingido</span>
+            <span className="font-sans text-lg font-bold text-[#F1F5F9]">
               {goal.targetValue} {goal.unit}
             </span>
           </div>
-          <div className="h-8 w-px bg-[#1F2937]" />
+          <div className="h-8 w-px bg-[#1C2738]" />
           <div className="flex flex-col">
-            <span className="font-mono text-[10px] text-[#8F9380] uppercase">Progresso</span>
-            <span className="font-display text-lg font-bold text-[#D4F684]">
+            <span className="font-mono text-[10px] text-[#94A3B8] uppercase">Progresso</span>
+            <span className="font-sans text-lg font-bold text-[#C8FF47]">
               100%
             </span>
           </div>

@@ -78,10 +78,10 @@ export const GearPicker: React.FC<GearPickerProps> = ({
   if (isLoading) {
     return (
       <div className="flex flex-col gap-1.5 animate-pulse col-span-2 sm:col-span-3">
-        <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+        <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
           {displayLabel}
         </label>
-        <div className="h-10 bg-[#161C24] rounded border border-[#1F2937]" />
+        <div className="h-10 bg-[#0E1520] rounded border border-white/[0.06]" />
       </div>
     );
   }
@@ -115,10 +115,10 @@ export const GearPicker: React.FC<GearPickerProps> = ({
           <Icon className="w-4 h-4" style={{ color: meta.color }} />
         </div>
         <div className="flex flex-col text-left">
-          <span className="font-mono text-sm font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <span className="font-mono text-sm font-bold text-[#F1F5F9] uppercase tracking-wide">
             {gear.model}
           </span>
-          <span className="font-mono text-[10px] text-[#8F9380]">
+          <span className="font-mono text-[10px] text-[#94A3B8]">
             {usageText}
             {limitText}
           </span>
@@ -129,7 +129,7 @@ export const GearPicker: React.FC<GearPickerProps> = ({
 
   return (
     <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-3">
-      <label className="text-[10px] uppercase font-mono tracking-widest text-[#8F9380]">
+      <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
         {displayLabel}
       </label>
 
@@ -137,27 +137,27 @@ export const GearPicker: React.FC<GearPickerProps> = ({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="w-full flex items-center justify-between p-3 bg-[#051424] border border-[#1F2937] hover:border-[#454839] rounded transition-all text-left"
+          className="w-full flex items-center justify-between p-3 bg-[#0E1520] border border-white/[0.06] hover:border-[#454839] rounded transition-all text-left"
         >
           {selected ? (
             renderItemDetails(selected)
           ) : (
-            <span className="font-mono text-sm text-[#8F9380]">Nenhum selecionado</span>
+            <span className="font-mono text-sm text-[#94A3B8]">Nenhum selecionado</span>
           )}
-          <ChevronDown className="w-4 h-4 text-[#8F9380]" />
+          <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
         </button>
       ) : (
-        <Card className="p-2 bg-[#051424] border-[#1F2937] flex flex-col gap-1">
+        <Card className="p-2 bg-[#0E1520] border-white/[0.06] flex flex-col gap-1">
           <button
             type="button"
             onClick={() => {
               onChange(null);
               setIsOpen(false);
             }}
-            className="w-full flex items-center justify-between p-2 rounded hover:bg-[#161C24] transition-colors text-left"
+            className="w-full flex items-center justify-between p-2 rounded hover:bg-[#0E1520] transition-colors text-left"
           >
-            <span className="font-mono text-sm text-[#8F9380]">Sem equipamento</span>
-            {!selected && <Check className="w-4 h-4 text-[#D4F684]" />}
+            <span className="font-mono text-sm text-[#94A3B8]">Sem equipamento</span>
+            {!selected && <Check className="w-4 h-4 text-[#C8FF47]" />}
           </button>
 
           {items.map((gear) => {
@@ -171,11 +171,11 @@ export const GearPicker: React.FC<GearPickerProps> = ({
                   setIsOpen(false);
                 }}
                 className={`w-full flex items-center justify-between p-2 rounded transition-colors text-left ${
-                  isSelected ? 'bg-[#161C24]' : 'hover:bg-[#161C24]'
+                  isSelected ? 'bg-[#0E1520]' : 'hover:bg-[#0E1520]'
                 }`}
               >
                 {renderItemDetails(gear)}
-                {isSelected && <Check className="w-4 h-4 text-[#D4F684]" />}
+                {isSelected && <Check className="w-4 h-4 text-[#C8FF47]" />}
               </button>
             );
           })}

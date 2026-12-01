@@ -17,7 +17,7 @@ export const GearUsageBar: React.FC<GearUsageBarProps> = ({ usage, label = 'Uso'
   const percentage = Math.min(100, Math.max(0, usage.percent));
 
   let colorClass = 'bg-[#38BDF8]'; // Azul (Saudável)
-  let textColor = '#8F9380';
+  let textColor = '#94A3B8';
 
   if (usage.status === 'over_limit') {
     colorClass = 'bg-[#EF4444]';
@@ -36,7 +36,7 @@ export const GearUsageBar: React.FC<GearUsageBarProps> = ({ usage, label = 'Uso'
   return (
     <div className="w-full mt-2">
       <div className="flex justify-between items-center mb-1">
-        <span className="font-mono text-[10px] text-[#8F9380] uppercase tracking-wider">
+        <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-wider">
           {label}
         </span>
         <span className="font-mono text-[10px] font-bold" style={{ color: textColor }}>
@@ -44,7 +44,7 @@ export const GearUsageBar: React.FC<GearUsageBarProps> = ({ usage, label = 'Uso'
           {displayLimit.toLocaleString('pt-BR', { maximumFractionDigits: isMiles ? 1 : 0 })} {displayUnit} ({Math.round(usage.percent)}%)
         </span>
       </div>
-      <div className="h-1.5 w-full bg-[#161C24] rounded-full overflow-hidden">
+      <div className="h-1.5 w-full bg-[#0E1520] rounded-full overflow-hidden">
         <div
           className={`h-full ${colorClass} transition-all duration-500`}
           style={{ width: `${percentage}%` }}

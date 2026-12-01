@@ -40,14 +40,14 @@ export const RestTimer: React.FC<RestTimerProps> = ({
       }
       aria-live={isFinished ? 'assertive' : 'polite'}
     >
-      <div className={`flex flex-col bg-[#051424] border rounded-[4px] shadow-[0_-5px_20px_rgba(0,0,0,0.5)] overflow-hidden transition-colors ${isFinished ? 'border-[#D4F684]' : 'border-[#1F2937]'}`}>
-        <div className="flex items-center justify-between p-3 border-b border-[#1F2937]/50 bg-[#161C24]">
-          <span className={`font-mono text-[10px] uppercase font-bold tracking-widest ${isFinished ? 'text-[#D4F684]' : 'text-[#8F9380]'}`}>
+      <div className={`flex flex-col bg-[#0E1520] border rounded-[4px] shadow-[0_-5px_20px_rgba(0,0,0,0.5)] overflow-hidden transition-colors ${isFinished ? 'border-[#C8FF47]' : 'border-white/[0.06]'}`}>
+        <div className="flex items-center justify-between p-3 border-b border-white/[0.06]/50 bg-[#0E1520]">
+          <span className={`font-mono text-[10px] uppercase font-bold tracking-widest ${isFinished ? 'text-[#C8FF47]' : 'text-[#94A3B8]'}`}>
             {isFinished ? '✓ Pronto para próxima série!' : 'Descanso'}
           </span>
           <button
             id="btn-dismiss-rest"
-            className="flex items-center justify-center w-6 h-6 rounded-[2px] text-[#8F9380] hover:text-[#D4E4FA] hover:bg-[#051424] transition-colors"
+            className="flex items-center justify-center w-6 h-6 rounded-[2px] text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#0E1520] transition-colors"
             onClick={onDismiss}
             aria-label="Dispensar timer de descanso"
           >
@@ -58,7 +58,7 @@ export const RestTimer: React.FC<RestTimerProps> = ({
         <div className="flex items-center justify-between p-4">
           <div className="flex items-center justify-center w-24">
             <span
-              className={`font-display text-3xl font-bold tracking-wider transition-colors ${isFinished ? 'text-[#D4F684]' : 'text-[#D4E4FA]'}`}
+              className={`font-sans text-3xl font-bold tracking-wider transition-colors ${isFinished ? 'text-[#C8FF47]' : 'text-[#F1F5F9]'}`}
             >
               {formatDuration(timer.remainingSeconds)}
             </span>
@@ -77,7 +77,7 @@ export const RestTimer: React.FC<RestTimerProps> = ({
             ) : (
               <button
                 id="btn-resume-rest"
-                className="flex items-center justify-center w-10 h-10 rounded-[2px] bg-[#D4F684]/10 text-[#D4F684] hover:bg-[#D4F684]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center w-10 h-10 rounded-[2px] bg-[#C8FF47]/10 text-[#C8FF47] hover:bg-[#C8FF47]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={onResume}
                 aria-label="Retomar descanso"
                 disabled={isFinished}
@@ -88,7 +88,7 @@ export const RestTimer: React.FC<RestTimerProps> = ({
 
             <button
               id="btn-reset-rest"
-              className="flex items-center justify-center w-10 h-10 rounded-[2px] bg-[#161C24] text-[#C5C8B4] hover:bg-[#1F2937] hover:text-[#D4E4FA] transition-colors"
+              className="flex items-center justify-center w-10 h-10 rounded-[2px] bg-[#0E1520] text-[#CBD5E1] hover:bg-[#1C2738] hover:text-[#F1F5F9] transition-colors"
               onClick={onReset}
               aria-label={`Reiniciar descanso (${formatDuration(timer.durationSeconds)})`}
             >
@@ -98,9 +98,9 @@ export const RestTimer: React.FC<RestTimerProps> = ({
         </div>
 
         {/* Barra de progresso */}
-        <div className="w-full h-1 bg-[#161C24]" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+        <div className="w-full h-1 bg-[#0E1520]" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
           <div
-            className={`h-full transition-all duration-1000 linear ${isFinished ? 'bg-[#D4F684]' : 'bg-[#38BDF8]'}`}
+            className={`h-full transition-all duration-1000 linear ${isFinished ? 'bg-[#C8FF47]' : 'bg-[#38BDF8]'}`}
             style={{ width: `${progress}%` }}
           />
         </div>

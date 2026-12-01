@@ -30,18 +30,18 @@ export const PendingSyncBadge: React.FC<PendingSyncBadgeProps> = ({ onClose }) =
 
   return (
     <div
-      className="absolute right-0 top-full mt-2 w-80 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] shadow-2xl z-50 overflow-hidden"
+      className="absolute right-0 top-full mt-2 w-80 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px] shadow-2xl z-50 overflow-hidden"
       role="dialog"
       aria-label="Pendências de sincronização"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#1F2937]">
-        <span className="font-mono text-xs uppercase text-[#D4E4FA] font-bold tracking-wider">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
+        <span className="font-mono text-xs uppercase text-[#F1F5F9] font-bold tracking-wider">
           Sincronização
         </span>
         <button
           onClick={onClose}
-          className="text-[#8F9380] hover:text-[#D4E4FA] transition-colors"
+          className="text-[#94A3B8] hover:text-[#F1F5F9] transition-colors"
           aria-label="Fechar"
         >
           <X className="w-4 h-4" />
@@ -50,8 +50,8 @@ export const PendingSyncBadge: React.FC<PendingSyncBadgeProps> = ({ onClose }) =
 
       {/* Empty state */}
       {total === 0 && (
-        <div className="flex flex-col items-center justify-center gap-2 py-8 text-[#8F9380]">
-          <Check className="w-6 h-6 text-[#D4F684]" />
+        <div className="flex flex-col items-center justify-center gap-2 py-8 text-[#94A3B8]">
+          <Check className="w-6 h-6 text-[#C8FF47]" />
           <p className="font-mono text-xs">Tudo sincronizado</p>
         </div>
       )}
@@ -59,11 +59,11 @@ export const PendingSyncBadge: React.FC<PendingSyncBadgeProps> = ({ onClose }) =
       {/* Itens pendentes */}
       {pendingCount > 0 && (
         <div className="p-3 flex flex-col gap-2">
-          <p className="font-mono text-xs text-[#8F9380] uppercase">
+          <p className="font-mono text-xs text-[#94A3B8] uppercase">
             Aguardando rede ({pendingCount})
           </p>
           {/* Placeholder — lista detalhada viria de getQueueSnapshot */}
-          <div className="bg-[#161C24] rounded p-2 text-xs text-[#C5C8B4] font-mono">
+          <div className="bg-[#0E1520] rounded p-2 text-xs text-[#CBD5E1] font-mono">
             {pendingCount} {pendingCount === 1 ? 'operação pendente' : 'operações pendentes'}
           </div>
         </div>
@@ -71,7 +71,7 @@ export const PendingSyncBadge: React.FC<PendingSyncBadgeProps> = ({ onClose }) =
 
       {/* Itens com falha */}
       {failedItems.length > 0 && (
-        <div className="p-3 flex flex-col gap-2 border-t border-[#1F2937]">
+        <div className="p-3 flex flex-col gap-2 border-t border-white/[0.06]">
           <p className="font-mono text-xs text-red-400 uppercase flex items-center gap-1">
             <AlertTriangle className="w-3 h-3" /> Falhas ({failedItems.length})
           </p>
@@ -82,7 +82,7 @@ export const PendingSyncBadge: React.FC<PendingSyncBadgeProps> = ({ onClose }) =
                 className="flex items-center justify-between bg-red-500/10 border border-red-500/20 rounded p-2"
               >
                 <div className="flex flex-col gap-0.5 min-w-0">
-                  <span className="font-mono text-xs text-[#D4E4FA] truncate">
+                  <span className="font-mono text-xs text-[#F1F5F9] truncate">
                     {OPERATION_LABELS[item.operationType] ?? item.operationType}
                   </span>
                   {item.lastError && (
@@ -93,7 +93,7 @@ export const PendingSyncBadge: React.FC<PendingSyncBadgeProps> = ({ onClose }) =
                 </div>
                 <button
                   onClick={() => dismissFailed(item.id)}
-                  className="text-[#8F9380] hover:text-red-400 transition-colors ml-2 shrink-0"
+                  className="text-[#94A3B8] hover:text-red-400 transition-colors ml-2 shrink-0"
                   aria-label="Descartar"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -105,17 +105,17 @@ export const PendingSyncBadge: React.FC<PendingSyncBadgeProps> = ({ onClose }) =
       )}
 
       {/* Footer — sync button */}
-      <div className="px-4 py-3 border-t border-[#1F2937]">
+      <div className="px-4 py-3 border-t border-white/[0.06]">
         <button
           onClick={() => { syncNow(); onClose(); }}
           disabled={!isOnline || isSyncing}
-          className="w-full flex items-center justify-center gap-2 py-2 bg-[#D4F684]/10 border border-[#D4F684]/30 text-[#D4F684] hover:bg-[#D4F684]/20 disabled:opacity-40 disabled:cursor-not-allowed font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors"
+          className="w-full flex items-center justify-center gap-2 py-2 bg-[#C8FF47]/10 border border-[#C8FF47]/30 text-[#C8FF47] hover:bg-[#C8FF47]/20 disabled:opacity-40 disabled:cursor-not-allowed font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
           {isSyncing ? 'Sincronizando...' : 'Sincronizar agora'}
         </button>
         {!isOnline && (
-          <p className="text-center font-mono text-[10px] text-[#8F9380] mt-2">
+          <p className="text-center font-mono text-[10px] text-[#94A3B8] mt-2">
             Aguardando conexão
           </p>
         )}

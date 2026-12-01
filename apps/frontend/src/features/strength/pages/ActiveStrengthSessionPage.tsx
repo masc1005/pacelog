@@ -92,10 +92,10 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         className="flex flex-col items-center justify-center min-h-[60vh] w-full gap-4 p-8"
         aria-busy="true"
       >
-        <div className="w-10 h-10 rounded-xl bg-[#A855F7]/10 border border-[#A855F7]/30 flex items-center justify-center animate-pulse">
-          <div className="w-4 h-4 rounded-full bg-[#A855F7]" />
+        <div className="w-10 h-10 rounded-xl bg-[#9B7BFF]/10 border border-[#9B7BFF]/30 flex items-center justify-center animate-pulse">
+          <div className="w-4 h-4 rounded-full bg-[#9B7BFF]" />
         </div>
-        <span className="font-mono text-xs text-[#8F9380] uppercase tracking-widest animate-pulse">
+        <span className="font-mono text-xs text-[#94A3B8] uppercase tracking-widest animate-pulse">
           Carregando treino ativo…
         </span>
       </div>
@@ -243,9 +243,9 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   const exercisesList = session?.exercises || [];
 
   return (
-    <div className="flex flex-col bg-[#051424] rounded-xl border border-[#1F2937] relative">
+    <div className="flex flex-col bg-[#0E1520] rounded-xl border border-white/[0.06] relative">
       {/* Header fixo */}
-      <div className="sticky top-0 z-10 bg-[#051424] border-b border-[#1F2937] rounded-t-xl">
+      <div className="sticky top-0 z-10 bg-[#0E1520] border-b border-white/[0.06] rounded-t-xl">
         <ActiveSessionHeader
           session={session}
           elapsedSeconds={elapsedSeconds}
@@ -288,11 +288,11 @@ export const ActiveStrengthSessionPage: React.FC = () => {
       <div className="flex flex-col gap-4 p-4 max-w-2xl mx-auto w-full">
         {exercisesList.length === 0 && (
           <>
-            <div className="flex flex-col items-center justify-center p-6 border border-dashed border-[#1F2937] rounded-[4px] gap-1.5 text-center text-[#8F9380]">
+            <div className="flex flex-col items-center justify-center p-6 border border-dashed border-white/[0.06] rounded-[4px] gap-1.5 text-center text-[#94A3B8]">
               <p className="font-mono text-sm uppercase">Nenhum exercício adicionado</p>
               <p className="text-xs">
                 Adicione exercícios manualmente abaixo ou peça uma sugestão opcional à{' '}
-                <strong className="text-[#D4F684]">IA Personal</strong>.
+                <strong className="text-[#C8FF47]">IA Personal</strong>.
               </p>
             </div>
 
@@ -324,7 +324,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         <button
           id="btn-add-exercise"
           type="button"
-          className="w-full py-4 mt-2 border border-[#A855F7]/30 text-[#A855F7] hover:bg-[#A855F7]/10 font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full py-4 mt-2 border border-[#9B7BFF]/30 text-[#9B7BFF] hover:bg-[#9B7BFF]/10 font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
           onClick={() => setShowExerciseSearch(true)}
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -365,7 +365,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           <div className="flex gap-3">
             <button
               type="button"
-              className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              className="flex-1 py-2.5 px-3 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
               onClick={() => setShowFinishModal(false)}
               disabled={isFinishing}
             >
@@ -373,7 +373,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
             </button>
             <button
               type="button"
-              className="flex-1 py-2.5 px-3 bg-gradient-to-r from-[#A855F7] to-[#7B2CBF] text-white hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(168,85,247,0.3)] disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 py-2.5 px-3 bg-gradient-to-r from-[#9B7BFF] to-[#7B2CBF] text-white hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(168,85,247,0.3)] disabled:opacity-50 flex items-center justify-center gap-2"
               onClick={handleConfirmFinish}
               disabled={isFinishing}
             >
@@ -390,31 +390,31 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         }
       >
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-3 gap-2 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
+          <div className="grid grid-cols-3 gap-2 p-3 bg-[#0E1520] border border-white/[0.06] rounded-lg">
             <div className="flex flex-col items-center">
-              <span className="font-mono text-[9px] text-[#8F9380] uppercase">Tempo</span>
-              <span className="font-display text-base font-bold text-[#D4E4FA]">
+              <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Tempo</span>
+              <span className="font-sans text-base font-bold text-[#F1F5F9]">
                 {formatDuration(elapsedSeconds)}
               </span>
             </div>
-            <div className="flex flex-col items-center border-x border-[#1F2937]">
-              <span className="font-mono text-[9px] text-[#8F9380] uppercase">Séries Feitas</span>
-              <span className="font-display text-base font-bold text-[#A855F7]">
+            <div className="flex flex-col items-center border-x border-white/[0.06]">
+              <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Séries Feitas</span>
+              <span className="font-sans text-base font-bold text-[#9B7BFF]">
                 {completedSetsCount} sets
               </span>
             </div>
             <div className="flex flex-col items-center">
-              <span className="font-mono text-[9px] text-[#8F9380] uppercase">Volume</span>
-              <span className="font-display text-base font-bold text-[#D4F684]">
+              <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Volume</span>
+              <span className="font-sans text-base font-bold text-[#C8FF47]">
                 {Math.round(totalVolumeKg)} kg
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
+          <div className="flex flex-col gap-1.5 p-3 bg-[#0E1520] border border-white/[0.06] rounded-lg">
             <label
               htmlFor="finish-started-at"
-              className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest"
+              className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest"
             >
               Data e Hora de Início
             </label>
@@ -423,19 +423,19 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               type="datetime-local"
               value={finishStartedAt}
               onChange={(e) => setFinishStartedAt(e.target.value)}
-              className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#A855F7] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-2 outline-none"
+              className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-mono text-xs rounded px-2.5 py-2 outline-none"
             />
           </div>
 
-          <div className="flex flex-col gap-1.5 p-3 bg-[#161C24] border border-[#1F2937] rounded-lg">
+          <div className="flex flex-col gap-1.5 p-3 bg-[#0E1520] border border-white/[0.06] rounded-lg">
             <div className="flex items-center justify-between">
               <label
                 htmlFor="finish-duration"
-                className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest"
+                className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest"
               >
                 Duração do Treino
               </label>
-              <span className="font-mono text-[10px] text-[#A855F7]">
+              <span className="font-mono text-[10px] text-[#9B7BFF]">
                 {formatDuration(finishDurationMinutes * 60)}
               </span>
             </div>
@@ -449,9 +449,9 @@ export const ActiveStrengthSessionPage: React.FC = () => {
                 onChange={(e) =>
                   setFinishDurationMinutes(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))
                 }
-                className="w-24 bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-sm font-bold rounded px-2.5 py-1.5 outline-none"
+                className="w-24 bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-1.5 outline-none"
               />
-              <span className="font-mono text-xs text-[#8F9380]">minutos</span>
+              <span className="font-mono text-xs text-[#94A3B8]">minutos</span>
             </div>
             {forgottenTimerCheck &&
               finishDurationMinutes !== forgottenTimerCheck.durationUntilLastSetMinutes && (
@@ -494,7 +494,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           <div className="flex gap-3">
             <button
               type="button"
-              className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              className="flex-1 py-2.5 px-3 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
               onClick={() => setShowDiscardModal(false)}
               disabled={isDiscarding}
             >
@@ -511,7 +511,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           </div>
         }
       >
-        <p className="font-mono text-xs text-[#C5C8B4] leading-relaxed">
+        <p className="font-mono text-xs text-[#CBD5E1] leading-relaxed">
           {session?.exercises.length === 0
             ? 'Você ainda não adicionou nenhum exercício nesta sessão. Deseja desistir e descartar este treino?'
             : 'Tem certeza que deseja desistir desta sessão? O progresso deste treino não será salvo no histórico.'}

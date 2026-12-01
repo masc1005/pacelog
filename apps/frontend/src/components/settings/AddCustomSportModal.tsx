@@ -23,19 +23,19 @@ const PRESET_COLORS = [
   '#39FF14',
   '#FFB800',
   '#FF3366',
-  '#A855F7',
+  '#9B7BFF',
   '#38BDF8',
   '#10B981',
   '#F43F5E',
   '#EAB308',
-  '#D4F684',
+  '#C8FF47',
 ];
 
 export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClose }) => {
   const { createCustomSport } = useSettings();
   const [displayName, setDisplayName] = useState('');
   const [icon, setIcon] = useState('Activity');
-  const [color, setColor] = useState('#D4F684');
+  const [color, setColor] = useState('#C8FF47');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -62,8 +62,8 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-[#0D1C2D] border border-[#1F2937] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
-        <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
+      <div className="bg-[#0D1C2D] border border-white/[0.06] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2.5">
             <div
               className="w-8 h-8 rounded-lg border flex items-center justify-center"
@@ -71,14 +71,14 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
             >
               <Activity className="w-4 h-4" />
             </div>
-            <h3 className="font-display text-base font-bold text-[#D4E4FA] uppercase tracking-wide">
+            <h3 className="font-sans text-base font-bold text-[#F1F5F9] ">
               Adicionar Esporte Personalizado
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-[#8F9380] hover:text-[#D4E4FA] text-lg leading-none"
+            className="text-[#94A3B8] hover:text-[#F1F5F9] text-lg leading-none"
           >
             <X className="w-5 h-5" />
           </button>
@@ -87,14 +87,14 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {/* Nome do Esporte */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
               Nome da Modalidade
             </label>
             <input
               type="text"
               required
               placeholder="Ex: Beach Tennis, Remo, Crossfit..."
-              className="w-full input-precision p-2.5 text-xs font-sans bg-[#161C24] text-[#D4E4FA] border border-[#1F2937] rounded"
+              className="w-full input-precision p-2.5 text-xs font-sans bg-[#0E1520] text-[#F1F5F9] border border-white/[0.06] rounded"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               autoFocus
@@ -103,7 +103,7 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
 
           {/* Escolha de Ícone */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
               Ícone
             </label>
             <div className="grid grid-cols-5 gap-2">
@@ -117,8 +117,8 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
                     onClick={() => setIcon(item.name)}
                     className={`p-3 rounded-lg flex items-center justify-center transition-all ${
                       isSelected
-                        ? 'bg-[#161C24] border-2 text-white scale-105'
-                        : 'bg-[#051424] text-[#8F9380] border border-[#1F2937] hover:text-[#D4E4FA]'
+                        ? 'bg-[#0E1520] border-2 text-white scale-105'
+                        : 'bg-[#0E1520] text-[#94A3B8] border border-white/[0.06] hover:text-[#F1F5F9]'
                     }`}
                     style={isSelected ? { borderColor: color, color } : undefined}
                   >
@@ -131,7 +131,7 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
 
           {/* Escolha de Cor */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
               Cor Neon de Destaque
             </label>
             <div className="flex flex-wrap gap-2">
@@ -154,7 +154,7 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
           <div className="flex gap-3 mt-2">
             <button
               type="button"
-              className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              className="flex-1 py-2.5 px-3 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
               onClick={onClose}
               disabled={isSubmitting}
             >
@@ -163,7 +163,7 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
             <button
               type="submit"
               disabled={isSubmitting || !displayName.trim()}
-              className="flex-1 py-2.5 px-3 bg-[#D4F684] text-[#051424] hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(212,246,132,0.3)] disabled:opacity-50"
+              className="flex-1 py-2.5 px-3 bg-[#C8FF47] text-[#0E1520] hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(212,246,132,0.3)] disabled:opacity-50"
             >
               {isSubmitting ? 'Criando…' : 'Criar Esporte'}
             </button>

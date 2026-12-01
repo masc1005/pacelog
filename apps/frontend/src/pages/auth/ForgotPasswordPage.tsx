@@ -36,32 +36,32 @@ export const ForgotPasswordPage: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 min-h-dvh bg-[#0B1117] text-[#D4E4FA] flex flex-col justify-center items-center p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
+    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col justify-center items-center p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
       <div className="path-line pointer-events-none" />
 
       <main className="w-full max-w-md relative z-10 flex flex-col gap-6">
         <header className="flex flex-col items-center text-center gap-3">
-          <div className="font-mono text-sm tracking-[0.25em] text-[#D4F684] uppercase font-bold">PACELOG</div>
-          <h1 className="font-display text-4xl font-bold text-[#D4E4FA] leading-tight">
+          <div className="font-mono text-sm tracking-[0.25em] text-[#C8FF47] uppercase font-bold">PACELOG</div>
+          <h1 className="font-sans text-4xl font-bold text-[#F1F5F9] leading-tight">
             {sent ? 'Link Enviado' : 'Recuperar Acesso'}
           </h1>
-          <p className="font-mono text-[11px] text-[#C5C8B4] uppercase tracking-widest">
+          <p className="font-mono text-[11px] text-[#CBD5E1] uppercase tracking-widest">
             {sent ? 'verifique sua caixa de entrada' : 'informe o e-mail vinculado à sua conta'}
           </p>
         </header>
 
-        <Card className="p-6 bg-[#161C24] border-[#1F2937] w-full">
+        <Card className="p-6 bg-[#0E1520] border-white/[0.06] w-full">
           {sent ? (
             <div className="flex flex-col items-center gap-4 py-4 text-center">
-              <CheckCircle className="h-12 w-12 text-[#D4F684]" />
-              <p className="font-sans text-sm text-[#C5C8B4]">
-                Se o e-mail <span className="text-[#D4E4FA] font-semibold">{email}</span> estiver cadastrado, você receberá um link de redefinição em breve.
+              <CheckCircle className="h-12 w-12 text-[#C8FF47]" />
+              <p className="font-sans text-sm text-[#CBD5E1]">
+                Se o e-mail <span className="text-[#F1F5F9] font-semibold">{email}</span> estiver cadastrado, você receberá um link de redefinição em breve.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-5">
               {error && (
-                <div className="bg-[#2B0D0D] border border-[#FFB4AB]/30 rounded-[2px] p-3 text-[#FFB4AB] font-mono text-xs">
+                <div className="bg-[#2B0D0D] border border-[#FF6B4A]/30 rounded-[2px] p-3 text-[#FF6B4A] font-mono text-xs">
                   {error}
                 </div>
               )}
@@ -81,7 +81,7 @@ export const ForgotPasswordPage: React.FC = () => {
           )}
         </Card>
 
-        <Link to="/login" className="flex items-center justify-center gap-2 font-mono text-xs text-[#8F9380] hover:text-[#D4E4FA] transition-colors">
+        <Link to="/login" className="flex items-center justify-center gap-2 font-mono text-xs text-[#94A3B8] hover:text-[#F1F5F9] transition-colors">
           <ArrowLeft className="h-3.5 w-3.5" />
           Voltar para o login
         </Link>

@@ -42,11 +42,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             htmlFor={inputId}
             className={clsx(
               'text-[11px] font-mono font-medium uppercase tracking-wider select-none flex items-center justify-between',
-              error ? 'text-[#FFB4AB]' : 'text-[#C5C8B4]'
+              error ? 'text-[#FF6B4A]' : 'text-[#CBD5E1]'
             )}
           >
             <span>{label}</span>
-            {error && errorCode && <span className="text-[#FFB4AB]">{errorCode}</span>}
+            {error && errorCode && <span className="text-[#FF6B4A]">{errorCode}</span>}
           </label>
         )}
 
@@ -55,7 +55,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             <div
               className={clsx(
                 'absolute left-0 bottom-2.5 flex items-center justify-center pointer-events-none',
-                error ? 'text-[#FFB4AB]' : 'text-[#8F9380]'
+                error ? 'text-[#FF6B4A]' : 'text-[#94A3B8]'
               )}
             >
               {leftIcon}
@@ -70,11 +70,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className={twMerge(
               clsx(
                 variant === 'precision'
-                  ? 'input-precision w-full pb-2 text-sm text-[#D4E4FA] placeholder-[#4D5767]'
-                  : 'w-full bg-[#161C24] text-[#D4E4FA] placeholder-[#4D5767] rounded-[2px] px-3.5 py-2.5 text-sm border border-[#1F2937] focus:outline-none focus:border-[#D4F684]',
+                  ? 'input-precision w-full pb-2 text-sm text-[#F1F5F9] placeholder-[#4D5767]'
+                  : 'w-full bg-[#0E1520] text-[#F1F5F9] placeholder-[#4D5767] rounded-[2px] px-3.5 py-2.5 text-sm border border-white/[0.06] focus:outline-none focus:border-[#C8FF47]',
                 leftIcon && (variant === 'precision' ? 'pl-6' : 'pl-10'),
                 isPassword && 'pr-8',
-                error && 'error border-b-[#FFB4AB]',
+                error && 'error border-b-[#FF6B4A]',
                 className
               )
             )}
@@ -86,7 +86,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               type="button"
               tabIndex={-1}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-0 bottom-2.5 p-1 text-[#8F9380] hover:text-[#D4F684] focus:outline-none transition-colors cursor-pointer"
+              className="absolute right-0 bottom-2.5 p-1 text-[#94A3B8] hover:text-[#C8FF47] focus:outline-none transition-colors cursor-pointer"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -94,13 +94,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         </div>
 
         {error && (
-          <p className="text-[11px] font-mono text-[#FFB4AB] flex items-center gap-1 mt-0.5">
+          <p className="text-[11px] font-mono text-[#FF6B4A] flex items-center gap-1 mt-0.5">
             <span>•</span> {error}
           </p>
         )}
 
         {!error && helperText && (
-          <p className="text-[11px] font-mono text-[#8F9380] mt-0.5">{helperText}</p>
+          <p className="text-[11px] font-mono text-[#94A3B8] mt-0.5">{helperText}</p>
         )}
       </div>
     );

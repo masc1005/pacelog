@@ -27,13 +27,13 @@ export const ActiveSessionHeader: React.FC<ActiveSessionHeaderProps> = ({
   const isPaused = session.status === 'paused';
 
   return (
-    <div className="flex items-center justify-between p-4 bg-[#051424] border-b border-[#1F2937]">
+    <div className="flex items-center justify-between p-4 bg-[#0E1520] border-b border-white/[0.06]">
       <div className="flex items-center gap-3">
         {onMinimize && (
           <button
             id="btn-minimize-session"
             type="button"
-            className="flex items-center justify-center w-9 h-9 rounded-full bg-[#1F2937]/70 text-[#D4E4FA] hover:bg-[#1F2937] hover:text-white border border-[#1F2937] transition-colors"
+            className="flex items-center justify-center w-9 h-9 rounded-full bg-[#1C2738]/70 text-[#F1F5F9] hover:bg-[#1C2738] hover:text-white border border-white/[0.06] transition-colors"
             onClick={onMinimize}
             title="Minimizar treino e voltar ao app"
             aria-label="Minimizar treino"
@@ -42,7 +42,7 @@ export const ActiveSessionHeader: React.FC<ActiveSessionHeaderProps> = ({
           </button>
         )}
         <div className="flex flex-col gap-0.5">
-          <h1 className="font-display text-base sm:text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <h1 className="font-sans text-base sm:text-lg font-bold text-[#F1F5F9] ">
             Sessão de Musculação
           </h1>
           <SessionTimer seconds={elapsedSeconds} isPaused={isPaused} />
@@ -67,7 +67,7 @@ export const ActiveSessionHeader: React.FC<ActiveSessionHeaderProps> = ({
         {isPaused ? (
           <button
             id="btn-resume-session"
-            className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#D4F684]/10 text-[#D4F684] hover:bg-[#D4F684]/20 transition-colors"
+            className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#C8FF47]/10 text-[#C8FF47] hover:bg-[#C8FF47]/20 transition-colors"
             onClick={onResume}
             disabled={isLoading}
             aria-label="Retomar sessão"
@@ -88,7 +88,7 @@ export const ActiveSessionHeader: React.FC<ActiveSessionHeaderProps> = ({
 
         <button
           id="btn-finish-session"
-          className="py-2 px-3 sm:px-4 bg-[#D4F684] text-[#0A0D14] hover:bg-[#bce65c] font-mono text-xs uppercase font-bold tracking-widest rounded-[2px] transition-colors shadow-[0_0_10px_rgba(212,246,132,0.2)]"
+          className="py-2 px-3 sm:px-4 bg-[#C8FF47] text-[#0A0D14] hover:bg-[#bce65c] font-mono text-xs uppercase font-bold tracking-widest rounded-[2px] transition-colors shadow-[0_0_10px_rgba(212,246,132,0.2)]"
           onClick={onFinish}
           disabled={isLoading}
         >
@@ -110,7 +110,7 @@ export const SessionTimer: React.FC<SessionTimerProps> = ({
 }) => {
   return (
     <div
-      className={`flex items-center gap-2 font-mono text-sm tracking-wider ${isPaused ? 'text-[#8F9380]' : 'text-[#D4F684]'}`}
+      className={`flex items-center gap-2 font-mono text-sm tracking-wider ${isPaused ? 'text-[#94A3B8]' : 'text-[#C8FF47]'}`}
       aria-label={`Duração da sessão: ${formatDuration(seconds)}${isPaused ? ' — pausado' : ''}`}
       aria-live="polite"
     >

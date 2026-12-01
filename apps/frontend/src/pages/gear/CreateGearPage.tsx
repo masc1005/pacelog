@@ -27,15 +27,15 @@ export const CreateGearPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6 font-sans max-w-2xl mx-auto w-full pb-10">
-      <div className="flex items-center gap-3 border-b border-[#1F2937] pb-4">
+      <div className="flex items-center gap-3 border-b border-white/[0.06] pb-4">
         <Button variant="secondary" onClick={() => navigate('/gear')} className="px-2">
-          <ChevronLeft className="w-5 h-5 text-[#8F9380]" />
+          <ChevronLeft className="w-5 h-5 text-[#94A3B8]" />
         </Button>
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide flex items-center gap-2">
-            <Wrench className="w-6 h-6 text-[#D4F684]" /> Cadastrar Equipamento
+          <h1 className="font-sans text-2xl font-bold text-[#F1F5F9] flex items-center gap-2">
+            <Wrench className="w-6 h-6 text-[#C8FF47]" /> Cadastrar Equipamento
           </h1>
-          <p className="font-mono text-xs text-[#8F9380] mt-1 uppercase">
+          <p className="font-mono text-xs text-[#94A3B8] mt-1 uppercase">
             Adicione tênis, luvas, kimono, rashguard ou bike
           </p>
         </div>

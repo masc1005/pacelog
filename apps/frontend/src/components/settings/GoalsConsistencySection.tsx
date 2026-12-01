@@ -14,29 +14,29 @@ export const GoalsConsistencySection: React.FC = () => {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
+        <h2 className="font-sans text-lg font-bold text-[#F1F5F9] ">
           Metas e Consistência
         </h2>
-        <p className="font-mono text-xs text-[#8F9380] mt-0.5">
+        <p className="font-mono text-xs text-[#94A3B8] mt-0.5">
           Defina parâmetros de volume semanal padrão e regras de tolerância de sequências (streak).
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Meta Semanal de Volume */}
-        <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4">
+        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[#D4E4FA]">
-              <Target className="w-4 h-4 text-[#D4F684]" />
+            <div className="flex items-center gap-2 text-[#F1F5F9]">
+              <Target className="w-4 h-4 text-[#C8FF47]" />
               <span className="font-mono text-xs uppercase font-bold tracking-wider">
                 Volume Semanal Alvo
               </span>
             </div>
-            <span className="font-mono text-sm font-bold text-[#D4F684]">
+            <span className="font-mono text-sm font-bold text-[#C8FF47]">
               {weeklyMinutes} min ({weeklyHours}h)
             </span>
           </div>
-          <p className="text-xs text-[#8F9380]">
+          <p className="text-xs text-[#94A3B8]">
             Volume de treino sugerido como referência padrão no dashboard.
           </p>
           <div className="flex flex-col gap-2">
@@ -49,9 +49,9 @@ export const GoalsConsistencySection: React.FC = () => {
               onChange={(e) =>
                 updateSettings({ weeklyVolumeGoalMinutes: Number(e.target.value) })
               }
-              className="w-full accent-[#D4F684] h-2 bg-[#161C24] rounded-lg cursor-pointer"
+              className="w-full accent-[#C8FF47] h-2 bg-[#0E1520] rounded-lg cursor-pointer"
             />
-            <div className="flex justify-between font-mono text-[9px] text-[#8F9380]">
+            <div className="flex justify-between font-mono text-[9px] text-[#94A3B8]">
               <span>1h (60 min)</span>
               <span>10h (600 min)</span>
               <span>20h (1200 min)</span>
@@ -60,9 +60,9 @@ export const GoalsConsistencySection: React.FC = () => {
         </Card>
 
         {/* Tolerância da Sequência (Streak Grace Days) */}
-        <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4">
+        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[#D4E4FA]">
+            <div className="flex items-center gap-2 text-[#F1F5F9]">
               <Flame className="w-4 h-4 text-[#FF6B35]" />
               <span className="font-mono text-xs uppercase font-bold tracking-wider">
                 Tolerância de Sequência
@@ -72,7 +72,7 @@ export const GoalsConsistencySection: React.FC = () => {
               {settings.streakGraceDays} {settings.streakGraceDays === 1 ? 'dia' : 'dias'}
             </span>
           </div>
-          <p className="text-xs text-[#8F9380]">
+          <p className="text-xs text-[#94A3B8]">
             Dias consecutivos de descanso permitidos sem que a sequência (streak) seja zerada.
           </p>
           <div className="grid grid-cols-4 gap-2">
@@ -84,7 +84,7 @@ export const GoalsConsistencySection: React.FC = () => {
                 className={`py-2 rounded text-xs font-mono font-bold uppercase transition-all ${
                   settings.streakGraceDays === days
                     ? 'bg-[#FF6B35] text-white shadow-[0_0_15px_rgba(255,107,53,0.3)]'
-                    : 'bg-[#161C24] text-[#8F9380] border border-[#1F2937] hover:text-[#D4E4FA]'
+                    : 'bg-[#0E1520] text-[#94A3B8] border border-white/[0.06] hover:text-[#F1F5F9]'
                 }`}
               >
                 {days === 0 ? 'Rígido (0d)' : `${days}d`}
@@ -95,16 +95,16 @@ export const GoalsConsistencySection: React.FC = () => {
       </div>
 
       {/* Resumo Semanal (Weekly Digest) */}
-      <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex items-center justify-between gap-4">
+      <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-[#161C24] border border-[#1F2937] flex items-center justify-center text-[#38BDF8]">
+          <div className="w-10 h-10 rounded-lg bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#38BDF8]">
             <Newspaper className="w-5 h-5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase tracking-wide">
+            <span className="font-sans text-sm font-bold text-[#F1F5F9] ">
               Resumo Semanal de Telemetria (Digest)
             </span>
-            <span className="text-xs text-[#8F9380]">
+            <span className="text-xs text-[#94A3B8]">
               Compilação semanal com métricas ACWR, total de carga e recordes batidos.
             </span>
           </div>
@@ -113,7 +113,7 @@ export const GoalsConsistencySection: React.FC = () => {
           type="button"
           onClick={() => updateSettings({ weeklyDigestEnabled: !settings.weeklyDigestEnabled })}
           className={`w-12 h-6 rounded-full transition-colors relative p-0.5 ${
-            settings.weeklyDigestEnabled ? 'bg-[#38BDF8]' : 'bg-[#161C24] border border-[#1F2937]'
+            settings.weeklyDigestEnabled ? 'bg-[#38BDF8]' : 'bg-[#0E1520] border border-white/[0.06]'
           }`}
           aria-label="Alternar Resumo Semanal"
         >

@@ -40,19 +40,19 @@ export const DeleteGoalModal: React.FC<DeleteGoalModalProps> = ({ goal, onClose,
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="font-display text-base font-bold text-[#D4E4FA] uppercase">
+            <h2 className="font-sans text-base font-bold text-[#F1F5F9] ">
               Excluir Meta
             </h2>
             <span className="font-mono text-xs text-red-400">Ação permanente</span>
           </div>
         </div>
 
-        <p className="font-mono text-xs text-[#8F9380] leading-relaxed">
-          Tem certeza que deseja excluir a meta <strong className="text-[#D4E4FA]">"{goal.title}"</strong>?
-          Seus treinos e telemetrias registradas <strong className="text-[#D4E4FA]">não</strong> serão afetados.
+        <p className="font-mono text-xs text-[#94A3B8] leading-relaxed">
+          Tem certeza que deseja excluir a meta <strong className="text-[#F1F5F9]">"{goal.title}"</strong>?
+          Seus treinos e telemetrias registradas <strong className="text-[#F1F5F9]">não</strong> serão afetados.
         </p>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#1F2937]">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/[0.06]">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isDeleting}>
             Cancelar
           </Button>

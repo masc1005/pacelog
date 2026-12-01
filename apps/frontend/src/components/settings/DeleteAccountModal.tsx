@@ -44,30 +44,30 @@ export const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ onClose 
       aria-modal="true"
     >
       <div className="bg-[#0D1C2D] border border-[#FF3366]/40 p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(255,51,102,0.2)]">
-        <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#FF3366]/15 border border-[#FF3366]/30 flex items-center justify-center text-[#FF3366]">
               <AlertTriangle className="w-4 h-4" />
             </div>
-            <h3 className="font-display text-base font-bold text-[#FF3366] uppercase tracking-wide">
+            <h3 className="font-sans text-base font-bold text-[#FF3366] ">
               Excluir Conta Permanentemente
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-[#8F9380] hover:text-[#D4E4FA] text-lg leading-none"
+            className="text-[#94A3B8] hover:text-[#F1F5F9] text-lg leading-none"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex flex-col gap-3 text-xs text-[#C5C8B4] leading-relaxed">
+        <div className="flex flex-col gap-3 text-xs text-[#CBD5E1] leading-relaxed">
           <p>
             Esta ação é <strong className="text-[#FF3366]">irreversível</strong>. Todos os seus dados de telemetria, sessões de treino, metas, tênis, relatórios e preferências serão apagados imediatamente.
           </p>
           <p>
-            Para confirmar a exclusão definitiva, digite <strong className="text-white font-mono bg-[#161C24] px-1.5 py-0.5 rounded border border-[#1F2937]">EXCLUIR</strong> no campo abaixo:
+            Para confirmar a exclusão definitiva, digite <strong className="text-white font-mono bg-[#0E1520] px-1.5 py-0.5 rounded border border-white/[0.06]">EXCLUIR</strong> no campo abaixo:
           </p>
         </div>
 
@@ -76,7 +76,7 @@ export const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ onClose 
             type="text"
             required
             placeholder="Digite EXCLUIR para confirmar"
-            className="w-full input-precision p-2.5 text-xs font-mono bg-[#161C24] text-[#D4E4FA] border border-[#1F2937] focus:border-[#FF3366] rounded outline-none"
+            className="w-full input-precision p-2.5 text-xs font-mono bg-[#0E1520] text-[#F1F5F9] border border-white/[0.06] focus:border-[#FF3366] rounded outline-none"
             value={confirmationInput}
             onChange={(e) => setConfirmationInput(e.target.value)}
             autoFocus
@@ -85,7 +85,7 @@ export const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ onClose 
           <div className="flex gap-3 mt-2">
             <button
               type="button"
-              className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              className="flex-1 py-2.5 px-3 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
               onClick={onClose}
               disabled={isSubmitting}
             >

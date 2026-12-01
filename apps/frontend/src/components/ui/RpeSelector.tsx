@@ -45,11 +45,11 @@ export const RpeSelector: React.FC<RpeSelectorProps> = ({
       {/* Percepção Subjetiva de Esforço (RPE) */}
       <div className="flex flex-col gap-3.5">
         <div className="flex items-center justify-between">
-          <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+          <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
             Esforço Percebido (RPE)
           </label>
           <span
-            className="font-display text-2xl font-bold transition-colors"
+            className="font-sans text-2xl font-bold transition-colors"
             style={{ color: currentColor }}
           >
             {rpe} / 10
@@ -76,7 +76,7 @@ export const RpeSelector: React.FC<RpeSelectorProps> = ({
           step="1"
           value={rpe}
           onChange={(e) => onChangeRpe(Number(e.target.value))}
-          className="w-full h-2.5 bg-[#161C24] rounded-lg cursor-pointer transition-all"
+          className="w-full h-2.5 bg-[#0E1520] rounded-lg cursor-pointer transition-all"
           style={{ accentColor: currentColor }}
         />
 
@@ -92,8 +92,8 @@ export const RpeSelector: React.FC<RpeSelectorProps> = ({
                 onClick={() => onChangeRpe(num)}
                 className={`py-2 rounded-[4px] text-xs font-mono font-bold transition-all ${
                   isSelected
-                    ? 'text-[#051424] font-black shadow-lg scale-105'
-                    : 'bg-[#161C24] text-[#8F9380] border border-[#1F2937] hover:text-[#D4E4FA] hover:border-[#454839]'
+                    ? 'text-[#0E1520] font-black shadow-lg scale-105'
+                    : 'bg-[#0E1520] text-[#94A3B8] border border-white/[0.06] hover:text-[#F1F5F9] hover:border-[#454839]'
                 }`}
                 style={
                   isSelected
@@ -111,16 +111,16 @@ export const RpeSelector: React.FC<RpeSelectorProps> = ({
         </div>
 
         {/* Card de Carga Sessional Calculada (Foster TRIMP) */}
-        <div className="p-3.5 bg-[#161C24] border border-[#1F2937] rounded-lg flex items-center justify-between mt-1">
+        <div className="p-3.5 bg-[#0E1520] border border-white/[0.06] rounded-lg flex items-center justify-between mt-1">
           <div className="flex flex-col">
-            <span className="font-mono text-[10px] text-[#C5C8B4] uppercase">
+            <span className="font-mono text-[10px] text-[#CBD5E1] uppercase">
               Carga Sessional Prevista
             </span>
-            <span className="font-mono text-[9px] text-[#8F9380]">
+            <span className="font-mono text-[9px] text-[#94A3B8]">
               Foster TRIMP ({durationMinutes} min × RPE {rpe})
             </span>
           </div>
-          <span className="font-mono text-base font-bold text-[#D4F684]">
+          <span className="font-mono text-base font-bold text-[#C8FF47]">
             {estimatedSrpe} AU
           </span>
         </div>
@@ -128,11 +128,11 @@ export const RpeSelector: React.FC<RpeSelectorProps> = ({
 
       {/* Notas Táticas / Observações */}
       <div className="flex flex-col gap-2">
-        <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+        <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
           Notas do Treino (Opcional)
         </label>
         <textarea
-          className="w-full input-precision min-h-[85px] p-3 text-xs rounded-lg border border-[#1F2937] bg-[#161C24] text-[#D4E4FA] placeholder-[#8F9380] focus:border-[#D4F684] outline-none resize-y"
+          className="w-full input-precision min-h-[85px] p-3 text-xs rounded-lg border border-white/[0.06] bg-[#0E1520] text-[#F1F5F9] placeholder-[#94A3B8] focus:border-[#C8FF47] outline-none resize-y"
           placeholder={notesPlaceholder}
           value={notes}
           onChange={(e) => onChangeNotes(e.target.value)}

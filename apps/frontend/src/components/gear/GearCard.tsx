@@ -39,7 +39,7 @@ export const GearCard: React.FC<GearCardProps> = ({ gear, onEdit, onClick }) => 
 
   return (
     <Card
-      className={`p-4 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-3 ${
+      className={`p-4 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3 ${
         onClick ? 'cursor-pointer hover:border-[#454839] transition-colors' : ''
       }`}
       onClick={() => onClick && onClick(gear)}
@@ -53,17 +53,17 @@ export const GearCard: React.FC<GearCardProps> = ({ gear, onEdit, onClick }) => 
             <Icon className="w-5 h-5" style={{ color: meta.color }} />
           </div>
           <div className="flex flex-col">
-            <h3 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide leading-tight">
+            <h3 className="font-sans text-lg font-bold text-[#F1F5F9] leading-tight">
               {gear.model}
             </h3>
             <div className="flex items-center gap-2 mt-0.5">
-              <span className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest">
+              <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest">
                 {meta.label}
               </span>
               {gear.brand && (
                 <>
                   <span className="text-[#454839]">•</span>
-                  <span className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest">
+                  <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest">
                     {gear.brand}
                   </span>
                 </>
@@ -80,7 +80,7 @@ export const GearCard: React.FC<GearCardProps> = ({ gear, onEdit, onClick }) => 
                 e.stopPropagation();
                 onEdit(gear);
               }}
-              className="text-[#8F9380] hover:text-[#D4E4FA] transition-colors p-1"
+              className="text-[#94A3B8] hover:text-[#F1F5F9] transition-colors p-1"
               aria-label="Editar equipamento"
             >
               <Edit3 className="w-4 h-4" />
@@ -92,24 +92,24 @@ export const GearCard: React.FC<GearCardProps> = ({ gear, onEdit, onClick }) => 
       <div className="flex flex-col gap-2 mt-1">
         <GearUsageBar usage={usage} label={`Uso (${unitLabel})`} />
 
-        <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-[#1F2937]/50">
+        <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-white/[0.06]/50">
           <div className="flex flex-col">
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase">Uso Atual</span>
-            <span className="font-mono text-sm font-bold text-[#D4E4FA]">{primaryValue}</span>
+            <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Uso Atual</span>
+            <span className="font-mono text-sm font-bold text-[#F1F5F9]">{primaryValue}</span>
           </div>
 
           {GEAR_CATEGORY_META[gear.category]?.supportsComponents ? (
             <div className="flex flex-col items-end">
-              <span className="font-mono text-[9px] text-[#8F9380] uppercase">Componentes</span>
-              <span className="font-mono text-xs text-[#C5C8B4] flex items-center gap-1">
+              <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Componentes</span>
+              <span className="font-mono text-xs text-[#CBD5E1] flex items-center gap-1">
                 <Wrench className="w-3 h-3 text-[#10B981]" />
                 {componentCount} rastreado{componentCount === 1 ? '' : 's'}
               </span>
             </div>
           ) : gear.purchaseDate ? (
             <div className="flex flex-col items-end">
-              <span className="font-mono text-[9px] text-[#8F9380] uppercase">Adquirido em</span>
-              <span className="font-mono text-xs text-[#C5C8B4] flex items-center gap-1">
+              <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Adquirido em</span>
+              <span className="font-mono text-xs text-[#CBD5E1] flex items-center gap-1">
                 <Calendar className="w-3 h-3" />
                 {new Date(gear.purchaseDate).toLocaleDateString('pt-BR')}
               </span>

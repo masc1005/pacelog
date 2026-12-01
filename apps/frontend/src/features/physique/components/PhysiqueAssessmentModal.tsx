@@ -138,7 +138,7 @@ const MUSCLE_LABELS: Record<MuscleGroup, string> = {
 };
 
 const CONFIDENCE_STYLES = {
-  high: { label: 'Calibração Alta', color: 'text-[#D4F684] bg-[#D4F684]/10 border-[#D4F684]/40' },
+  high: { label: 'Calibração Alta', color: 'text-[#C8FF47] bg-[#C8FF47]/10 border-[#C8FF47]/40' },
   medium: { label: 'Calibração Média', color: 'text-[#FFB800] bg-[#FFB800]/10 border-[#FFB800]/40' },
   low: { label: 'Calibração Base', color: 'text-[#5CA9E6] bg-[#5CA9E6]/10 border-[#5CA9E6]/40' },
 };
@@ -479,7 +479,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
       closeLabel="Fechar modal"
       maxWidthClassName="sm:max-w-2xl"
       icon={
-        <div className="w-8 h-8 rounded bg-[#A855F7]/15 border border-[#A855F7]/40 flex items-center justify-center text-[#A855F7]">
+        <div className="w-8 h-8 rounded bg-[#9B7BFF]/15 border border-[#9B7BFF]/40 flex items-center justify-center text-[#9B7BFF]">
           <ScanLine className="h-4 w-4" />
         </div>
       }
@@ -488,7 +488,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
           <button
             type="button"
             onClick={() => setViewMode((v) => (v === 'form' ? 'report' : 'form'))}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#161C24] border border-[#1F2937] hover:border-[#5CA9E6] font-mono text-[10px] uppercase text-[#5CA9E6] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0E1520] border border-white/[0.06] hover:border-[#5CA9E6] font-mono text-[10px] uppercase text-[#5CA9E6] transition-colors cursor-pointer"
           >
             <History className="h-3 w-3" />
             <span>{viewMode === 'form' ? 'Último Laudo' : 'Nova Análise'}</span>
@@ -544,26 +544,26 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Protocolo Híbrido & Processamento Efêmero
               </span>
-              <span className="font-mono text-[9px] uppercase px-2 py-0.5 rounded bg-[#161C24] border border-[#1F2937] text-[#D4F684]">
+              <span className="font-mono text-[9px] uppercase px-2 py-0.5 rounded bg-[#0E1520] border border-white/[0.06] text-[#C8FF47]">
                 0% armazenamento de fotos
               </span>
             </div>
-            <ul className="flex flex-col gap-1 text-xs text-[#C5C8B4] font-sans">
+            <ul className="flex flex-col gap-1 text-xs text-[#CBD5E1] font-sans">
               <li className="flex items-start gap-2">
-                <span className="font-mono text-[10px] text-[#D4F684] mt-0.5">01.</span>
+                <span className="font-mono text-[10px] text-[#C8FF47] mt-0.5">01.</span>
                 <span>
                   Escolha enviar as <strong>3 fotos normais</strong> (Frente, Costas, Perfil), as{' '}
                   <strong>5 poses de fisiculturismo</strong> ou combine ambas na mesma avaliação.
                 </span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="font-mono text-[10px] text-[#D4F684] mt-0.5">02.</span>
+                <span className="font-mono text-[10px] text-[#C8FF47] mt-0.5">02.</span>
                 <span>
                   Mantenha um <strong>objeto de referência</strong> visível ao fundo (porta, interruptor, espelho ou rack) e use <strong>roupa esportiva justa</strong>.
                 </span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="font-mono text-[10px] text-[#D4F684] mt-0.5">03.</span>
+                <span className="font-mono text-[10px] text-[#C8FF47] mt-0.5">03.</span>
                 <span>
                   As imagens trafegam apenas em memória RAM e são descartadas imediatamente após o laudo (limite: 2 análises válidas / 7 dias).
                 </span>
@@ -578,7 +578,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 <span className="font-mono text-[10px] uppercase font-bold text-[#FFB800]">
                   {inlineFeedback.title}
                 </span>
-                <p className="text-xs text-[#D4E4FA] leading-relaxed">
+                <p className="text-xs text-[#F1F5F9] leading-relaxed">
                   {inlineFeedback.message}
                 </p>
               </div>
@@ -587,10 +587,10 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
 
           {/* Biometria & Contexto Biológico */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5 p-3 bg-[#161C24] border border-[#1F2937] rounded-[4px]">
+            <div className="flex flex-col gap-1.5 p-3 bg-[#0E1520] border border-white/[0.06] rounded-[4px]">
               <label
                 htmlFor="physique-weight-input"
-                className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#8F9380]"
+                className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]"
               >
                 <Scale className="h-3 w-3 text-[#5CA9E6]" />
                 Peso Atual (kg)
@@ -605,21 +605,21 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 placeholder="Ex: 82.5"
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
-                className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
+                className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
               />
             </div>
 
             <div
-              className={`flex flex-col gap-1.5 p-3 bg-[#161C24] border rounded-[4px] ${
-                missingProfileFields.height ? 'border-[#FFB800]/60' : 'border-[#1F2937]'
+              className={`flex flex-col gap-1.5 p-3 bg-[#0E1520] border rounded-[4px] ${
+                missingProfileFields.height ? 'border-[#FFB800]/60' : 'border-white/[0.06]'
               }`}
             >
               <label
                 htmlFor="physique-height-input"
-                className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#8F9380]"
+                className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]"
               >
                 <span className="flex items-center gap-1">
-                  <Ruler className="h-3 w-3 text-[#D4F684]" />
+                  <Ruler className="h-3 w-3 text-[#C8FF47]" />
                   Altura (cm)
                 </span>
                 {missingProfileFields.height && (
@@ -636,21 +636,21 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 placeholder="Ex: 178"
                 value={heightCm}
                 onChange={(e) => setHeightCm(e.target.value)}
-                className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
+                className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
               />
             </div>
 
             <div
-              className={`flex flex-col gap-1.5 p-3 bg-[#161C24] border rounded-[4px] ${
-                missingProfileFields.sex ? 'border-[#FFB800]/60' : 'border-[#1F2937]'
+              className={`flex flex-col gap-1.5 p-3 bg-[#0E1520] border rounded-[4px] ${
+                missingProfileFields.sex ? 'border-[#FFB800]/60' : 'border-white/[0.06]'
               }`}
             >
               <label
                 htmlFor="physique-sex-select"
-                className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#8F9380]"
+                className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]"
               >
                 <span className="flex items-center gap-1">
-                  <UserCheck className="h-3 w-3 text-[#A855F7]" />
+                  <UserCheck className="h-3 w-3 text-[#9B7BFF]" />
                   Sexo Biológico
                 </span>
                 {missingProfileFields.sex && (
@@ -662,7 +662,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 required
                 value={biologicalSex}
                 onChange={(e) => setBiologicalSex(e.target.value as BiologicalSex | '')}
-                className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-2 outline-none"
+                className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded px-2.5 py-2 outline-none"
               >
                 <option value="">Selecione…</option>
                 <option value="male">Masculino</option>
@@ -671,13 +671,13 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
             </div>
 
             <div
-              className={`flex flex-col gap-1.5 p-3 bg-[#161C24] border rounded-[4px] ${
-                missingProfileFields.ageOrBirthDate ? 'border-[#FFB800]/60' : 'border-[#1F2937]'
+              className={`flex flex-col gap-1.5 p-3 bg-[#0E1520] border rounded-[4px] ${
+                missingProfileFields.ageOrBirthDate ? 'border-[#FFB800]/60' : 'border-white/[0.06]'
               }`}
             >
               <label
                 htmlFor="physique-age-input"
-                className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#8F9380]"
+                className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]"
               >
                 <span className="flex items-center gap-1">
                   <Calendar className="h-3 w-3 text-[#5CA9E6]" />
@@ -699,14 +699,14 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                   setAge(e.target.value);
                   setBirthDate('');
                 }}
-                className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
+                className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
               />
             </div>
           </div>
 
           {/* Objetivo / Categoria */}
           <div className="flex flex-col gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
               Objetivo / Critério de Avaliação
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -717,8 +717,8 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                   onClick={() => setGoal(opt.value)}
                   className={`px-3 py-2 rounded-[4px] border font-mono text-[11px] uppercase transition-colors cursor-pointer ${
                     goal === opt.value
-                      ? 'bg-[#D4F684]/15 border-[#D4F684] text-[#D4F684] font-bold'
-                      : 'bg-[#161C24] border-[#1F2937] text-[#8F9380] hover:text-[#D4E4FA]'
+                      ? 'bg-[#C8FF47]/15 border-[#C8FF47] text-[#C8FF47] font-bold'
+                      : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9]'
                   }`}
                 >
                   {opt.label}
@@ -730,10 +730,10 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
           {/* Switcher: 3 Fotos Normais vs 5 Poses Fisiculturismo */}
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
                 Captura de Imagens (1 a 8 fotos)
               </span>
-              <span className="font-mono text-[10px] text-[#A855F7] font-bold">
+              <span className="font-mono text-[10px] text-[#9B7BFF] font-bold">
                 {selectedCount} selecionada(s)
               </span>
             </div>
@@ -741,7 +741,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
             <div
               role="tablist"
               aria-label="Modo de captura das fotos"
-              className="grid grid-cols-2 gap-1.5 p-1 rounded-[4px] bg-[#0B1521] border border-[#1F2937]"
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-[4px] bg-[#0B1521] border border-white/[0.06]"
             >
               <button
                 type="button"
@@ -750,16 +750,16 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 onClick={() => setCaptureTab('standard')}
                 className={`px-3 py-2 rounded-[3px] font-mono text-[10px] sm:text-[11px] uppercase transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                   captureTab === 'standard'
-                    ? 'bg-[#5CA9E6]/15 border border-[#5CA9E6]/60 text-[#D4E4FA] font-bold'
-                    : 'border border-transparent text-[#8F9380] hover:text-[#D4E4FA]'
+                    ? 'bg-[#5CA9E6]/15 border border-[#5CA9E6]/60 text-[#F1F5F9] font-bold'
+                    : 'border border-transparent text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
                 <span>3 Fotos Normais</span>
                 <span
                   className={`px-1.5 py-0.5 rounded text-[9px] ${
                     standardSelectedCount > 0
-                      ? 'bg-[#D4F684]/20 text-[#D4F684]'
-                      : 'bg-[#161C24] text-[#8F9380]'
+                      ? 'bg-[#C8FF47]/20 text-[#C8FF47]'
+                      : 'bg-[#0E1520] text-[#94A3B8]'
                   }`}
                 >
                   {standardSelectedCount}/3
@@ -773,16 +773,16 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 onClick={() => setCaptureTab('bodybuilding')}
                 className={`px-3 py-2 rounded-[3px] font-mono text-[10px] sm:text-[11px] uppercase transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                   captureTab === 'bodybuilding'
-                    ? 'bg-[#A855F7]/20 border border-[#A855F7]/60 text-[#D4E4FA] font-bold'
-                    : 'border border-transparent text-[#8F9380] hover:text-[#D4E4FA]'
+                    ? 'bg-[#9B7BFF]/20 border border-[#9B7BFF]/60 text-[#F1F5F9] font-bold'
+                    : 'border border-transparent text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
                 <span>5 Poses Fisiculturismo</span>
                 <span
                   className={`px-1.5 py-0.5 rounded text-[9px] ${
                     bodybuildingSelectedCount > 0
-                      ? 'bg-[#D4F684]/20 text-[#D4F684]'
-                      : 'bg-[#161C24] text-[#8F9380]'
+                      ? 'bg-[#C8FF47]/20 text-[#C8FF47]'
+                      : 'bg-[#0E1520] text-[#94A3B8]'
                   }`}
                 >
                   {bodybuildingSelectedCount}/5
@@ -801,35 +801,35 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                     key={poseType}
                     className={`p-3 rounded-[4px] border flex items-start gap-3 transition-colors ${
                       photo
-                        ? 'bg-[#D4F684]/5 border-[#D4F684]/50'
-                        : 'bg-[#161C24] border-dashed border-[#1F2937]'
+                        ? 'bg-[#C8FF47]/5 border-[#C8FF47]/50'
+                        : 'bg-[#0E1520] border-dashed border-white/[0.06]'
                     }`}
                   >
                     {photo?.previewUrl ? (
                       <img
                         src={photo.previewUrl}
                         alt={label}
-                        className="w-16 h-20 object-cover rounded border border-[#D4F684]/40 shrink-0 bg-[#0D1C2D]"
+                        className="w-16 h-20 object-cover rounded border border-[#C8FF47]/40 shrink-0 bg-[#0D1C2D]"
                       />
                     ) : (
-                      <div className="w-16 h-20 rounded border border-[#1F2937] bg-[#0D1C2D] flex flex-col items-center justify-center shrink-0">
-                        <span className="font-mono text-[10px] text-[#8F9380] font-bold">
+                      <div className="w-16 h-20 rounded border border-white/[0.06] bg-[#0D1C2D] flex flex-col items-center justify-center shrink-0">
+                        <span className="font-mono text-[10px] text-[#94A3B8] font-bold">
                           0{index + 1}
                         </span>
-                        <Camera className="h-4 w-4 text-[#8F9380] mt-1" />
+                        <Camera className="h-4 w-4 text-[#94A3B8] mt-1" />
                       </div>
                     )}
 
                     <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-display text-xs sm:text-sm font-bold uppercase text-[#D4E4FA] truncate">
+                        <span className="font-sans text-xs sm:text-sm font-bold text-[#F1F5F9] truncate">
                           {label}
                         </span>
                         {photo && (
                           <button
                             type="button"
                             onClick={() => handleRemovePosePhoto(poseType)}
-                            className="text-[#8F9380] hover:text-[#FFB4AB] p-1"
+                            className="text-[#94A3B8] hover:text-[#FF6B4A] p-1"
                             title="Remover foto"
                             aria-label={`Remover ${label}`}
                           >
@@ -838,27 +838,27 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                         )}
                       </div>
 
-                      <p className="font-sans text-[11px] text-[#C5C8B4] leading-snug">
+                      <p className="font-sans text-[11px] text-[#CBD5E1] leading-snug">
                         {tip}
                       </p>
-                      <p className="font-mono text-[9px] text-[#8F9380]">
+                      <p className="font-mono text-[9px] text-[#94A3B8]">
                         Fundo c/ referência espacial • traje esportivo justo
                       </p>
 
                       <div className="flex items-center justify-between gap-2 pt-1">
                         {photo ? (
-                          <span className="inline-flex items-center gap-1 text-[#D4F684] font-mono text-[10px]">
+                          <span className="inline-flex items-center gap-1 text-[#C8FF47] font-mono text-[10px]">
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                             Pronta ({approxKb} KB)
                           </span>
                         ) : (
-                          <span className="font-mono text-[10px] text-[#8F9380]">
+                          <span className="font-mono text-[10px] text-[#94A3B8]">
                             Opcional (recomendada)
                           </span>
                         )}
 
-                        <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#0D1C2D] border border-[#1F2937] hover:border-[#A855F7] text-[#D4E4FA] font-mono text-[10px] uppercase cursor-pointer transition-colors shrink-0">
-                          <Camera className="h-3 w-3 text-[#A855F7]" />
+                        <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#0D1C2D] border border-white/[0.06] hover:border-[#9B7BFF] text-[#F1F5F9] font-mono text-[10px] uppercase cursor-pointer transition-colors shrink-0">
+                          <Camera className="h-3 w-3 text-[#9B7BFF]" />
                           <span>
                             {isCompressing
                               ? 'Comprimindo…'
@@ -889,11 +889,11 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
       ) : assessment ? (
         <div className="flex flex-col gap-5">
           {/* Selo de Calibração Espacial */}
-          <div className="p-4 rounded-[4px] bg-[#0B1521] border border-[#1F2937] flex flex-col gap-2.5">
+          <div className="p-4 rounded-[4px] bg-[#0B1521] border border-white/[0.06] flex flex-col gap-2.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
                 <ScanLine className="h-4 w-4 text-[#5CA9E6]" />
-                <span className="font-mono text-[11px] uppercase tracking-widest text-[#D4E4FA] font-bold">
+                <span className="font-mono text-[11px] uppercase tracking-widest text-[#F1F5F9] font-bold">
                   Selo de Calibração Espacial
                 </span>
               </div>
@@ -915,7 +915,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 {assessment.result.spatialCalibration.detectedReferenceObjects.map((obj, idx) => (
                   <span
                     key={idx}
-                    className="px-2 py-0.5 rounded bg-[#161C24] border border-[#1F2937] font-mono text-[10px] text-[#5CA9E6]"
+                    className="px-2 py-0.5 rounded bg-[#0E1520] border border-white/[0.06] font-mono text-[10px] text-[#5CA9E6]"
                   >
                     {obj}
                   </span>
@@ -923,28 +923,28 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
               </div>
             )}
 
-            <p className="text-xs text-[#C5C8B4] leading-relaxed">
+            <p className="text-xs text-[#CBD5E1] leading-relaxed">
               {assessment.result.spatialCalibration.perspectiveDistortionNote}
             </p>
           </div>
 
           {/* Comparativo Evolutivo */}
           {assessment.result.comparisonWithPrevious && (
-            <div className="p-3.5 rounded-[4px] bg-[#A855F7]/10 border border-[#A855F7]/40 flex flex-col gap-2">
+            <div className="p-3.5 rounded-[4px] bg-[#9B7BFF]/10 border border-[#9B7BFF]/40 flex flex-col gap-2">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-widest text-[#A855F7] font-bold flex items-center gap-1.5">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-[#9B7BFF] font-bold flex items-center gap-1.5">
                   <TrendingUp className="h-3.5 w-3.5" />
                   Comparativo Evolutivo ({assessment.result.comparisonWithPrevious.daysSinceLast}d atrás)
                 </span>
-                <span className="px-2 py-0.5 rounded bg-[#161C24] border border-[#1F2937] font-mono text-[10px] font-bold text-[#D4F684]">
+                <span className="px-2 py-0.5 rounded bg-[#0E1520] border border-white/[0.06] font-mono text-[10px] font-bold text-[#C8FF47]">
                   Peso: {assessment.result.comparisonWithPrevious.weightDeltaKg >= 0 ? '+' : ''}
                   {assessment.result.comparisonWithPrevious.weightDeltaKg} kg
                 </span>
               </div>
-              <p className="text-xs text-[#D4E4FA] leading-relaxed">
+              <p className="text-xs text-[#F1F5F9] leading-relaxed">
                 {assessment.result.comparisonWithPrevious.conditioningEvolutionNote}
               </p>
-              <p className="text-xs text-[#C5C8B4] leading-relaxed">
+              <p className="text-xs text-[#CBD5E1] leading-relaxed">
                 {assessment.result.comparisonWithPrevious.weakPointsProgress}
               </p>
             </div>
@@ -952,47 +952,47 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
 
           {/* Antropometria & Scores Estéticos */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-[4px] bg-[#161C24] border border-[#1F2937]">
-              <span className="font-mono text-[9px] uppercase text-[#8F9380] block">IMC</span>
-              <span className="font-display text-lg font-bold text-[#D4E4FA]">
+            <div className="p-3 rounded-[4px] bg-[#0E1520] border border-white/[0.06]">
+              <span className="font-mono text-[9px] uppercase text-[#94A3B8] block">IMC</span>
+              <span className="font-sans text-lg font-bold text-[#F1F5F9]">
                 {assessment.result.anthropometryEstimate.bmi.toFixed(1)}
               </span>
             </div>
-            <div className="p-3 rounded-[4px] bg-[#161C24] border border-[#1F2937]">
-              <span className="font-mono text-[9px] uppercase text-[#8F9380] block">
+            <div className="p-3 rounded-[4px] bg-[#0E1520] border border-white/[0.06]">
+              <span className="font-mono text-[9px] uppercase text-[#94A3B8] block">
                 BF% Estimado
               </span>
-              <span className="font-display text-lg font-bold text-[#D4F684]">
+              <span className="font-sans text-lg font-bold text-[#C8FF47]">
                 {assessment.result.anthropometryEstimate.estimatedBodyFatRange.min}–
                 {assessment.result.anthropometryEstimate.estimatedBodyFatRange.max}%
               </span>
             </div>
-            <div className="p-3 rounded-[4px] bg-[#161C24] border border-[#1F2937]">
-              <span className="font-mono text-[9px] uppercase text-[#8F9380] block">
+            <div className="p-3 rounded-[4px] bg-[#0E1520] border border-white/[0.06]">
+              <span className="font-mono text-[9px] uppercase text-[#94A3B8] block">
                 V-Taper Visual
               </span>
-              <span className="font-display text-lg font-bold text-[#5CA9E6]">
+              <span className="font-sans text-lg font-bold text-[#5CA9E6]">
                 {assessment.result.anthropometryEstimate.vTaperVisualScore}
-                <span className="text-xs text-[#8F9380]">/100</span>
+                <span className="text-xs text-[#94A3B8]">/100</span>
               </span>
             </div>
-            <div className="p-3 rounded-[4px] bg-[#161C24] border border-[#1F2937]">
-              <span className="font-mono text-[9px] uppercase text-[#8F9380] block">
+            <div className="p-3 rounded-[4px] bg-[#0E1520] border border-white/[0.06]">
+              <span className="font-mono text-[9px] uppercase text-[#94A3B8] block">
                 Simetria Geral
               </span>
-              <span className="font-display text-lg font-bold text-[#A855F7]">
+              <span className="font-sans text-lg font-bold text-[#9B7BFF]">
                 {assessment.result.anthropometryEstimate.overallSymmetryScore}
-                <span className="text-xs text-[#8F9380]">/100</span>
+                <span className="text-xs text-[#94A3B8]">/100</span>
               </span>
             </div>
           </div>
 
           {/* Leitura Geral */}
-          <div className="p-3.5 rounded-[4px] bg-[#161C24] border border-[#1F2937]">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380] block mb-1">
+          <div className="p-3.5 rounded-[4px] bg-[#0E1520] border border-white/[0.06]">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] block mb-1">
               Leitura Técnica Geral
             </span>
-            <p className="text-sm text-[#D4E4FA] leading-relaxed">
+            <p className="text-sm text-[#F1F5F9] leading-relaxed">
               {assessment.result.physiqueSummary}
             </p>
           </div>
@@ -1000,19 +1000,19 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
           {/* Pontos Fortes */}
           {assessment.result.strongPoints.length > 0 && (
             <div className="flex flex-col gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[#D4F684] font-bold">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-[#C8FF47] font-bold">
                 Pontos Fortes
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {assessment.result.strongPoints.map((sp, i) => (
                   <div
                     key={i}
-                    className="p-3 rounded-[4px] bg-[#D4F684]/5 border border-[#D4F684]/30 flex flex-col gap-1"
+                    className="p-3 rounded-[4px] bg-[#C8FF47]/5 border border-[#C8FF47]/30 flex flex-col gap-1"
                   >
                     <Badge variant="green" size="sm" className="w-fit">
                       {MUSCLE_LABELS[sp.muscleGroup] || sp.muscleGroup}
                     </Badge>
-                    <p className="text-xs text-[#C5C8B4]">{sp.note}</p>
+                    <p className="text-xs text-[#CBD5E1]">{sp.note}</p>
                   </div>
                 ))}
               </div>
@@ -1031,14 +1031,14 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
               {assessment.result.weakPoints.map((wp, i) => (
                 <div
                   key={i}
-                  className="p-3.5 rounded-[4px] bg-[#0B1521] border border-[#1F2937] flex flex-col gap-2"
+                  className="p-3.5 rounded-[4px] bg-[#0B1521] border border-white/[0.06] flex flex-col gap-2"
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase">
+                      <span className="font-sans text-sm font-bold text-[#F1F5F9] ">
                         {MUSCLE_LABELS[wp.muscleGroup] || wp.muscleGroup}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-[#161C24] border border-[#A855F7]/40 font-mono text-[10px] text-[#D4E4FA]">
+                      <span className="px-2 py-0.5 rounded bg-[#0E1520] border border-[#9B7BFF]/40 font-mono text-[10px] text-[#F1F5F9]">
                         {wp.subRegion}
                       </span>
                       <span
@@ -1051,20 +1051,20 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                         Prioridade {wp.priority === 'high' ? 'Alta' : 'Média'}
                       </span>
                     </div>
-                    <span className="font-mono text-[11px] font-bold text-[#A855F7]">
+                    <span className="font-mono text-[11px] font-bold text-[#9B7BFF]">
                       Meta: {wp.targetWeeklySets} séries/sem
                     </span>
                   </div>
 
                   {wp.detectedInPoses && wp.detectedInPoses.length > 0 && (
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono text-[9px] uppercase text-[#8F9380]">
+                      <span className="font-mono text-[9px] uppercase text-[#94A3B8]">
                         Detectado em:
                       </span>
                       {wp.detectedInPoses.map((poseKey) => (
                         <span
                           key={poseKey}
-                          className="px-1.5 py-0.5 rounded bg-[#161C24] border border-[#1F2937] font-mono text-[9px] text-[#5CA9E6]"
+                          className="px-1.5 py-0.5 rounded bg-[#0E1520] border border-white/[0.06] font-mono text-[9px] text-[#5CA9E6]"
                         >
                           {SLOT_LABELS[poseKey] || poseKey}
                         </span>
@@ -1072,7 +1072,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                     </div>
                   )}
 
-                  <p className="text-xs text-[#C5C8B4] leading-relaxed">
+                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
                     {wp.technicalReason}
                   </p>
 
@@ -1080,7 +1080,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                     {wp.recommendedExerciseNames.map((exName, exIdx) => (
                       <span
                         key={exIdx}
-                        className="px-2 py-0.5 rounded bg-[#161C24] border border-[#1F2937] font-mono text-[10px] text-[#D4E4FA]"
+                        className="px-2 py-0.5 rounded bg-[#0E1520] border border-white/[0.06] font-mono text-[10px] text-[#F1F5F9]"
                       >
                         {exName}
                       </span>
@@ -1101,15 +1101,15 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 {assessment.result.poseBreakdown.map((pb, idx) => (
                   <div
                     key={`${pb.poseType}-${idx}`}
-                    className="p-3 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex flex-col gap-1.5"
+                    className="p-3 rounded-[4px] bg-[#0E1520] border border-white/[0.06] flex flex-col gap-1.5"
                   >
-                    <span className="font-display text-xs font-bold uppercase text-[#D4E4FA]">
+                    <span className="font-sans text-xs font-bold text-[#F1F5F9]">
                       {SLOT_LABELS[pb.poseType] || pb.poseType}
                     </span>
-                    <p className="text-xs text-[#C5C8B4] leading-relaxed">
+                    <p className="text-xs text-[#CBD5E1] leading-relaxed">
                       {pb.muscularAnalysis}
                     </p>
-                    <div className="p-2 rounded bg-[#0D1C2D] border border-[#5CA9E6]/30 text-[11px] text-[#D4E4FA] leading-snug">
+                    <div className="p-2 rounded bg-[#0D1C2D] border border-[#5CA9E6]/30 text-[11px] text-[#F1F5F9] leading-snug">
                       <strong className="font-mono text-[9px] uppercase text-[#5CA9E6] mr-1.5">
                         Dica Técnica:
                       </strong>
@@ -1124,12 +1124,12 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
           {/* Observações Posturais & Divisão Recomendada */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {assessment.result.posturalObservations.length > 0 && (
-              <div className="p-3.5 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex flex-col gap-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380] flex items-center gap-1">
+              <div className="p-3.5 rounded-[4px] bg-[#0E1520] border border-white/[0.06] flex flex-col gap-1.5">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] flex items-center gap-1">
                   <AlertTriangle className="h-3 w-3 text-[#FFB800]" />
                   Alinhamento Postural
                 </span>
-                <ul className="flex flex-col gap-1 text-xs text-[#C5C8B4]">
+                <ul className="flex flex-col gap-1 text-xs text-[#CBD5E1]">
                   {assessment.result.posturalObservations.map((obs, i) => (
                     <li key={i}>• {obs}</li>
                   ))}
@@ -1137,21 +1137,21 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
               </div>
             )}
 
-            <div className="p-3.5 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex flex-col gap-1.5">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380] flex items-center gap-1">
-                <Dumbbell className="h-3 w-3 text-[#A855F7]" />
+            <div className="p-3.5 rounded-[4px] bg-[#0E1520] border border-white/[0.06] flex flex-col gap-1.5">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] flex items-center gap-1">
+                <Dumbbell className="h-3 w-3 text-[#9B7BFF]" />
                 Divisão Semanal Sugerida
               </span>
-              <p className="text-xs text-[#D4E4FA] leading-relaxed">
+              <p className="text-xs text-[#F1F5F9] leading-relaxed">
                 {assessment.result.recommendedSplit}
               </p>
             </div>
           </div>
 
           {/* Configuração do Plano Corretivo */}
-          <div className="p-3.5 rounded-[4px] bg-[#0B1521] border border-[#1F2937] flex flex-col gap-3">
+          <div className="p-3.5 rounded-[4px] bg-[#0B1521] border border-white/[0.06] flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
                 Dias de Musculação / Semana
               </span>
               <div className="flex items-center gap-1.5">
@@ -1162,8 +1162,8 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                     onClick={() => setAvailableStrengthDays(d)}
                     className={`w-7 h-7 rounded font-mono text-xs font-bold border transition-colors cursor-pointer ${
                       availableStrengthDays === d
-                        ? 'bg-[#D4F684]/15 border-[#D4F684] text-[#D4F684]'
-                        : 'bg-[#161C24] border-[#1F2937] text-[#8F9380] hover:text-[#D4E4FA]'
+                        ? 'bg-[#C8FF47]/15 border-[#C8FF47] text-[#C8FF47]'
+                        : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9]'
                     }`}
                   >
                     {d}
@@ -1178,8 +1178,8 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 onClick={() => setPlanMode('create_new')}
                 className={`px-3 py-2 rounded-[4px] border font-mono text-[10px] uppercase transition-colors cursor-pointer ${
                   planMode === 'create_new'
-                    ? 'bg-[#A855F7]/15 border-[#A855F7] text-[#D4E4FA] font-bold'
-                    : 'bg-[#161C24] border-[#1F2937] text-[#8F9380] hover:text-[#D4E4FA]'
+                    ? 'bg-[#9B7BFF]/15 border-[#9B7BFF] text-[#F1F5F9] font-bold'
+                    : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
                 Criar novas fichas
@@ -1189,8 +1189,8 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 onClick={() => setPlanMode('adapt_existing')}
                 className={`px-3 py-2 rounded-[4px] border font-mono text-[10px] uppercase transition-colors cursor-pointer ${
                   planMode === 'adapt_existing'
-                    ? 'bg-[#A855F7]/15 border-[#A855F7] text-[#D4E4FA] font-bold'
-                    : 'bg-[#161C24] border-[#1F2937] text-[#8F9380] hover:text-[#D4E4FA]'
+                    ? 'bg-[#9B7BFF]/15 border-[#9B7BFF] text-[#F1F5F9] font-bold'
+                    : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
                 Adaptar fichas atuais
@@ -1200,15 +1200,15 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
 
           {/* Fichas Geradas */}
           {generatedPlan && (
-            <div className="p-3.5 rounded-[4px] bg-[#D4F684]/10 border border-[#D4F684]/40 flex flex-col gap-2">
-              <div className="flex items-center gap-2 font-mono text-xs text-[#D4F684] font-bold uppercase">
+            <div className="p-3.5 rounded-[4px] bg-[#C8FF47]/10 border border-[#C8FF47]/40 flex flex-col gap-2">
+              <div className="flex items-center gap-2 font-mono text-xs text-[#C8FF47] font-bold uppercase">
                 <CheckCircle2 className="h-4 w-4" />
                 <span>Fichas Corretivas Salvas em Musculação!</span>
               </div>
-              <p className="text-xs text-[#C5C8B4]">{generatedPlan.summary}</p>
+              <p className="text-xs text-[#CBD5E1]">{generatedPlan.summary}</p>
               <div className="flex flex-col gap-1">
                 {generatedPlan.routines.map((r) => (
-                  <div key={r.id} className="font-mono text-[11px] text-[#D4E4FA]">
+                  <div key={r.id} className="font-mono text-[11px] text-[#F1F5F9]">
                     • {r.name} ({r.exercises.length} exercícios)
                   </div>
                 ))}

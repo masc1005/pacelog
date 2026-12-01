@@ -18,17 +18,17 @@ export const AppearanceSettingsSection: React.FC = () => {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
+        <h2 className="font-sans text-lg font-bold text-[#F1F5F9] ">
           Aparência e Idioma
         </h2>
-        <p className="font-mono text-xs text-[#8F9380] mt-0.5">
+        <p className="font-mono text-xs text-[#94A3B8] mt-0.5">
           Personalize o visual, o idioma e a estrutura de calendário do PACELOG.
         </p>
       </div>
 
       {/* Tema da Aplicação */}
       <div className="flex flex-col gap-3">
-        <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+        <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
           Tema Visual
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -41,22 +41,22 @@ export const AppearanceSettingsSection: React.FC = () => {
                 onClick={() => updateSettings({ theme: t.id })}
                 className={`p-4 flex flex-col gap-2 cursor-pointer transition-all ${
                   isSelected
-                    ? 'bg-[#161C24] border-[#D4F684] shadow-[0_0_20px_rgba(212,246,132,0.15)]'
-                    : 'bg-[#0D1C2D] border-[#1F2937] hover:border-[#454839]'
+                    ? 'bg-[#0E1520] border-[#C8FF47] shadow-[0_0_20px_rgba(212,246,132,0.15)]'
+                    : 'bg-[#0D1C2D] border-white/[0.06] hover:border-[#454839]'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-lg bg-[#051424] border border-[#1F2937] flex items-center justify-center">
-                    <Icon className={`w-4 h-4 ${isSelected ? 'text-[#D4F684]' : 'text-[#8F9380]'}`} />
+                  <div className="w-8 h-8 rounded-lg bg-[#0E1520] border border-white/[0.06] flex items-center justify-center">
+                    <Icon className={`w-4 h-4 ${isSelected ? 'text-[#C8FF47]' : 'text-[#94A3B8]'}`} />
                   </div>
                   {isSelected && (
-                    <span className="w-2 h-2 rounded-full bg-[#D4F684] animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-[#C8FF47] animate-pulse" />
                   )}
                 </div>
-                <span className="font-display text-sm font-bold text-[#D4E4FA] mt-1">
+                <span className="font-sans text-sm font-bold text-[#F1F5F9] mt-1">
                   {t.label}
                 </span>
-                <p className="text-[11px] text-[#8F9380] leading-tight">
+                <p className="text-[11px] text-[#94A3B8] leading-tight">
                   {t.desc}
                 </p>
               </Card>
@@ -67,14 +67,14 @@ export const AppearanceSettingsSection: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Idioma */}
-        <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-3">
-          <div className="flex items-center gap-2 text-[#D4E4FA]">
+        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-[#F1F5F9]">
             <Languages className="w-4 h-4 text-[#5CA9E6]" />
             <span className="font-mono text-xs uppercase font-bold tracking-wider">
               Idioma
             </span>
           </div>
-          <p className="text-xs text-[#8F9380]">Labels, métricas e análises com IA.</p>
+          <p className="text-xs text-[#94A3B8]">Labels, métricas e análises com IA.</p>
           <div className="grid grid-cols-2 gap-2 mt-1">
             {(['pt-BR', 'en-US'] as Language[]).map((lang) => (
               <button
@@ -83,8 +83,8 @@ export const AppearanceSettingsSection: React.FC = () => {
                 onClick={() => updateSettings({ language: lang })}
                 className={`py-2.5 px-3 rounded text-xs font-mono font-bold uppercase transition-all ${
                   settings.language === lang
-                    ? 'bg-[#5CA9E6] text-[#051424] shadow-[0_0_15px_rgba(92,169,230,0.3)]'
-                    : 'bg-[#161C24] text-[#8F9380] border border-[#1F2937] hover:text-[#D4E4FA]'
+                    ? 'bg-[#5CA9E6] text-[#0E1520] shadow-[0_0_15px_rgba(92,169,230,0.3)]'
+                    : 'bg-[#0E1520] text-[#94A3B8] border border-white/[0.06] hover:text-[#F1F5F9]'
                 }`}
               >
                 {lang === 'pt-BR' ? 'Português (BR)' : 'English (US)'}
@@ -94,14 +94,14 @@ export const AppearanceSettingsSection: React.FC = () => {
         </Card>
 
         {/* Primeiro Dia da Semana */}
-        <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-3">
-          <div className="flex items-center gap-2 text-[#D4E4FA]">
+        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-[#F1F5F9]">
             <Calendar className="w-4 h-4 text-[#FFB800]" />
             <span className="font-mono text-xs uppercase font-bold tracking-wider">
               Início da Semana
             </span>
           </div>
-          <p className="text-xs text-[#8F9380]">Afeta agrupamentos do dashboard e metas semanais.</p>
+          <p className="text-xs text-[#94A3B8]">Afeta agrupamentos do dashboard e metas semanais.</p>
           <div className="grid grid-cols-2 gap-2 mt-1">
             {(['monday', 'sunday'] as WeekStart[]).map((day) => (
               <button
@@ -110,8 +110,8 @@ export const AppearanceSettingsSection: React.FC = () => {
                 onClick={() => updateSettings({ weekStart: day })}
                 className={`py-2.5 px-3 rounded text-xs font-mono font-bold uppercase transition-all ${
                   settings.weekStart === day
-                    ? 'bg-[#FFB800] text-[#051424] shadow-[0_0_15px_rgba(255,184,0,0.3)]'
-                    : 'bg-[#161C24] text-[#8F9380] border border-[#1F2937] hover:text-[#D4E4FA]'
+                    ? 'bg-[#FFB800] text-[#0E1520] shadow-[0_0_15px_rgba(255,184,0,0.3)]'
+                    : 'bg-[#0E1520] text-[#94A3B8] border border-white/[0.06] hover:text-[#F1F5F9]'
                 }`}
               >
                 {day === 'monday' ? 'Segunda-feira' : 'Domingo'}

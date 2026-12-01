@@ -33,11 +33,11 @@ import {
 
 const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
   running: { name: 'Corrida', color: '#5CA9E6', icon: Activity },
-  football: { name: 'Futebol', color: '#D4F684', icon: Flame },
+  football: { name: 'Futebol', color: '#C8FF47', icon: Flame },
   futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun },
   boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap },
   jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield },
-  strength: { name: 'Musculação', color: '#A855F7', icon: Dumbbell },
+  strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell },
   swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
   cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
 };
@@ -258,12 +258,12 @@ export const CreateGoalPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 font-sans max-w-2xl mx-auto w-full pb-16">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#1F2937] pb-4">
+      <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <h1 className="font-sans text-2xl font-bold text-[#F1F5F9] ">
             Nova Meta
           </h1>
-          <p className="font-mono text-xs text-[#8F9380] mt-1 uppercase">
+          <p className="font-mono text-xs text-[#94A3B8] mt-1 uppercase">
             Defina seu próximo marco tático de desempenho
           </p>
         </div>
@@ -276,8 +276,8 @@ export const CreateGoalPage: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* 1. Seleção de Modalidade / Escopo */}
-        <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-3">
-          <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-wider font-bold">
+        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+          <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider font-bold">
             1. Modalidade Esportiva
           </label>
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -286,8 +286,8 @@ export const CreateGoalPage: React.FC = () => {
               onClick={() => handleSportSelect('')}
               className={`p-2.5 rounded-[4px] font-mono text-xs uppercase font-bold border flex flex-col items-center gap-1.5 transition-all ${
                 scope === 'overall'
-                  ? 'bg-[#D4F684] text-[#051424] border-[#D4F684] shadow-[0_0_15px_rgba(212,246,132,0.2)]'
-                  : 'bg-[#161C24] text-[#8F9380] border-[#1F2937] hover:border-[#454839]'
+                  ? 'bg-[#C8FF47] text-[#0E1520] border-[#C8FF47] shadow-[0_0_15px_rgba(212,246,132,0.2)]'
+                  : 'bg-[#0E1520] text-[#94A3B8] border-white/[0.06] hover:border-[#454839]'
               }`}
             >
               <Layers className="w-4 h-4" />
@@ -305,8 +305,8 @@ export const CreateGoalPage: React.FC = () => {
                   onClick={() => handleSportSelect(sport.sportKey)}
                   className={`p-2.5 rounded-[4px] font-mono text-xs uppercase font-bold border flex flex-col items-center gap-1.5 transition-all ${
                     isSelected
-                      ? 'bg-[#161C24] text-[#D4E4FA] border-[#D4F684] shadow-[0_0_15px_rgba(212,246,132,0.2)]'
-                      : 'bg-[#161C24] text-[#8F9380] border-[#1F2937] hover:border-[#454839]'
+                      ? 'bg-[#0E1520] text-[#F1F5F9] border-[#C8FF47] shadow-[0_0_15px_rgba(212,246,132,0.2)]'
+                      : 'bg-[#0E1520] text-[#94A3B8] border-white/[0.06] hover:border-[#454839]'
                   }`}
                 >
                   <Icon
@@ -321,8 +321,8 @@ export const CreateGoalPage: React.FC = () => {
         </Card>
 
         {/* 2. Seleção de Métrica Compatível */}
-        <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-3">
-          <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-wider font-bold">
+        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+          <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider font-bold">
             2. Métrica de Desempenho
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -340,8 +340,8 @@ export const CreateGoalPage: React.FC = () => {
                   }}
                   className={`p-3 rounded-[4px] font-mono text-xs text-left border flex items-center justify-between transition-all ${
                     isSelected
-                      ? 'bg-[#5CA9E6]/10 border-[#5CA9E6] text-[#D4E4FA] shadow-[0_0_15px_rgba(92,169,230,0.15)]'
-                      : 'bg-[#161C24] border-[#1F2937] text-[#8F9380] hover:border-[#454839]'
+                      ? 'bg-[#5CA9E6]/10 border-[#5CA9E6] text-[#F1F5F9] shadow-[0_0_15px_rgba(92,169,230,0.15)]'
+                      : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8] hover:border-[#454839]'
                   }`}
                 >
                   <span className="font-bold">{opt.label}</span>
@@ -355,15 +355,15 @@ export const CreateGoalPage: React.FC = () => {
         </Card>
 
         {/* 3. Valor Alvo e Período */}
-        <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4">
-          <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-wider font-bold">
+        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
+          <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider font-bold">
             3. Alvo e Janela Temporal
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Valor Alvo */}
             <div className="flex flex-col gap-1.5">
-              <label className="font-mono text-xs text-[#8F9380]">
+              <label className="font-mono text-xs text-[#94A3B8]">
                 Alvo Desejado ({selectedMetricOption.unit})
               </label>
 
@@ -376,11 +376,11 @@ export const CreateGoalPage: React.FC = () => {
                       max="15"
                       value={paceMin}
                       onChange={(e) => setPaceMin(Math.max(2, Number(e.target.value)))}
-                      className="w-full px-3 py-2 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-center text-sm rounded-[4px]"
+                      className="w-full px-3 py-2 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-center text-sm rounded-[4px]"
                       placeholder="Min"
                     />
                   </div>
-                  <span className="font-mono text-[#8F9380] font-bold">:</span>
+                  <span className="font-mono text-[#94A3B8] font-bold">:</span>
                   <div className="flex-1">
                     <input
                       type="number"
@@ -388,11 +388,11 @@ export const CreateGoalPage: React.FC = () => {
                       max="59"
                       value={paceSec}
                       onChange={(e) => setPaceSec(Math.min(59, Math.max(0, Number(e.target.value))))}
-                      className="w-full px-3 py-2 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-center text-sm rounded-[4px]"
+                      className="w-full px-3 py-2 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-center text-sm rounded-[4px]"
                       placeholder="Seg"
                     />
                   </div>
-                  <span className="font-mono text-xs text-[#8F9380]">/km</span>
+                  <span className="font-mono text-xs text-[#94A3B8]">/km</span>
                 </div>
               ) : (
                 <input
@@ -402,7 +402,7 @@ export const CreateGoalPage: React.FC = () => {
                   value={targetValue}
                   onChange={(e) => setTargetValue(e.target.value)}
                   placeholder={selectedMetricOption.placeholder}
-                  className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none"
+                  className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none"
                   required
                 />
               )}
@@ -410,13 +410,13 @@ export const CreateGoalPage: React.FC = () => {
 
             {/* Período */}
             <div className="flex flex-col gap-1.5">
-              <label className="font-mono text-xs text-[#8F9380]">
+              <label className="font-mono text-xs text-[#94A3B8]">
                 Período de Avaliação
               </label>
               <select
                 value={period}
                 onChange={(e) => setPeriod(e.target.value as GoalPeriod)}
-                className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none"
+                className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none"
               >
                 {PERIODS.map((p) => (
                   <option key={p.value} value={p.value}>
@@ -429,7 +429,7 @@ export const CreateGoalPage: React.FC = () => {
 
           {/* Prazo Limite Opcional */}
           <div className="flex flex-col gap-1.5 pt-1">
-            <label className="font-mono text-xs text-[#8F9380] flex items-center gap-1.5">
+            <label className="font-mono text-xs text-[#94A3B8] flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-[#38BDF8]" />
               Data Limite / Prazo Final <span className="text-[#454839]">(opcional)</span>
             </label>
@@ -437,26 +437,26 @@ export const CreateGoalPage: React.FC = () => {
               type="date"
               value={deadline}
               onChange={(e) => setDeadline(e.target.value)}
-              className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none"
+              className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none"
             />
           </div>
         </Card>
 
         {/* 4. Resumo e Personalização */}
-        <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4">
+        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#D4F684]" />
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-wider font-bold">
+            <Sparkles className="w-4 h-4 text-[#C8FF47]" />
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider font-bold">
               4. Resumo Tático
             </label>
           </div>
 
           {/* Box de Preview da Meta */}
-          <div className="bg-[#161C24] p-4 rounded-[4px] border border-[#1F2937] flex flex-col gap-2">
-            <span className="font-display text-base font-bold text-[#D4E4FA]">
+          <div className="bg-[#0E1520] p-4 rounded-[4px] border border-white/[0.06] flex flex-col gap-2">
+            <span className="font-sans text-base font-bold text-[#F1F5F9]">
               {previewTitle}
             </span>
-            <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[#8F9380]">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[#94A3B8]">
               <span>Alvo: {isPaceMetric ? `${paceMin}:${paceSec.toString().padStart(2, '0')}/km` : `${targetValue} ${selectedMetricOption.unit}`}</span>
               <span>•</span>
               <span>Janela: {period === 'weekly' ? 'Semanal' : period === 'monthly' ? 'Mensal' : 'Personalizada'}</span>
@@ -470,7 +470,7 @@ export const CreateGoalPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#8F9380]">
+            <label className="font-mono text-xs text-[#94A3B8]">
               Título Personalizado <span className="text-[#454839]">(opcional)</span>
             </label>
             <input
@@ -478,12 +478,12 @@ export const CreateGoalPage: React.FC = () => {
               value={customTitle}
               onChange={(e) => setCustomTitle(e.target.value)}
               placeholder={previewTitle}
-              className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none"
+              className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#8F9380]">
+            <label className="font-mono text-xs text-[#94A3B8]">
               Estratégia / Notas <span className="text-[#454839]">(opcional)</span>
             </label>
             <textarea
@@ -491,7 +491,7 @@ export const CreateGoalPage: React.FC = () => {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ex: Treinar 3x por semana focado em subidas..."
-              className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none resize-none"
+              className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none resize-none"
             />
           </div>
         </Card>

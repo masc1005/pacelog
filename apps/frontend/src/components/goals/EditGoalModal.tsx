@@ -62,17 +62,17 @@ export const EditGoalModal: React.FC<EditGoalModalProps> = ({ goal, onClose, onS
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200"
     >
-      <Card className="max-w-lg w-full p-6 bg-[#0D1C2D] border-[#1F2937] shadow-2xl flex flex-col gap-5 relative">
-        <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
+      <Card className="max-w-lg w-full p-6 bg-[#0D1C2D] border-white/[0.06] shadow-2xl flex flex-col gap-5 relative">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2">
             <Edit3 className="w-5 h-5 text-[#5CA9E6]" />
-            <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase">
+            <h2 className="font-sans text-lg font-bold text-[#F1F5F9] ">
               Editar Meta
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="text-[#8F9380] hover:text-[#D4E4FA] transition-colors p-1"
+            className="text-[#94A3B8] hover:text-[#F1F5F9] transition-colors p-1"
             aria-label="Fechar"
           >
             <X className="w-5 h-5" />
@@ -81,21 +81,21 @@ export const EditGoalModal: React.FC<EditGoalModalProps> = ({ goal, onClose, onS
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-wider">
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider">
               Título da Meta
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none"
+              className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none"
               required
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-wider">
+              <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider">
                 Valor Alvo ({goal.unit})
               </label>
               <input
@@ -104,26 +104,26 @@ export const EditGoalModal: React.FC<EditGoalModalProps> = ({ goal, onClose, onS
                 min="0.1"
                 value={targetValue}
                 onChange={(e) => setTargetValue(e.target.value)}
-                className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none"
+                className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none"
                 required
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-wider">
+              <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider">
                 Prazo Limite
               </label>
               <input
                 type="date"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
-                className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none"
+                className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none"
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-wider">
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider">
               Anotações / Estratégia
             </label>
             <textarea
@@ -131,11 +131,11 @@ export const EditGoalModal: React.FC<EditGoalModalProps> = ({ goal, onClose, onS
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ex: Treinar terças e quintas mantendo zona 2..."
-              className="px-3.5 py-2.5 bg-[#161C24] border border-[#1F2937] focus:border-[#5CA9E6] text-[#D4E4FA] font-mono text-sm rounded-[4px] outline-none resize-none"
+              className="px-3.5 py-2.5 bg-[#0E1520] border border-white/[0.06] focus:border-[#5CA9E6] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none resize-none"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#1F2937]">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/[0.06]">
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancelar
             </Button>
