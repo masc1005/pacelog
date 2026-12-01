@@ -46,20 +46,20 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-[#0D1C2D] border border-[#1F2937] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
-        <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
+      <div className="bg-[#0D1C2D] border border-white/[0.06] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#FFB800]/15 border border-[#FFB800]/30 flex items-center justify-center text-[#FFB800]">
               <Lock className="w-4 h-4" />
             </div>
-            <h3 className="font-display text-base font-bold text-[#D4E4FA] uppercase tracking-wide">
+            <h3 className="font-sans text-base font-bold text-[#F1F5F9] ">
               Alterar Senha
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-[#8F9380] hover:text-[#D4E4FA] text-lg leading-none"
+            className="text-[#94A3B8] hover:text-[#F1F5F9] text-lg leading-none"
           >
             <X className="w-5 h-5" />
           </button>
@@ -67,14 +67,14 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
               Senha Atual
             </label>
             <input
               type="password"
               required
               placeholder="Digite sua senha atual"
-              className="w-full input-precision p-2.5 text-xs font-mono bg-[#161C24] text-[#D4E4FA] border border-[#1F2937] rounded"
+              className="w-full input-precision p-2.5 text-xs font-mono bg-[#0E1520] text-[#F1F5F9] border border-white/[0.06] rounded"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               autoFocus
@@ -82,28 +82,28 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
               Nova Senha
             </label>
             <input
               type="password"
               required
               placeholder="Mínimo de 6 caracteres"
-              className="w-full input-precision p-2.5 text-xs font-mono bg-[#161C24] text-[#D4E4FA] border border-[#1F2937] rounded"
+              className="w-full input-precision p-2.5 text-xs font-mono bg-[#0E1520] text-[#F1F5F9] border border-white/[0.06] rounded"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+            <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
               Confirmar Nova Senha
             </label>
             <input
               type="password"
               required
               placeholder="Repita a nova senha"
-              className="w-full input-precision p-2.5 text-xs font-mono bg-[#161C24] text-[#D4E4FA] border border-[#1F2937] rounded"
+              className="w-full input-precision p-2.5 text-xs font-mono bg-[#0E1520] text-[#F1F5F9] border border-white/[0.06] rounded"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
@@ -112,7 +112,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
           <div className="flex gap-3 mt-2">
             <button
               type="button"
-              className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              className="flex-1 py-2.5 px-3 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
               onClick={onClose}
               disabled={isSubmitting}
             >
@@ -121,7 +121,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
             <button
               type="submit"
               disabled={isSubmitting || !currentPassword || !newPassword}
-              className="flex-1 py-2.5 px-3 bg-[#FFB800] text-[#051424] hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(255,184,0,0.3)] disabled:opacity-50"
+              className="flex-1 py-2.5 px-3 bg-[#FFB800] text-[#0E1520] hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(255,184,0,0.3)] disabled:opacity-50"
             >
               {isSubmitting ? 'Alterando…' : 'Salvar Nova Senha'}
             </button>

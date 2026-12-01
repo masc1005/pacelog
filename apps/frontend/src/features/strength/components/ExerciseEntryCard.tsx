@@ -39,12 +39,12 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
   const lastCompletedSet = exercise.sets.filter((s) => s.status === 'completed').at(-1);
 
   return (
-    <div className="flex flex-col bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] overflow-hidden" id={`exercise-${exercise.id}`}>
-      <div className="flex items-center justify-between p-4 bg-[#161C24] border-b border-[#1F2937]">
+    <div className="flex flex-col bg-[#0D1C2D] border border-white/[0.06] rounded-[4px] overflow-hidden" id={`exercise-${exercise.id}`}>
+      <div className="flex items-center justify-between p-4 bg-[#0E1520] border-b border-white/[0.06]">
         <div className="flex items-center gap-2">
-          <h3 className="font-display font-bold text-[#D4E4FA] text-base">{exercise.exerciseNameSnapshot}</h3>
+          <h3 className="font-sans font-bold text-[#F1F5F9] text-base">{exercise.exerciseNameSnapshot}</h3>
           {exercise.primaryMuscleGroup && (
-            <span className="px-2 py-0.5 rounded-[2px] bg-[#A855F7]/10 text-[#A855F7] font-mono text-[10px] uppercase font-bold tracking-widest">
+            <span className="px-2 py-0.5 rounded-[2px] bg-[#9B7BFF]/10 text-[#9B7BFF] font-mono text-[10px] uppercase font-bold tracking-widest">
               {exercise.primaryMuscleGroup}
             </span>
           )}
@@ -53,7 +53,7 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
         <div className="relative">
           <button
             id={`btn-exercise-menu-${exercise.id}`}
-            className="flex items-center justify-center w-8 h-8 rounded-[2px] text-[#8F9380] hover:text-[#D4E4FA] hover:bg-[#051424] transition-colors"
+            className="flex items-center justify-center w-8 h-8 rounded-[2px] text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#0E1520] transition-colors"
             onClick={() => setShowMenu((v) => !v)}
             aria-label={`Menu do exercício ${exercise.exerciseNameSnapshot}`}
             aria-expanded={showMenu}
@@ -63,7 +63,7 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
 
           {showMenu && (
             <div
-              className="absolute right-0 mt-1 w-48 bg-[#161C24] border border-[#1F2937] rounded-[4px] shadow-lg z-20 py-1"
+              className="absolute right-0 mt-1 w-48 bg-[#0E1520] border border-white/[0.06] rounded-[4px] shadow-lg z-20 py-1"
               role="menu"
               aria-label="Opções do exercício"
             >
@@ -81,7 +81,7 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
 
       <div className="flex flex-col p-2 gap-1">
         {/* Linha de cabeçalho */}
-        <div className="grid grid-cols-[4.5rem_1fr_1fr_3.5rem] gap-2 px-2 py-1 mb-1 font-mono text-[10px] uppercase tracking-widest text-[#8F9380]" aria-hidden="true">
+        <div className="grid grid-cols-[4.5rem_1fr_1fr_3.5rem] gap-2 px-2 py-1 mb-1 font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]" aria-hidden="true">
           <span className="text-center">Série / Tipo</span>
           <span className="text-center">Reps</span>
           <span className="text-center">Carga</span>
@@ -103,7 +103,7 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
         ))}
       </div>
 
-      <div className="p-2 border-t border-[#1F2937]/50 bg-[#0D1C2D] flex flex-col gap-1.5">
+      <div className="p-2 border-t border-white/[0.06]/50 bg-[#0D1C2D] flex flex-col gap-1.5">
         <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"
@@ -124,14 +124,14 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
           <button
             type="button"
             id={`btn-add-set-${exercise.id}`}
-            className="py-1.5 px-2 font-mono text-[10px] uppercase font-bold tracking-wider text-[#D4F684] bg-[#D4F684]/10 border border-[#D4F684]/30 hover:bg-[#D4F684]/20 rounded-[3px] transition-colors"
+            className="py-1.5 px-2 font-mono text-[10px] uppercase font-bold tracking-wider text-[#C8FF47] bg-[#C8FF47]/10 border border-[#C8FF47]/30 hover:bg-[#C8FF47]/20 rounded-[3px] transition-colors"
             onClick={() => onAddSet(exercise.id, 'working')}
           >
             + Válida
           </button>
         </div>
-        <p className="font-mono text-[9px] text-[#8F9380] text-center">
-          Dica: Toque na tag da série (<span className="text-[#FFB800]">AQ</span> • <span className="text-[#5CA9E6]">PR</span> • <span className="text-[#D4F684]">VL</span>) para alternar o tipo a qualquer momento
+        <p className="font-mono text-[9px] text-[#94A3B8] text-center">
+          Dica: Toque na tag da série (<span className="text-[#FFB800]">AQ</span> • <span className="text-[#5CA9E6]">PR</span> • <span className="text-[#C8FF47]">VL</span>) para alternar o tipo a qualquer momento
         </p>
       </div>
     </div>

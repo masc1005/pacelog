@@ -97,24 +97,24 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
 
   return (
     <div
-      className="flex flex-col bg-[#0D1C2D] border border-[#1F2937] rounded-xl w-full max-w-lg max-h-[82vh] shadow-[0_0_50px_rgba(0,0,0,0.6)] overflow-hidden"
+      className="flex flex-col bg-[#0D1C2D] border border-white/[0.06] rounded-xl w-full max-w-lg max-h-[82vh] shadow-[0_0_50px_rgba(0,0,0,0.6)] overflow-hidden"
       role="dialog"
       aria-label="Adicionar exercício"
       aria-modal="true"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-[#1F2937] bg-[#051424]">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] bg-[#0E1520]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#A855F7]/15 border border-[#A855F7]/30 flex items-center justify-center text-[#A855F7]">
+          <div className="w-8 h-8 rounded-lg bg-[#9B7BFF]/15 border border-[#9B7BFF]/30 flex items-center justify-center text-[#9B7BFF]">
             <Dumbbell className="w-4 h-4" />
           </div>
-          <h2 className="font-display text-base font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <h2 className="font-sans text-base font-bold text-[#F1F5F9] ">
             Adicionar Exercício
           </h2>
         </div>
         <button
           id="btn-close-exercise-search"
-          className="flex items-center justify-center w-8 h-8 rounded-lg text-[#8F9380] hover:text-[#D4E4FA] hover:bg-[#161C24] transition-colors"
+          className="flex items-center justify-center w-8 h-8 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#0E1520] transition-colors"
           onClick={onClose}
           aria-label="Fechar"
         >
@@ -123,13 +123,13 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
       </div>
 
       {/* Campo de busca */}
-      <div className="p-4 bg-[#051424]/60 border-b border-[#1F2937]">
+      <div className="p-4 bg-[#0E1520]/60 border-b border-white/[0.06]">
         <div className="relative flex items-center">
-          <Search className="absolute left-3.5 w-4 h-4 text-[#8F9380] pointer-events-none" />
+          <Search className="absolute left-3.5 w-4 h-4 text-[#94A3B8] pointer-events-none" />
           <input
             id="exercise-search-input"
             type="text"
-            className="w-full bg-[#161C24] border border-[#1F2937] rounded-lg py-2.5 pl-10 pr-9 text-[#D4E4FA] placeholder-[#8F9380] outline-none focus:border-[#A855F7] focus:ring-1 focus:ring-[#A855F7]/50 transition-all font-sans text-sm"
+            className="w-full bg-[#0E1520] border border-white/[0.06] rounded-lg py-2.5 pl-10 pr-9 text-[#F1F5F9] placeholder-[#94A3B8] outline-none focus:border-[#9B7BFF] focus:ring-1 focus:ring-[#9B7BFF]/50 transition-all font-sans text-sm"
             placeholder="Buscar exercício (ex: supino, agachamento)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -140,7 +140,7 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-3 p-0.5 text-[#8F9380] hover:text-[#D4E4FA] rounded"
+              className="absolute right-3 p-0.5 text-[#94A3B8] hover:text-[#F1F5F9] rounded"
               aria-label="Limpar busca"
             >
               <X className="w-4 h-4" />
@@ -151,7 +151,7 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
 
       {/* Filtros por grupo muscular */}
       <div
-        className="flex items-center gap-1.5 px-4 py-3 overflow-x-auto border-b border-[#1F2937] bg-[#0D1C2D] scrollbar-none"
+        className="flex items-center gap-1.5 px-4 py-3 overflow-x-auto border-b border-white/[0.06] bg-[#0D1C2D] scrollbar-none"
         role="group"
         aria-label="Filtrar por grupo muscular"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
@@ -164,8 +164,8 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
               id={`filter-muscle-${mg.key || 'all'}`}
               className={`shrink-0 px-3.5 py-1.5 rounded-full font-mono text-[11px] uppercase tracking-wider font-semibold transition-all ${
                 isSelected
-                  ? 'bg-[#A855F7] text-white shadow-[0_0_12px_rgba(168,85,247,0.4)] scale-[1.02]'
-                  : 'bg-[#161C24] text-[#8F9380] border border-[#1F2937] hover:text-[#D4E4FA] hover:border-[#454839]'
+                  ? 'bg-[#9B7BFF] text-white shadow-[0_0_12px_rgba(168,85,247,0.4)] scale-[1.02]'
+                  : 'bg-[#0E1520] text-[#94A3B8] border border-white/[0.06] hover:text-[#F1F5F9] hover:border-[#454839]'
               }`}
               onClick={() => setSelectedMuscle(mg.key)}
               aria-pressed={isSelected}
@@ -178,14 +178,14 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
 
       {/* Lista de resultados */}
       <div
-        className="flex flex-col flex-1 overflow-y-auto bg-[#051424] divide-y divide-[#1F2937]/50 min-h-[220px]"
+        className="flex flex-col flex-1 overflow-y-auto bg-[#0E1520] divide-y divide-white/[0.05]/50 min-h-[220px]"
         role="listbox"
         aria-label="Exercícios encontrados"
         aria-busy={isBusy}
       >
         {isLoadingLibrary && (
           <div
-            className="flex items-center justify-center p-8 font-mono text-xs text-[#8F9380] animate-pulse uppercase tracking-widest"
+            className="flex items-center justify-center p-8 font-mono text-xs text-[#94A3B8] animate-pulse uppercase tracking-widest"
             aria-hidden="true"
           >
             Carregando catálogo…
@@ -194,7 +194,7 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
 
         {!isLoadingLibrary && isSearchingRemote && (
           <div
-            className="flex items-center justify-center p-8 font-mono text-xs text-[#8F9380] animate-pulse uppercase tracking-widest"
+            className="flex items-center justify-center p-8 font-mono text-xs text-[#94A3B8] animate-pulse uppercase tracking-widest"
             aria-hidden="true"
           >
             Buscando na biblioteca completa…
@@ -203,8 +203,8 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
 
         {!isBusy && displayedResults.length === 0 && (
           <div className="flex flex-col items-center justify-center p-8 text-center gap-1">
-            <span className="font-mono text-sm text-[#D4E4FA]">Nenhum exercício encontrado</span>
-            <span className="font-sans text-xs text-[#8F9380]">
+            <span className="font-mono text-sm text-[#F1F5F9]">Nenhum exercício encontrado</span>
+            <span className="font-sans text-xs text-[#94A3B8]">
               Tente buscar por outro termo ou selecione "Todos".
             </span>
           </div>
@@ -215,23 +215,23 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
             <button
               key={exercise.key}
               id={`exercise-option-${exercise.key}`}
-              className="flex items-center justify-between w-full px-5 py-3.5 hover:bg-[#161C24] transition-colors text-left group"
+              className="flex items-center justify-between w-full px-5 py-3.5 hover:bg-[#0E1520] transition-colors text-left group"
               onClick={() => onSelect(exercise)}
               role="option"
               aria-selected={false}
             >
               <div className="flex flex-col gap-0.5">
-                <span className="font-display text-sm font-bold text-[#D4E4FA] group-hover:text-[#A855F7] transition-colors">
+                <span className="font-sans text-sm font-bold text-[#F1F5F9] group-hover:text-[#9B7BFF] transition-colors">
                   {exercise.name}
                 </span>
                 {exercise.equipment && (
-                  <span className="font-sans text-[11px] text-[#8F9380]">
+                  <span className="font-sans text-[11px] text-[#94A3B8]">
                     {exercise.equipment}
                   </span>
                 )}
               </div>
               {exercise.primaryMuscleGroup && (
-                <span className="px-2.5 py-1 rounded-md bg-[#161C24] border border-[#1F2937] text-[#C5C8B4] font-mono text-[9px] uppercase font-bold tracking-widest group-hover:border-[#A855F7]/40 group-hover:text-[#A855F7] transition-colors">
+                <span className="px-2.5 py-1 rounded-md bg-[#0E1520] border border-white/[0.06] text-[#CBD5E1] font-mono text-[9px] uppercase font-bold tracking-widest group-hover:border-[#9B7BFF]/40 group-hover:text-[#9B7BFF] transition-colors">
                   {exercise.primaryMuscleGroup}
                 </span>
               )}

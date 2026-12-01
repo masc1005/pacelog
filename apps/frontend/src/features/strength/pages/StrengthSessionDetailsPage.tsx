@@ -170,7 +170,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]" aria-busy="true">
-        <p className="font-mono text-sm text-[#8F9380] animate-pulse uppercase tracking-widest">
+        <p className="font-mono text-sm text-[#94A3B8] animate-pulse uppercase tracking-widest">
           Carregando…
         </p>
       </div>
@@ -185,7 +185,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
         </p>
         <div className="flex gap-3">
           <button
-            className="px-4 py-2 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase tracking-widest rounded-[2px]"
+            className="px-4 py-2 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase tracking-widest rounded-[2px]"
             onClick={() => navigate('/sessions')}
           >
             Voltar para Treinos
@@ -194,7 +194,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             variant="secondary"
             size="sm"
             leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-            className="text-[#FFB4AB] border-[#FFB4AB]/20 hover:bg-[#FFB4AB]/10 hover:border-[#FFB4AB]"
+            className="text-[#FF6B4A] border-[#FF6B4A]/20 hover:bg-[#FF6B4A]/10 hover:border-[#FF6B4A]"
             isLoading={isDeleting}
             onClick={handleDelete}
           >
@@ -213,9 +213,9 @@ export const StrengthSessionDetailsPage: React.FC = () => {
 
   return (
     <div className="flex flex-col max-w-2xl mx-auto w-full p-4 sm:p-0 gap-6 pb-24">
-      <header className="flex items-center justify-between border-b border-[#1F2937] pb-4 flex-wrap gap-2">
+      <header className="flex items-center justify-between border-b border-white/[0.06] pb-4 flex-wrap gap-2">
         <button
-          className="flex items-center gap-2 font-mono text-xs text-[#8F9380] hover:text-[#D4E4FA] transition-colors"
+          className="flex items-center gap-2 font-mono text-xs text-[#94A3B8] hover:text-[#F1F5F9] transition-colors"
           onClick={() => navigate('/sessions')}
           aria-label="Voltar para Histórico"
         >
@@ -227,13 +227,13 @@ export const StrengthSessionDetailsPage: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={routineSaved ? <Check className="h-3.5 w-3.5 text-[#D4F684]" /> : <Bookmark className="h-3.5 w-3.5 text-[#A855F7]" />}
+            leftIcon={routineSaved ? <Check className="h-3.5 w-3.5 text-[#C8FF47]" /> : <Bookmark className="h-3.5 w-3.5 text-[#9B7BFF]" />}
             onClick={() => {
               setRoutineName('');
               setRoutineDescription('');
               setShowSaveRoutineModal(true);
             }}
-            className="border-[#A855F7]/30 hover:border-[#A855F7]"
+            className="border-[#9B7BFF]/30 hover:border-[#9B7BFF]"
           >
             {routineSaved ? 'Ficha Salva' : 'Salvar como Ficha'}
           </Button>
@@ -242,9 +242,9 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             variant="secondary"
             size="sm"
             isLoading={isRepeatingWorkout}
-            leftIcon={<Play className="h-3.5 w-3.5 text-[#D4F684]" />}
+            leftIcon={<Play className="h-3.5 w-3.5 text-[#C8FF47]" />}
             onClick={handleRepeatWorkout}
-            className="border-[#D4F684]/30 hover:border-[#D4F684] text-[#D4F684]"
+            className="border-[#C8FF47]/30 hover:border-[#C8FF47] text-[#C8FF47]"
           >
             Repetir Treino
           </Button>
@@ -253,7 +253,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             variant="secondary"
             size="sm"
             leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-            className="text-[#FFB4AB] border-[#FFB4AB]/20 hover:bg-[#FFB4AB]/10 hover:border-[#FFB4AB]"
+            className="text-[#FF6B4A] border-[#FF6B4A]/20 hover:bg-[#FF6B4A]/10 hover:border-[#FF6B4A]"
             onClick={() => setShowDeleteConfirm(true)}
           >
             Excluir
@@ -261,17 +261,17 @@ export const StrengthSessionDetailsPage: React.FC = () => {
         </div>
       </header>
 
-      <section className="flex flex-col p-4 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px]">
+      <section className="flex flex-col p-4 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px]">
         {!isEditingDate ? (
           <div className="flex items-center justify-between gap-2 mb-2">
-            <p className="font-mono text-sm text-[#D4F684]">{date}</p>
+            <p className="font-mono text-sm text-[#C8FF47]">{date}</p>
             <button
               type="button"
               onClick={() => {
                 setEditStartedAt(toLocalInputDateTime(session.startedAt));
                 setIsEditingDate(true);
               }}
-              className="flex items-center gap-1.5 font-mono text-[11px] text-[#8F9380] hover:text-[#D4F684] px-2 py-1 rounded border border-[#1F2937] hover:border-[#D4F684]/40 bg-[#161C24] transition-colors"
+              className="flex items-center gap-1.5 font-mono text-[11px] text-[#94A3B8] hover:text-[#C8FF47] px-2 py-1 rounded border border-white/[0.06] hover:border-[#C8FF47]/40 bg-[#0E1520] transition-colors"
               title="Editar data e hora"
             >
               <Pencil className="h-3 w-3" />
@@ -279,8 +279,8 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 mb-3 p-3 bg-[#161C24] border border-[#D4F684]/30 rounded-[4px]">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
+          <div className="flex flex-col gap-3 mb-3 p-3 bg-[#0E1520] border border-[#C8FF47]/30 rounded-[4px]">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
               Alterar Data e Hora do Treino
             </span>
             <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
@@ -288,7 +288,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                 type="datetime-local"
                 value={editStartedAt}
                 onChange={(e) => setEditStartedAt(e.target.value)}
-                className="flex-1 bg-[#0D1C2D] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-sm rounded-[4px] px-3 py-2 outline-none"
+                className="flex-1 bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm rounded-[4px] px-3 py-2 outline-none"
               />
               <div className="flex gap-2">
                 <Button
@@ -311,9 +311,9 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             </div>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#8F9380] uppercase tracking-widest">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#94A3B8] uppercase tracking-widest">
           {!isEditingDuration ? (
-            <span className="inline-flex items-center gap-1.5 text-[#D4E4FA] font-bold">
+            <span className="inline-flex items-center gap-1.5 text-[#F1F5F9] font-bold">
               <span>{formatDuration(session.durationSeconds)}</span>
               <button
                 type="button"
@@ -321,7 +321,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   setEditDurationMinutes(Math.max(1, Math.round(session.durationSeconds / 60)));
                   setIsEditingDuration(true);
                 }}
-                className="text-[#8F9380] hover:text-[#D4F684] p-0.5 rounded transition-colors"
+                className="text-[#94A3B8] hover:text-[#C8FF47] p-0.5 rounded transition-colors"
                 title="Editar duração"
                 aria-label="Editar duração do treino"
               >
@@ -329,7 +329,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
               </button>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 bg-[#161C24] p-1 rounded border border-[#D4F684]/40 normal-case">
+            <span className="inline-flex items-center gap-1.5 bg-[#0E1520] p-1 rounded border border-[#C8FF47]/40 normal-case">
               <input
                 id="edit-session-duration-input"
                 type="number"
@@ -337,34 +337,34 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                 max={1440}
                 value={editDurationMinutes}
                 onChange={(e) => setEditDurationMinutes(Number(e.target.value))}
-                className="w-16 bg-[#0D1C2D] border border-[#1F2937] text-[#D4E4FA] font-mono text-xs rounded px-1.5 py-0.5 outline-none focus:border-[#D4F684]"
+                className="w-16 bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] font-mono text-xs rounded px-1.5 py-0.5 outline-none focus:border-[#C8FF47]"
                 autoFocus
               />
-              <span className="text-[#8F9380] text-[10px]">min</span>
+              <span className="text-[#94A3B8] text-[10px]">min</span>
               <button
                 type="button"
                 disabled={isSavingDuration}
                 onClick={handleSaveDuration}
-                className="px-2 py-0.5 bg-[#D4F684] text-[#0A0D14] font-mono text-[10px] font-bold rounded uppercase hover:bg-[#bce65c] disabled:opacity-50"
+                className="px-2 py-0.5 bg-[#C8FF47] text-[#0A0D14] font-mono text-[10px] font-bold rounded uppercase hover:bg-[#bce65c] disabled:opacity-50"
               >
                 {isSavingDuration ? "..." : "Salvar"}
               </button>
               <button
                 type="button"
                 onClick={() => setIsEditingDuration(false)}
-                className="px-1.5 py-0.5 text-[#8F9380] hover:text-[#D4E4FA] font-mono text-[10px] rounded"
+                className="px-1.5 py-0.5 text-[#94A3B8] hover:text-[#F1F5F9] font-mono text-[10px] rounded"
               >
                 Cancelar
               </button>
             </span>
           )}
-          <span className="text-[#1F2937]">/</span>
+          <span className="text-[#1C2738]">/</span>
           <span>{session.exercises.length} exercícios</span>
-          <span className="text-[#1F2937]">/</span>
+          <span className="text-[#1C2738]">/</span>
           <span>{session.completedSets} séries</span>
           {session.totalVolumeKg != null && (
             <>
-              <span className="text-[#1F2937]">/</span>
+              <span className="text-[#1C2738]">/</span>
               <span>
                 {formatWeight(session.totalVolumeKg, 0)}
               </span>
@@ -372,8 +372,8 @@ export const StrengthSessionDetailsPage: React.FC = () => {
           )}
           {session.rpe != null && (
             <>
-              <span className="text-[#1F2937]">/</span>
-              <span className="text-[#A855F7] font-semibold">
+              <span className="text-[#1C2738]">/</span>
+              <span className="text-[#9B7BFF] font-semibold">
                 Carga: {Math.round(session.rpe * (session.durationSeconds / 60))} UA
               </span>
             </>
@@ -386,15 +386,15 @@ export const StrengthSessionDetailsPage: React.FC = () => {
 
       <section className="flex flex-col gap-6">
         {session.exercises.map((exercise) => (
-          <div key={exercise.id} className="flex flex-col bg-[#161C24] border border-[#1F2937] rounded-[4px] overflow-hidden">
-            <div className="p-4 bg-[#051424] border-b border-[#1F2937]">
-              <h3 className="font-display font-bold text-[#D4E4FA]">
+          <div key={exercise.id} className="flex flex-col bg-[#0E1520] border border-white/[0.06] rounded-[4px] overflow-hidden">
+            <div className="p-4 bg-[#0E1520] border-b border-white/[0.06]">
+              <h3 className="font-sans font-bold text-[#F1F5F9]">
                 {exercise.exerciseNameSnapshot}
               </h3>
             </div>
 
             <div className="flex flex-col">
-              <div className="grid grid-cols-4 px-4 py-2 bg-[#161C24] border-b border-[#1F2937] font-mono text-[10px] uppercase text-[#8F9380] tracking-widest" aria-hidden="true">
+              <div className="grid grid-cols-4 px-4 py-2 bg-[#0E1520] border-b border-white/[0.06] font-mono text-[10px] uppercase text-[#94A3B8] tracking-widest" aria-hidden="true">
                 <span>Série</span>
                 <span>Reps</span>
                 <span>Carga</span>
@@ -407,9 +407,9 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   const typeKey = normalizePrimarySetType(set.type);
                   const typeMeta = SET_TYPE_META[typeKey];
                   return (
-                    <div key={set.id} className="grid grid-cols-4 items-center px-4 py-3 bg-[#161C24] border-b border-[#1F2937]/50 font-mono text-sm text-[#D4E4FA] last:border-0">
+                    <div key={set.id} className="grid grid-cols-4 items-center px-4 py-3 bg-[#0E1520] border-b border-white/[0.06]/50 font-mono text-sm text-[#F1F5F9] last:border-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[#8F9380]">{set.setNumber}</span>
+                        <span className="text-[#94A3B8]">{set.setNumber}</span>
                         <span className={`px-1.5 py-0.5 rounded-[2px] border font-mono text-[9px] font-bold uppercase ${typeMeta.badgeClass}`}>
                           {typeMeta.shortLabel}
                         </span>
@@ -432,28 +432,28 @@ export const StrengthSessionDetailsPage: React.FC = () => {
       </section>
 
       {session.notes && (
-        <section className="flex flex-col gap-2 p-4 bg-[#161C24] border border-[#1F2937] rounded-[4px]">
-          <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">Observações</h3>
-          <p className="text-sm text-[#C5C8B4] text-pre-wrap">{session.notes}</p>
+        <section className="flex flex-col gap-2 p-4 bg-[#0E1520] border border-white/[0.06] rounded-[4px]">
+          <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">Observações</h3>
+          <p className="text-sm text-[#CBD5E1] text-pre-wrap">{session.notes}</p>
         </section>
       )}
 
       {/* Modal Salvar como Ficha */}
       {showSaveRoutineModal && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <Card className="p-6 max-w-md w-full bg-[#161C24] border-[#A855F7]/40 flex flex-col gap-4">
+          <Card className="p-6 max-w-md w-full bg-[#0E1520] border-[#9B7BFF]/40 flex flex-col gap-4">
             <div className="flex items-center gap-2">
-              <Bookmark className="h-5 w-5 text-[#A855F7]" />
-              <h3 className="font-display text-lg font-bold text-[#D4E4FA] uppercase">
+              <Bookmark className="h-5 w-5 text-[#9B7BFF]" />
+              <h3 className="font-sans text-lg font-bold text-[#F1F5F9] ">
                 Salvar como Ficha de Treino
               </h3>
             </div>
-            <p className="font-mono text-xs text-[#8F9380]">
+            <p className="font-mono text-xs text-[#94A3B8]">
               Os {session.exercises.length} exercícios e suas séries servirão de modelo para iniciar treinos futuros com 1 clique.
             </p>
             <form onSubmit={handleSaveAsRoutine} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="font-mono text-[10px] uppercase tracking-widest text-[#C5C8B4]">
+                <label className="font-mono text-[10px] uppercase tracking-widest text-[#CBD5E1]">
                   Nome da Ficha *
                 </label>
                 <input
@@ -464,12 +464,12 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   placeholder="Ex: Ficha A - Peito e Tríceps"
                   value={routineName}
                   onChange={(e) => setRoutineName(e.target.value)}
-                  className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#A855F7] text-[#D4E4FA] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
+                  className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
                   autoFocus
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="font-mono text-[10px] uppercase tracking-widest text-[#C5C8B4]">
+                <label className="font-mono text-[10px] uppercase tracking-widest text-[#CBD5E1]">
                   Descrição (Opcional)
                 </label>
                 <input
@@ -478,7 +478,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   placeholder="Ex: Foco em hipertrofia e progressão de carga"
                   value={routineDescription}
                   onChange={(e) => setRoutineDescription(e.target.value)}
-                  className="w-full bg-[#0D1C2D] border border-[#1F2937] focus:border-[#A855F7] text-[#D4E4FA] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
+                  className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
                 />
               </div>
               <div className="flex gap-3 pt-2">
@@ -507,16 +507,16 @@ export const StrengthSessionDetailsPage: React.FC = () => {
       {/* Modal de Confirmação de Exclusão */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <Card className="p-6 max-w-sm w-full bg-[#161C24] border-[#FFB4AB]/30 flex flex-col gap-4">
-            <h3 className="font-display text-lg font-bold text-[#FFB4AB] uppercase">Excluir Sessão?</h3>
-            <p className="font-mono text-xs text-[#C5C8B4]">Esta ação é irreversível. Os dados de telemetria desta sessão serão permanentemente removidos.</p>
+          <Card className="p-6 max-w-sm w-full bg-[#0E1520] border-[#FF6B4A]/30 flex flex-col gap-4">
+            <h3 className="font-sans text-lg font-bold text-[#FF6B4A] ">Excluir Sessão?</h3>
+            <p className="font-mono text-xs text-[#CBD5E1]">Esta ação é irreversível. Os dados de telemetria desta sessão serão permanentemente removidos.</p>
             <div className="flex gap-3 mt-2">
               <Button variant="secondary" onClick={() => setShowDeleteConfirm(false)} className="flex-1">Cancelar</Button>
               <Button
                 variant="tactile"
                 isLoading={isDeleting}
                 onClick={handleDelete}
-                className="flex-1 bg-[#FFB4AB]/20 text-[#FFB4AB] border-[#FFB4AB]/30 hover:bg-[#FFB4AB]/30"
+                className="flex-1 bg-[#FF6B4A]/20 text-[#FF6B4A] border-[#FF6B4A]/30 hover:bg-[#FF6B4A]/30"
               >
                 Confirmar Exclusão
               </Button>

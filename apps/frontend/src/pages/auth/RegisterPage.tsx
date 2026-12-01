@@ -57,7 +57,7 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 min-h-dvh bg-[#0B1117] text-[#D4E4FA] flex flex-col justify-center items-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
+    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col justify-center items-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
       {/* Ambient Path Line from Stitch */}
       <div className="path-line pointer-events-none" />
 
@@ -66,25 +66,25 @@ export const RegisterPage: React.FC = () => {
         <header className="flex items-center justify-between z-10 w-full mb-2">
           <Link
             to="/login"
-            className="text-[#D4E4FA] hover:text-[#D4F684] transition-colors flex items-center gap-1 text-xs font-mono"
+            className="text-[#F1F5F9] hover:text-[#C8FF47] transition-colors flex items-center gap-1 text-xs font-mono"
           >
             ← Voltar
           </Link>
-          <div className="font-mono text-[11px] text-[#C5C8B4] flex items-center gap-2">
-            <span className="w-1.5 h-1.5 bg-[#D4F684] rounded-full animate-pulse"></span>
+          <div className="font-mono text-[11px] text-[#CBD5E1] flex items-center gap-2">
+            <span className="w-1.5 h-1.5 bg-[#C8FF47] rounded-full animate-pulse"></span>
             COMEÇO / 01
           </div>
         </header>
 
         {/* Title Section matching Stitch Criar Registro */}
         <section className="text-center sm:text-left">
-          <span className="font-mono text-[11px] text-[#8F9380] uppercase mb-1 block tracking-widest">
+          <span className="font-mono text-[11px] text-[#94A3B8] uppercase mb-1 block tracking-widest">
             REGISTRO_NOVO
           </span>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#D4E4FA] leading-tight lowercase">
+          <h1 className="font-sans text-4xl sm:text-5xl font-bold text-[#F1F5F9] leading-tight lowercase">
             comece a<br />deixar rastros
           </h1>
-          <p className="font-sans text-xs text-[#C5C8B4] mt-2 lowercase">
+          <p className="font-sans text-xs text-[#CBD5E1] mt-2 lowercase">
             crie sua conta de atleta e centralize seus 5 esportes.
           </p>
         </section>
@@ -94,10 +94,10 @@ export const RegisterPage: React.FC = () => {
           variant="module"
           cornerTagTopLeft="NOVO_ATLETA"
           cornerTagBottomRight="SYNC:ON"
-          className="p-6 sm:p-8 bg-[#161C24]"
+          className="p-6 sm:p-8 bg-[#0E1520]"
         >
           {error && (
-            <div className="mb-6 p-3 rounded-[2px] bg-[#FFB4AB]/10 border border-[#FFB4AB]/30 text-[#FFB4AB] text-xs font-mono flex items-start gap-2.5 animate-fadeIn">
+            <div className="mb-6 p-3 rounded-[2px] bg-[#FF6B4A]/10 border border-[#FF6B4A]/30 text-[#FF6B4A] text-xs font-mono flex items-start gap-2.5 animate-fadeIn">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -160,7 +160,7 @@ export const RegisterPage: React.FC = () => {
               variant="tactile"
               size="lg"
               isLoading={isLoading}
-              className="w-full mt-3 font-display tracking-widest"
+              className="w-full mt-3 font-sans "
             >
               CRIAR CONTA & ENTRAR
             </Button>
@@ -171,18 +171,18 @@ export const RegisterPage: React.FC = () => {
         <footer className="text-center pt-2">
           <Link
             to="/login"
-            className="font-mono text-xs text-[#8F9380] hover:text-[#D4F684] transition-colors uppercase tracking-widest inline-flex items-center gap-1.5"
+            className="font-mono text-xs text-[#94A3B8] hover:text-[#C8FF47] transition-colors uppercase tracking-widest inline-flex items-center gap-1.5"
           >
             já tem registro?{' '}
-            <span className="text-[#D4F684] border-b border-[#D4F684]/40 pb-0.5 font-bold">
+            <span className="text-[#C8FF47] border-b border-[#C8FF47]/40 pb-0.5 font-bold">
               autenticar sessão
             </span>
           </Link>
         </footer>
 
         {/* Security badge footer */}
-        <div className="flex items-center justify-center gap-2 mt-4 text-[10px] font-mono text-[#8F9380]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#D4F684]" />
+        <div className="flex items-center justify-center gap-2 mt-4 text-[10px] font-mono text-[#94A3B8]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#C8FF47]" />
           <span>Isolamento multi-tenant & conformidade estrita LGPD</span>
         </div>
       </main>

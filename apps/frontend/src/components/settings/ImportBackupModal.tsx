@@ -69,20 +69,20 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-[#0D1C2D] border border-[#1F2937] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
-        <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
+      <div className="bg-[#0D1C2D] border border-white/[0.06] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#D4F684]/15 border border-[#D4F684]/30 flex items-center justify-center text-[#D4F684]">
+            <div className="w-8 h-8 rounded-lg bg-[#C8FF47]/15 border border-[#C8FF47]/30 flex items-center justify-center text-[#C8FF47]">
               <UploadCloud className="w-4 h-4" />
             </div>
-            <h3 className="font-display text-base font-bold text-[#D4E4FA] uppercase tracking-wide">
+            <h3 className="font-sans text-base font-bold text-[#F1F5F9] ">
               Restaurar / Importar Backup
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-[#8F9380] hover:text-[#D4E4FA] text-lg leading-none"
+            className="text-[#94A3B8] hover:text-[#F1F5F9] text-lg leading-none"
           >
             <X className="w-5 h-5" />
           </button>
@@ -93,31 +93,31 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
             <div className="flex items-center gap-3 p-4 bg-[#10B981]/15 border border-[#10B981]/30 rounded-xl text-[#10B981]">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div className="flex flex-col">
-                <span className="font-display text-sm font-bold uppercase">
+                <span className="font-sans text-sm font-bold ">
                   Restauração Concluída
                 </span>
-                <span className="text-xs text-[#D4E4FA]/80">
+                <span className="text-xs text-[#F1F5F9]/80">
                   Os dados foram integrados à sua conta com sucesso.
                 </span>
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
-              <div className="bg-[#161C24] p-3 rounded-lg border border-[#1F2937] text-center">
-                <span className="font-mono text-[9px] text-[#8F9380] uppercase">Sessões</span>
-                <p className="font-display text-base font-bold text-[#D4F684]">
+              <div className="bg-[#0E1520] p-3 rounded-lg border border-white/[0.06] text-center">
+                <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Sessões</span>
+                <p className="font-sans text-base font-bold text-[#C8FF47]">
                   {result.imported?.sessions ?? 0}
                 </p>
               </div>
-              <div className="bg-[#161C24] p-3 rounded-lg border border-[#1F2937] text-center">
-                <span className="font-mono text-[9px] text-[#8F9380] uppercase">Metas</span>
-                <p className="font-display text-base font-bold text-[#38BDF8]">
+              <div className="bg-[#0E1520] p-3 rounded-lg border border-white/[0.06] text-center">
+                <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Metas</span>
+                <p className="font-sans text-base font-bold text-[#38BDF8]">
                   {result.imported?.goals ?? 0}
                 </p>
               </div>
-              <div className="bg-[#161C24] p-3 rounded-lg border border-[#1F2937] text-center">
-                <span className="font-mono text-[9px] text-[#8F9380] uppercase">Tênis</span>
-                <p className="font-display text-base font-bold text-[#FFB800]">
+              <div className="bg-[#0E1520] p-3 rounded-lg border border-white/[0.06] text-center">
+                <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Tênis</span>
+                <p className="font-sans text-base font-bold text-[#FFB800]">
                   {result.imported?.shoes ?? 0}
                 </p>
               </div>
@@ -126,7 +126,7 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
             <button
               type="button"
               onClick={onClose}
-              className="w-full py-2.5 px-4 bg-[#D4F684] text-[#051424] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all mt-2"
+              className="w-full py-2.5 px-4 bg-[#C8FF47] text-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all mt-2"
             >
               Concluir
             </button>
@@ -135,15 +135,15 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
           <div className="flex flex-col gap-4">
             {/* Seletor de Arquivo */}
             <div className="flex flex-col gap-1.5">
-              <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+              <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
                 Arquivo de Backup (.json)
               </label>
-              <label className="border-2 border-dashed border-[#1F2937] hover:border-[#D4F684]/60 bg-[#161C24] rounded-xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors text-center">
-                <FileText className="w-8 h-8 text-[#8F9380]" />
-                <span className="font-mono text-xs text-[#D4E4FA]">
+              <label className="border-2 border-dashed border-white/[0.06] hover:border-[#C8FF47]/60 bg-[#0E1520] rounded-xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors text-center">
+                <FileText className="w-8 h-8 text-[#94A3B8]" />
+                <span className="font-mono text-xs text-[#F1F5F9]">
                   {fileName || 'Clique para selecionar o arquivo JSON'}
                 </span>
-                <span className="text-[10px] text-[#8F9380]">
+                <span className="text-[10px] text-[#94A3B8]">
                   Apenas backups exportados pelo PACELOG
                 </span>
                 <input
@@ -159,7 +159,7 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
               <>
                 {/* Modo de Importação */}
                 <div className="flex flex-col gap-2">
-                  <label className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest">
+                  <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
                     Modo de Integração
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -168,12 +168,12 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
                       onClick={() => setMode('merge')}
                       className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-all ${
                         mode === 'merge'
-                          ? 'bg-[#161C24] border-[#D4F684] text-[#D4F684]'
-                          : 'bg-[#051424] border-[#1F2937] text-[#8F9380]'
+                          ? 'bg-[#0E1520] border-[#C8FF47] text-[#C8FF47]'
+                          : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8]'
                       }`}
                     >
                       <span className="font-mono text-xs font-bold uppercase">Mesclar (Merge)</span>
-                      <span className="text-[10px] text-[#8F9380]">
+                      <span className="text-[10px] text-[#94A3B8]">
                         Mantém histórico atual e adiciona novos
                       </span>
                     </button>
@@ -182,12 +182,12 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
                       onClick={() => setMode('replace')}
                       className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-all ${
                         mode === 'replace'
-                          ? 'bg-[#161C24] border-[#FF3366] text-[#FF3366]'
-                          : 'bg-[#051424] border-[#1F2937] text-[#8F9380]'
+                          ? 'bg-[#0E1520] border-[#FF3366] text-[#FF3366]'
+                          : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8]'
                       }`}
                     >
                       <span className="font-mono text-xs font-bold uppercase">Substituir</span>
-                      <span className="text-[10px] text-[#8F9380]">
+                      <span className="text-[10px] text-[#94A3B8]">
                         Apaga dados atuais antes de importar
                       </span>
                     </button>
@@ -207,7 +207,7 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
             <div className="flex gap-3 mt-2">
               <button
                 type="button"
-                className="flex-1 py-2.5 px-3 border border-[#1F2937] text-[#C5C8B4] hover:bg-[#161C24] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+                className="flex-1 py-2.5 px-3 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
                 onClick={onClose}
                 disabled={isSubmitting}
               >
@@ -217,7 +217,7 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
                 type="button"
                 onClick={handleImport}
                 disabled={!fileContent || isSubmitting}
-                className="flex-1 py-2.5 px-3 bg-[#D4F684] text-[#051424] hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(212,246,132,0.3)] disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex-1 py-2.5 px-3 bg-[#C8FF47] text-[#0E1520] hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(212,246,132,0.3)] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? 'Importando…' : 'Iniciar Importação'}
               </button>

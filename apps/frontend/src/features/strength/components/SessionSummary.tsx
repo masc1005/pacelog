@@ -61,7 +61,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
   return (
     <div className="flex flex-col gap-6 max-w-2xl mx-auto w-full" aria-label="Resumo da sessão">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <h2 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
+        <h2 className="font-sans text-2xl font-bold text-[#F1F5F9] ">
           Resumo da sessão
         </h2>
 
@@ -69,13 +69,13 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
           <button
             type="button"
             onClick={() => setShowRoutineInput((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#A855F7]/15 border border-[#A855F7]/40 text-[#A855F7] hover:bg-[#A855F7]/25 font-mono text-xs uppercase tracking-wider transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#9B7BFF]/15 border border-[#9B7BFF]/40 text-[#9B7BFF] hover:bg-[#9B7BFF]/25 font-mono text-xs uppercase tracking-wider transition-colors"
           >
             <Bookmark className="h-3.5 w-3.5" />
             <span>Salvar como Ficha</span>
           </button>
         ) : (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#D4F684]/15 border border-[#D4F684]/40 text-[#D4F684] font-mono text-xs uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#C8FF47]/15 border border-[#C8FF47]/40 text-[#C8FF47] font-mono text-xs uppercase tracking-wider">
             <Check className="h-3.5 w-3.5" />
             <span>Ficha Salva</span>
           </span>
@@ -85,7 +85,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
       {showRoutineInput && (
         <form
           onSubmit={handleCreateRoutine}
-          className="flex flex-col sm:flex-row gap-2 p-4 bg-[#161C24] border border-[#A855F7]/40 rounded-[4px]"
+          className="flex flex-col sm:flex-row gap-2 p-4 bg-[#0E1520] border border-[#9B7BFF]/40 rounded-[4px]"
         >
           <input
             type="text"
@@ -95,21 +95,21 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
             placeholder="Nome da Ficha (ex: Ficha A - Superiores)"
             value={routineName}
             onChange={(e) => setRoutineName(e.target.value)}
-            className="flex-1 bg-[#0D1C2D] border border-[#1F2937] focus:border-[#A855F7] text-[#D4E4FA] font-sans text-sm rounded-[4px] px-3 py-2 outline-none"
+            className="flex-1 bg-[#0D1C2D] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2 outline-none"
             autoFocus
           />
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setShowRoutineInput(false)}
-              className="px-3 py-2 border border-[#1F2937] text-[#8F9380] hover:text-[#D4E4FA] font-mono text-xs uppercase rounded-[4px]"
+              className="px-3 py-2 border border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9] font-mono text-xs uppercase rounded-[4px]"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isCreatingRoutine}
-              className="px-4 py-2 bg-[#A855F7] text-white hover:bg-[#9333EA] font-mono text-xs uppercase font-bold rounded-[4px] disabled:opacity-50"
+              className="px-4 py-2 bg-[#9B7BFF] text-white hover:bg-[#9333EA] font-mono text-xs uppercase font-bold rounded-[4px] disabled:opacity-50"
             >
               {isCreatingRoutine ? 'Salvando…' : 'Confirmar'}
             </button>
@@ -118,10 +118,10 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="flex flex-col p-4 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px] col-span-2 sm:col-span-1">
+        <div className="flex flex-col p-4 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px] col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between mb-1">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">Duração</span>
-            <span className="font-mono text-[10px] text-[#A855F7]">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">Duração</span>
+            <span className="font-mono text-[10px] text-[#9B7BFF]">
               {formatDuration(durationMinutes * 60)}
             </span>
           </div>
@@ -133,10 +133,10 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
               max={1440}
               value={durationMinutes}
               onChange={(e) => setDurationMinutes(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))}
-              className="w-20 bg-[#161C24] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-display text-lg font-bold rounded px-2 py-0.5 outline-none"
+              className="w-20 bg-[#0E1520] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-sans text-lg font-bold rounded px-2 py-0.5 outline-none"
               aria-label="Duração em minutos"
             />
-            <span className="font-mono text-xs text-[#8F9380]">min</span>
+            <span className="font-mono text-xs text-[#94A3B8]">min</span>
           </div>
           {forgottenCheck && durationMinutes !== forgottenCheck.durationUntilLastSetMinutes && (
             <button
@@ -178,7 +178,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
       </div>
 
       <div className="flex flex-col gap-2 mt-4">
-        <h3 className="font-mono text-xs uppercase tracking-widest text-[#8F9380] mb-2">Exercícios Concluídos</h3>
+        <h3 className="font-mono text-xs uppercase tracking-widest text-[#94A3B8] mb-2">Exercícios Concluídos</h3>
         {session.exercises.map((exercise) => {
           const completedSets = exercise.sets.filter(
             (s) => s.status === 'completed'
@@ -187,8 +187,8 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
           const prepCount = completedSets.filter((s) => normalizePrimarySetType(s.type) === 'prep').length;
           const workingCount = completedSets.filter((s) => normalizePrimarySetType(s.type) === 'working').length;
           return (
-            <div key={exercise.id} className="flex items-center justify-between p-4 bg-[#161C24] border border-[#1F2937] rounded-[4px] flex-wrap gap-2">
-              <span className="font-display font-bold text-[#D4E4FA]">
+            <div key={exercise.id} className="flex items-center justify-between p-4 bg-[#0E1520] border border-white/[0.06] rounded-[4px] flex-wrap gap-2">
+              <span className="font-sans font-bold text-[#F1F5F9]">
                 {exercise.exerciseNameSnapshot}
               </span>
               <div className="flex items-center gap-2 font-mono text-xs">
@@ -203,11 +203,11 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
                   </span>
                 )}
                 {workingCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-[2px] bg-[#D4F684]/15 text-[#D4F684] border border-[#D4F684]/40 text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded-[2px] bg-[#C8FF47]/15 text-[#C8FF47] border border-[#C8FF47]/40 text-[10px]">
                     {workingCount} VL
                   </span>
                 )}
-                <span className="text-[#D4F684] font-bold">
+                <span className="text-[#C8FF47] font-bold">
                   {completedSets.length} séries
                 </span>
               </div>
@@ -219,7 +219,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8">
         <button
           id="btn-edit-session"
-          className="flex items-center justify-center gap-2 py-4 px-4 bg-[#161C24] border border-[#1F2937] text-[#C5C8B4] hover:bg-[#1F2937] hover:text-[#D4E4FA] font-mono text-sm uppercase font-bold tracking-widest rounded-[2px] transition-colors"
+          className="flex items-center justify-center gap-2 py-4 px-4 bg-[#0E1520] border border-white/[0.06] text-[#CBD5E1] hover:bg-[#1C2738] hover:text-[#F1F5F9] font-mono text-sm uppercase font-bold tracking-widest rounded-[2px] transition-colors"
           onClick={onEdit}
           disabled={isSaving}
         >
@@ -227,7 +227,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
         </button>
         <button
           id="btn-save-session"
-          className="flex items-center justify-center gap-2 py-4 px-4 bg-[#D4F684] text-[#0A0D14] hover:bg-[#bce65c] font-mono text-sm uppercase font-bold tracking-widest rounded-[2px] transition-colors shadow-[0_0_20px_rgba(212,246,132,0.2)] hover:shadow-[0_0_30px_rgba(212,246,132,0.4)] disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex items-center justify-center gap-2 py-4 px-4 bg-[#C8FF47] text-[#0A0D14] hover:bg-[#bce65c] font-mono text-sm uppercase font-bold tracking-widest rounded-[2px] transition-colors shadow-[0_0_20px_rgba(212,246,132,0.2)] hover:shadow-[0_0_30px_rgba(212,246,132,0.4)] disabled:opacity-50 disabled:cursor-not-allowed"
           onClick={() => onSave(durationMinutes)}
           disabled={isSaving}
         >
@@ -240,9 +240,9 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col p-4 bg-[#0D1C2D] border border-[#1F2937] rounded-[4px]">
-      <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380] mb-1">{label}</span>
-      <span className="font-display text-lg font-bold text-[#D4E4FA]">{value}</span>
+    <div className="flex flex-col p-4 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px]">
+      <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] mb-1">{label}</span>
+      <span className="font-sans text-lg font-bold text-[#F1F5F9]">{value}</span>
     </div>
   );
 }

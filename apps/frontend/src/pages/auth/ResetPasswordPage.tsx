@@ -48,20 +48,20 @@ export const ResetPasswordPage: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 min-h-dvh bg-[#0B1117] text-[#D4E4FA] flex flex-col justify-center items-center p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
+    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col justify-center items-center p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
       <div className="path-line pointer-events-none" />
 
       <main className="w-full max-w-md relative z-10 flex flex-col gap-6">
         <header className="flex flex-col items-center text-center gap-3">
-          <div className="font-mono text-sm tracking-[0.25em] text-[#D4F684] uppercase font-bold">PACELOG</div>
-          <h1 className="font-display text-4xl font-bold text-[#D4E4FA] leading-tight">Nova Senha</h1>
-          <p className="font-mono text-[11px] text-[#C5C8B4] uppercase tracking-widest">defina uma nova chave de acesso</p>
+          <div className="font-mono text-sm tracking-[0.25em] text-[#C8FF47] uppercase font-bold">PACELOG</div>
+          <h1 className="font-sans text-4xl font-bold text-[#F1F5F9] leading-tight">Nova Senha</h1>
+          <p className="font-mono text-[11px] text-[#CBD5E1] uppercase tracking-widest">defina uma nova chave de acesso</p>
         </header>
 
-        <Card className="p-6 bg-[#161C24] border-[#1F2937] w-full">
+        <Card className="p-6 bg-[#0E1520] border-white/[0.06] w-full">
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             {error && (
-              <div className="bg-[#2B0D0D] border border-[#FFB4AB]/30 rounded-[2px] p-3 text-[#FFB4AB] font-mono text-xs">{error}</div>
+              <div className="bg-[#2B0D0D] border border-[#FF6B4A]/30 rounded-[2px] p-3 text-[#FF6B4A] font-mono text-xs">{error}</div>
             )}
             <Input
               label="Nova senha"

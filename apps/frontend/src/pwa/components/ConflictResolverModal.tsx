@@ -38,14 +38,14 @@ export const ConflictResolverModal: React.FC = () => {
     >
       <div className="w-full max-w-md bg-[#0D1C2D] border border-yellow-500/30 rounded-[4px] shadow-2xl flex flex-col gap-0 overflow-hidden">
         {/* Header */}
-        <div className="flex items-start gap-3 px-5 py-4 border-b border-[#1F2937]">
+        <div className="flex items-start gap-3 px-5 py-4 border-b border-white/[0.06]">
           <AlertTriangle className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <h2 id="conflict-title" className="font-display text-sm font-bold text-[#D4E4FA] uppercase tracking-wide">
+            <h2 id="conflict-title" className="font-sans text-sm font-bold text-[#F1F5F9] ">
               Conflito de dados detectado
             </h2>
-            <p className="font-mono text-xs text-[#8F9380] mt-1">
-              Operação: <span className="text-[#C5C8B4]">{operationLabel}</span>
+            <p className="font-mono text-xs text-[#94A3B8] mt-1">
+              Operação: <span className="text-[#CBD5E1]">{operationLabel}</span>
             </p>
             {conflicts.length > 1 && (
               <p className="font-mono text-xs text-yellow-400 mt-0.5">
@@ -57,7 +57,7 @@ export const ConflictResolverModal: React.FC = () => {
 
         {/* Descrição */}
         <div className="px-5 py-4">
-          <p className="font-mono text-xs text-[#8F9380] leading-relaxed">
+          <p className="font-mono text-xs text-[#94A3B8] leading-relaxed">
             Este dado foi alterado em outro dispositivo enquanto você estava offline.
             Escolha qual versão deve prevalecer:
           </p>
@@ -68,34 +68,34 @@ export const ConflictResolverModal: React.FC = () => {
           {/* Servidor */}
           <button
             onClick={() => resolveConflict(conflict.queueItem.id, 'server')}
-            className="group flex items-start gap-3 w-full text-left p-3 border border-[#1F2937] hover:border-[#38BDF8]/50 hover:bg-[#38BDF8]/5 rounded-[4px] transition-all"
+            className="group flex items-start gap-3 w-full text-left p-3 border border-white/[0.06] hover:border-[#38BDF8]/50 hover:bg-[#38BDF8]/5 rounded-[4px] transition-all"
           >
             <Server className="w-4 h-4 text-[#38BDF8] mt-0.5 shrink-0" aria-hidden="true" />
             <div>
-              <p className="font-mono text-xs font-bold text-[#D4E4FA] group-hover:text-[#38BDF8] transition-colors">
+              <p className="font-mono text-xs font-bold text-[#F1F5F9] group-hover:text-[#38BDF8] transition-colors">
                 Manter versão do servidor
               </p>
-              <p className="font-mono text-xs text-[#8F9380] mt-0.5">{remoteLabel}</p>
+              <p className="font-mono text-xs text-[#94A3B8] mt-0.5">{remoteLabel}</p>
             </div>
           </button>
 
           {/* Local */}
           <button
             onClick={() => resolveConflict(conflict.queueItem.id, 'local')}
-            className="group flex items-start gap-3 w-full text-left p-3 border border-[#1F2937] hover:border-[#D4F684]/50 hover:bg-[#D4F684]/5 rounded-[4px] transition-all"
+            className="group flex items-start gap-3 w-full text-left p-3 border border-white/[0.06] hover:border-[#C8FF47]/50 hover:bg-[#C8FF47]/5 rounded-[4px] transition-all"
           >
-            <Smartphone className="w-4 h-4 text-[#D4F684] mt-0.5 shrink-0" aria-hidden="true" />
+            <Smartphone className="w-4 h-4 text-[#C8FF47] mt-0.5 shrink-0" aria-hidden="true" />
             <div>
-              <p className="font-mono text-xs font-bold text-[#D4E4FA] group-hover:text-[#D4F684] transition-colors">
+              <p className="font-mono text-xs font-bold text-[#F1F5F9] group-hover:text-[#C8FF47] transition-colors">
                 Usar minha versão local
               </p>
-              <p className="font-mono text-xs text-[#8F9380] mt-0.5">{localLabel}</p>
+              <p className="font-mono text-xs text-[#94A3B8] mt-0.5">{localLabel}</p>
             </div>
           </button>
         </div>
 
         <div className="px-5 pb-4">
-          <p className="font-mono text-[10px] text-[#8F9380]">
+          <p className="font-mono text-[10px] text-[#94A3B8]">
             Esta escolha é permanente e não pode ser desfeita.
           </p>
         </div>

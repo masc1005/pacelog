@@ -129,19 +129,19 @@ export const GearDetailsPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6 font-sans max-w-2xl mx-auto w-full pb-10">
-      <div className="flex items-center gap-3 border-b border-[#1F2937] pb-4">
+      <div className="flex items-center gap-3 border-b border-white/[0.06] pb-4">
         <Button variant="secondary" onClick={() => navigate('/gear')} className="px-2">
-          <ChevronLeft className="w-5 h-5 text-[#8F9380]" />
+          <ChevronLeft className="w-5 h-5 text-[#94A3B8]" />
         </Button>
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <h1 className="font-sans text-2xl font-bold text-[#F1F5F9] ">
             Detalhes do Equipamento
           </h1>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="h-64 bg-[#161C24] border border-[#1F2937] rounded animate-pulse" />
+        <div className="h-64 bg-[#0E1520] border border-white/[0.06] rounded animate-pulse" />
       ) : gear ? (
         <div className="flex flex-col gap-6">
           <GearCard gear={gear} />
@@ -149,10 +149,10 @@ export const GearDetailsPage: React.FC = () => {
           {/* Seção de Componentes (Bicicletas) */}
           {supportsComponents && (
             <div className="flex flex-col gap-3">
-              <div className="flex justify-between items-center border-b border-[#1F2937] pb-2">
+              <div className="flex justify-between items-center border-b border-white/[0.06] pb-2">
                 <div className="flex items-center gap-2">
                   <Wrench className="w-4 h-4 text-[#10B981]" />
-                  <h2 className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest font-bold">
+                  <h2 className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest font-bold">
                     Componentes da Bicicleta ({gear.components?.length ?? 0})
                   </h2>
                 </div>
@@ -169,14 +169,14 @@ export const GearDetailsPage: React.FC = () => {
               </div>
 
               {isAddingComponent && (
-                <Card className="p-4 bg-[#051424] border-[#1F2937]">
+                <Card className="p-4 bg-[#0E1520] border-white/[0.06]">
                   <form onSubmit={handleCreateComponent} className="flex flex-col gap-3">
-                    <span className="font-mono text-xs text-[#D4E4FA] uppercase tracking-wider font-bold">
+                    <span className="font-mono text-xs text-[#F1F5F9] uppercase tracking-wider font-bold">
                       Novo Componente para Rastrear
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block font-mono text-[10px] text-[#8F9380] uppercase mb-1">
+                        <label className="block font-mono text-[10px] text-[#94A3B8] uppercase mb-1">
                           Nome *
                         </label>
                         <input
@@ -185,11 +185,11 @@ export const GearDetailsPage: React.FC = () => {
                           value={compName}
                           onChange={(e) => setCompName(e.target.value)}
                           required
-                          className="w-full bg-[#161C24] border border-[#1F2937] rounded px-3 py-2 text-xs text-[#D4E4FA] focus:border-[#D4F684] outline-none"
+                          className="w-full bg-[#0E1520] border border-white/[0.06] rounded px-3 py-2 text-xs text-[#F1F5F9] focus:border-[#C8FF47] outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block font-mono text-[10px] text-[#8F9380] uppercase mb-1">
+                        <label className="block font-mono text-[10px] text-[#94A3B8] uppercase mb-1">
                           Vida Útil (km)
                         </label>
                         <input
@@ -199,11 +199,11 @@ export const GearDetailsPage: React.FC = () => {
                           onChange={(e) =>
                             setCompLimitKm(e.target.value === '' ? '' : Number(e.target.value))
                           }
-                          className="w-full bg-[#161C24] border border-[#1F2937] rounded px-3 py-2 text-xs text-[#D4E4FA] focus:border-[#D4F684] outline-none"
+                          className="w-full bg-[#0E1520] border border-white/[0.06] rounded px-3 py-2 text-xs text-[#F1F5F9] focus:border-[#C8FF47] outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block font-mono text-[10px] text-[#8F9380] uppercase mb-1">
+                        <label className="block font-mono text-[10px] text-[#94A3B8] uppercase mb-1">
                           Km Já Usados
                         </label>
                         <input
@@ -211,7 +211,7 @@ export const GearDetailsPage: React.FC = () => {
                           placeholder="0"
                           value={compAlreadyUsedKm}
                           onChange={(e) => setCompAlreadyUsedKm(Number(e.target.value))}
-                          className="w-full bg-[#161C24] border border-[#1F2937] rounded px-3 py-2 text-xs text-[#D4E4FA] focus:border-[#D4F684] outline-none"
+                          className="w-full bg-[#0E1520] border border-white/[0.06] rounded px-3 py-2 text-xs text-[#F1F5F9] focus:border-[#C8FF47] outline-none"
                         />
                       </div>
                     </div>
@@ -245,14 +245,14 @@ export const GearDetailsPage: React.FC = () => {
                     return (
                       <Card
                         key={comp.id}
-                        className="p-3 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-2"
+                        className="p-3 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-2"
                       >
                         <div className="flex justify-between items-start">
                           <div className="flex flex-col">
-                            <span className="font-mono text-sm font-bold text-[#D4E4FA] uppercase tracking-wide">
+                            <span className="font-mono text-sm font-bold text-[#F1F5F9] uppercase tracking-wide">
                               {comp.name}
                             </span>
-                            <span className="font-mono text-[10px] text-[#8F9380]">
+                            <span className="font-mono text-[10px] text-[#94A3B8]">
                               Instalado em {formatDistance(comp.installedAtKm, 1)} da bike
                               {comp.replacements > 0 &&
                                 ` · ${comp.replacements} substituiç${
@@ -266,7 +266,7 @@ export const GearDetailsPage: React.FC = () => {
                               type="button"
                               onClick={() => handleReplaceComponent(comp.id, comp.name)}
                               title="Registrar substituição da peça"
-                              className="px-2 py-1 rounded bg-[#161C24] border border-[#1F2937] hover:border-[#10B981] text-[#10B981] font-mono text-[10px] uppercase flex items-center gap-1 transition-colors"
+                              className="px-2 py-1 rounded bg-[#0E1520] border border-white/[0.06] hover:border-[#10B981] text-[#10B981] font-mono text-[10px] uppercase flex items-center gap-1 transition-colors"
                             >
                               <RefreshCw className="w-3 h-3" />
                               Trocar
@@ -275,7 +275,7 @@ export const GearDetailsPage: React.FC = () => {
                               type="button"
                               onClick={() => handleRemoveComponent(comp.id, comp.name)}
                               title="Remover componente"
-                              className="p-1 rounded text-[#8F9380] hover:text-[#EF4444] transition-colors"
+                              className="p-1 rounded text-[#94A3B8] hover:text-[#EF4444] transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -288,8 +288,8 @@ export const GearDetailsPage: React.FC = () => {
                   })}
                 </div>
               ) : (
-                <div className="p-4 bg-[#051424] border border-[#1F2937] border-dashed rounded text-center">
-                  <p className="font-mono text-xs text-[#8F9380]">
+                <div className="p-4 bg-[#0E1520] border border-white/[0.06] border-dashed rounded text-center">
+                  <p className="font-mono text-xs text-[#94A3B8]">
                     Nenhum componente cadastrado ainda. Monitore corrente, cassete e pneus individualmente.
                   </p>
                 </div>
@@ -299,7 +299,7 @@ export const GearDetailsPage: React.FC = () => {
 
           {/* Ações */}
           <div className="flex flex-col gap-3">
-            <h2 className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest border-b border-[#1F2937] pb-2">
+            <h2 className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest border-b border-white/[0.06] pb-2">
               Ações
             </h2>
 
@@ -317,7 +317,7 @@ export const GearDetailsPage: React.FC = () => {
                 <Button
                   variant="secondary"
                   onClick={handleSetDefault}
-                  leftIcon={<Check className="w-4 h-4 text-[#D4F684]" />}
+                  leftIcon={<Check className="w-4 h-4 text-[#C8FF47]" />}
                   className="justify-start"
                 >
                   Definir como Padrão

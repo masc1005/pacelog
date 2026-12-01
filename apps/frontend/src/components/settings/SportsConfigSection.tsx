@@ -49,10 +49,10 @@ export const SportsConfigSection: React.FC = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <h2 className="font-sans text-lg font-bold text-[#F1F5F9] ">
             Esportes e Métricas
           </h2>
-          <p className="font-mono text-xs text-[#8F9380] mt-0.5">
+          <p className="font-mono text-xs text-[#94A3B8] mt-0.5">
             Gerencie as modalidades ativas no seletor de treinos e personalize os campos coletados.
           </p>
         </div>
@@ -60,7 +60,7 @@ export const SportsConfigSection: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowAddCustomModal(true)}
-          className="flex items-center gap-1.5 py-2 px-3 bg-[#D4F684] text-[#051424] font-mono text-xs uppercase font-bold tracking-wider rounded-lg shadow-[0_0_15px_rgba(212,246,132,0.3)] hover:opacity-90 transition-all"
+          className="flex items-center gap-1.5 py-2 px-3 bg-[#C8FF47] text-[#0E1520] font-mono text-xs uppercase font-bold tracking-wider rounded-lg shadow-[0_0_15px_rgba(212,246,132,0.3)] hover:opacity-90 transition-all"
         >
           <Plus className="w-4 h-4" />
           Adicionar Esporte
@@ -75,7 +75,7 @@ export const SportsConfigSection: React.FC = () => {
             <Card
               key={sport.sportKey}
               className={`p-4 bg-[#0D1C2D] border transition-all flex items-center justify-between gap-3 ${
-                sport.isActive ? 'border-[#1F2937]' : 'border-[#1F2937]/50 opacity-60'
+                sport.isActive ? 'border-white/[0.06]' : 'border-white/[0.06]/50 opacity-60'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -91,16 +91,16 @@ export const SportsConfigSection: React.FC = () => {
                 </div>
                 <div className="flex flex-col">
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase">
+                    <span className="font-sans text-sm font-bold text-[#F1F5F9] ">
                       {sport.displayName}
                     </span>
                     {sport.isCustom && (
-                      <span className="font-mono text-[9px] bg-[#161C24] text-[#D4F684] px-1.5 py-0.5 rounded border border-[#1F2937]">
+                      <span className="font-mono text-[9px] bg-[#0E1520] text-[#C8FF47] px-1.5 py-0.5 rounded border border-white/[0.06]">
                         Custom
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[10px] text-[#8F9380]">
+                  <span className="font-mono text-[10px] text-[#94A3B8]">
                     {sport.metricsConfig?.filter((m) => m.visible).length || 0} métricas ativas
                   </span>
                   {(gearCategoryBySport[sport.sportKey] ?? []).length > 0 && (
@@ -111,7 +111,7 @@ export const SportsConfigSection: React.FC = () => {
                           defaultGearId: event.target.value || null,
                         })
                       }
-                      className="mt-2 max-w-[190px] bg-[#161C24] border border-[#1F2937] rounded px-2 py-1 text-[10px] font-mono text-[#C5C8B4]"
+                      className="mt-2 max-w-[190px] bg-[#0E1520] border border-white/[0.06] rounded px-2 py-1 text-[10px] font-mono text-[#CBD5E1]"
                       aria-label={`Equipamento padrão de ${sport.displayName}`}
                     >
                       <option value="">Sem equipamento padrão</option>
@@ -134,7 +134,7 @@ export const SportsConfigSection: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedSportToConfig(sport)}
-                  className="p-2 text-[#8F9380] hover:text-[#D4E4FA] bg-[#161C24] hover:bg-[#1F2937] border border-[#1F2937] rounded-lg transition-colors"
+                  className="p-2 text-[#94A3B8] hover:text-[#F1F5F9] bg-[#0E1520] hover:bg-[#1C2738] border border-white/[0.06] rounded-lg transition-colors"
                   title="Configurar campos e métricas"
                 >
                   <Sliders className="w-4 h-4" />
@@ -145,12 +145,12 @@ export const SportsConfigSection: React.FC = () => {
                   type="button"
                   onClick={() => handleToggleSport(sport)}
                   className={`w-11 h-6 rounded-full transition-colors relative p-0.5 ${
-                    sport.isActive ? 'bg-[#D4F684]' : 'bg-[#161C24] border border-[#1F2937]'
+                    sport.isActive ? 'bg-[#C8FF47]' : 'bg-[#0E1520] border border-white/[0.06]'
                   }`}
                   aria-label={`Alternar esporte ${sport.displayName}`}
                 >
                   <div
-                    className={`w-5 h-5 rounded-full bg-[#051424] transition-transform ${
+                    className={`w-5 h-5 rounded-full bg-[#0E1520] transition-transform ${
                       sport.isActive ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />

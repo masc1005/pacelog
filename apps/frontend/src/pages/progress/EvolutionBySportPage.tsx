@@ -66,7 +66,7 @@ export const EvolutionBySportPage: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#D4F684]" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#C8FF47]" />
       </div>
     );
   }
@@ -75,7 +75,7 @@ export const EvolutionBySportPage: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
         <AlertTriangle className="h-10 w-10 text-[#FF6B35]" />
-        <p className="font-mono text-sm text-[#8F9380] uppercase">{error || 'Dados indisponíveis'}</p>
+        <p className="font-mono text-sm text-[#94A3B8] uppercase">{error || 'Dados indisponíveis'}</p>
         <button onClick={() => navigate(-1)} className="text-[#5CA9E6] font-mono text-xs hover:underline">
           Voltar
         </button>
@@ -97,20 +97,20 @@ export const EvolutionBySportPage: React.FC = () => {
   const isImprovement = varPercent > 0;
 
   const VarIcon = isNeutral ? Minus : isImprovement ? TrendingUp : TrendingDown;
-  const varColor = isNeutral ? 'text-[#D4E4FA]' : isImprovement ? 'text-[#D4F684]' : 'text-[#FF6B35]';
+  const varColor = isNeutral ? 'text-[#F1F5F9]' : isImprovement ? 'text-[#C8FF47]' : 'text-[#FF6B35]';
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
-        <div className="bg-[#051424] border border-[#1F2937] p-3 rounded shadow-lg">
-          <p className="font-mono text-[10px] text-[#C5C8B4] uppercase mb-2">{label}</p>
+        <div className="bg-[#0E1520] border border-white/[0.06] p-3 rounded shadow-lg">
+          <p className="font-mono text-[10px] text-[#CBD5E1] uppercase mb-2">{label}</p>
           <div className="flex flex-col gap-1">
-            <p className="font-sans text-sm text-[#D4E4FA]">
+            <p className="font-sans text-sm text-[#F1F5F9]">
               <span className="text-[#5CA9E6] font-bold">Carga (sRPE-TL):</span> {payload[0]?.value} AU
             </p>
             {payload[1] && payload[1].value > 0 && (
-              <p className="font-sans text-sm text-[#D4E4FA]">
-                <span className="text-[#D4F684] font-bold">Volume:</span> {payload[1].value}
+              <p className="font-sans text-sm text-[#F1F5F9]">
+                <span className="text-[#C8FF47] font-bold">Volume:</span> {payload[1].value}
               </p>
             )}
           </div>
@@ -123,18 +123,18 @@ export const EvolutionBySportPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 font-sans max-w-4xl mx-auto w-full pb-20">
       {/* Header */}
-      <div className="flex items-center gap-4 border-b border-[#1F2937] pb-4">
+      <div className="flex items-center gap-4 border-b border-white/[0.06] pb-4">
         <button
           onClick={() => navigate('/progress')}
-          className="p-2 rounded-full hover:bg-[#161C24] text-[#8F9380] hover:text-[#D4E4FA] transition-colors"
+          className="p-2 rounded-full hover:bg-[#0E1520] text-[#94A3B8] hover:text-[#F1F5F9] transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
+          <h1 className="font-sans text-2xl font-bold text-[#F1F5F9] ">
             Evolução: {sportName}
           </h1>
-          <p className="font-mono text-xs text-[#8F9380] mt-1 uppercase">
+          <p className="font-mono text-xs text-[#94A3B8] mt-1 uppercase">
             6 Semanas de Telemetria
           </p>
         </div>
@@ -145,13 +145,13 @@ export const EvolutionBySportPage: React.FC = () => {
           Nunca compara métricas entre esportes diferentes.
       ========================================== */}
       {v2Data && (
-        <Card className="p-6 border-[#1F2937] bg-[#0D1C2D] flex flex-col gap-4">
+        <Card className="p-6 border-white/[0.06] bg-[#0D1C2D] flex flex-col gap-4">
           <div className="flex items-start justify-between">
             <div>
-              <p className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest">
+              <p className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest">
                 Métrica principal
               </p>
-              <p className="font-display text-lg font-bold text-[#D4E4FA] mt-1">
+              <p className="font-sans text-lg font-bold text-[#F1F5F9] mt-1">
                 {v2Data.primaryMetricLabel || '—'}
               </p>
               {v2Data.primaryMetricDirection && (
@@ -160,7 +160,7 @@ export const EvolutionBySportPage: React.FC = () => {
                 </p>
               )}
             </div>
-            <span className="font-mono text-[10px] text-[#8F9380] border border-[#1F2937] rounded-full px-2 py-0.5">
+            <span className="font-mono text-[10px] text-[#94A3B8] border border-white/[0.06] rounded-full px-2 py-0.5">
               {v2Data.sessionsCount} sessões
             </span>
           </div>
@@ -168,7 +168,7 @@ export const EvolutionBySportPage: React.FC = () => {
           {/* Valor atual */}
           {comparison?.currentValue != null && (
             <div className="flex items-end gap-2">
-              <span className="font-display text-4xl font-bold text-[#D4E4FA]">
+              <span className="font-sans text-4xl font-bold text-[#F1F5F9]">
                 {formatMetricValue(comparison.currentValue, v2Data.primaryMetricUnit, v2Data.primaryMetricKey)}
               </span>
             </div>
@@ -181,7 +181,7 @@ export const EvolutionBySportPage: React.FC = () => {
               <span className={`font-mono text-base font-bold ${varColor}`}>
                 {varPercent > 0 ? '+' : ''}{varPercent.toFixed(1)}%
               </span>
-              <span className="font-mono text-xs text-[#8F9380]">
+              <span className="font-mono text-xs text-[#94A3B8]">
                 vs período anterior ({comparison.baselinePeriod.label})
               </span>
             </div>
@@ -189,29 +189,29 @@ export const EvolutionBySportPage: React.FC = () => {
 
           {/* Baseline */}
           {hasComparison && comparison && (
-            <div className="flex gap-6 border-t border-[#1F2937] pt-3">
+            <div className="flex gap-6 border-t border-white/[0.06] pt-3">
               <div>
-                <p className="font-mono text-[10px] text-[#8F9380] uppercase">Atual ({comparison.currentPeriod.label})</p>
-                <p className="font-mono text-sm text-[#D4E4FA]">
+                <p className="font-mono text-[10px] text-[#94A3B8] uppercase">Atual ({comparison.currentPeriod.label})</p>
+                <p className="font-mono text-sm text-[#F1F5F9]">
                   {formatMetricValue(comparison.currentValue, v2Data.primaryMetricUnit, v2Data.primaryMetricKey)}
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[10px] text-[#8F9380] uppercase">Baseline ({comparison.baselinePeriod.label})</p>
-                <p className="font-mono text-sm text-[#D4E4FA]">
+                <p className="font-mono text-[10px] text-[#94A3B8] uppercase">Baseline ({comparison.baselinePeriod.label})</p>
+                <p className="font-mono text-sm text-[#F1F5F9]">
                   {formatMetricValue(comparison.baselineValue, v2Data.primaryMetricUnit, v2Data.primaryMetricKey)}
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[10px] text-[#8F9380] uppercase">Confiança</p>
-                <p className="font-mono text-sm text-[#D4E4FA] capitalize">{comparison.confidence}</p>
+                <p className="font-mono text-[10px] text-[#94A3B8] uppercase">Confiança</p>
+                <p className="font-mono text-sm text-[#F1F5F9] capitalize">{comparison.confidence}</p>
               </div>
             </div>
           )}
 
           {/* Dados insuficientes */}
           {v2Data.confidence === 'low' && (
-            <div className="flex items-center gap-2 text-[#8F9380] border-t border-[#1F2937] pt-3">
+            <div className="flex items-center gap-2 text-[#94A3B8] border-t border-white/[0.06] pt-3">
               <AlertCircle className="h-4 w-4" />
               <span className="font-mono text-xs">Dados insuficientes para gerar comparação confiável.</span>
             </div>
@@ -219,9 +219,9 @@ export const EvolutionBySportPage: React.FC = () => {
 
           {/* Nota para musculação */}
           {sportKey === 'strength' && hasComparison && varPercent > 0 && (
-            <div className="flex items-start gap-2 bg-[#1F2937]/50 p-3 rounded-lg">
-              <Info className="h-3.5 w-3.5 text-[#8F9380] mt-0.5 shrink-0" />
-              <p className="font-mono text-[10px] text-[#8F9380]">
+            <div className="flex items-start gap-2 bg-[#1C2738]/50 p-3 rounded-lg">
+              <Info className="h-3.5 w-3.5 text-[#94A3B8] mt-0.5 shrink-0" />
+              <p className="font-mono text-[10px] text-[#94A3B8]">
                 Aumento de volume não implica automaticamente melhora de força. Observe RPE e progressão por exercício.
               </p>
             </div>
@@ -229,9 +229,9 @@ export const EvolutionBySportPage: React.FC = () => {
 
           {/* Nota para jiu-jitsu */}
           {sportKey === 'jiujitsu' && hasComparison && (
-            <div className="flex items-start gap-2 bg-[#1F2937]/50 p-3 rounded-lg">
-              <Info className="h-3.5 w-3.5 text-[#8F9380] mt-0.5 shrink-0" />
-              <p className="font-mono text-[10px] text-[#8F9380]">
+            <div className="flex items-start gap-2 bg-[#1C2738]/50 p-3 rounded-lg">
+              <Info className="h-3.5 w-3.5 text-[#94A3B8] mt-0.5 shrink-0" />
+              <p className="font-mono text-[10px] text-[#94A3B8]">
                 Volume de rolas e consistência no tatame são os sinais principais de progresso. Submissões sofridas fazem parte do aprendizado.
               </p>
             </div>
@@ -239,9 +239,9 @@ export const EvolutionBySportPage: React.FC = () => {
 
           {/* Evidências */}
           {v2Data.evidence.length > 0 && (
-            <div className="flex flex-col gap-1 border-t border-[#1F2937] pt-3">
+            <div className="flex flex-col gap-1 border-t border-white/[0.06] pt-3">
               {v2Data.evidence.map((e, i) => (
-                <p key={i} className="font-mono text-[10px] text-[#8F9380] flex items-start gap-2">
+                <p key={i} className="font-mono text-[10px] text-[#94A3B8] flex items-start gap-2">
                   <span className="text-[#4A5568]">→</span>
                   {e}
                 </p>
@@ -254,24 +254,24 @@ export const EvolutionBySportPage: React.FC = () => {
       {/* KPI Cards legados */}
       {data && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="p-4 border-[#1F2937] flex flex-col gap-1 bg-[#0D1C2D]">
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase tracking-widest">Sessões Totais</span>
-            <span className="font-display text-2xl font-bold text-[#D4E4FA]">{data.totalSessions}</span>
+          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#0D1C2D]">
+            <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-widest">Sessões Totais</span>
+            <span className="font-sans text-2xl font-bold text-[#F1F5F9]">{data.totalSessions}</span>
           </Card>
-          <Card className="p-4 border-[#1F2937] flex flex-col gap-1 bg-[#0D1C2D]">
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase tracking-widest">Tempo Total</span>
-            <span className="font-display text-2xl font-bold text-[#D4E4FA]">{formatDuration(data.totalDurationSeconds)}</span>
+          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#0D1C2D]">
+            <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-widest">Tempo Total</span>
+            <span className="font-sans text-2xl font-bold text-[#F1F5F9]">{formatDuration(data.totalDurationSeconds)}</span>
           </Card>
-          <Card className="p-4 border-[#1F2937] flex flex-col gap-1 bg-[#0D1C2D]">
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase tracking-widest">Carga Total (6 sem)</span>
-            <span className="font-display text-2xl font-bold text-[#D4E4FA]">{data.totalSessionalLoad} AU</span>
+          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#0D1C2D]">
+            <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-widest">Carga Total (6 sem)</span>
+            <span className="font-sans text-2xl font-bold text-[#F1F5F9]">{data.totalSessionalLoad} AU</span>
           </Card>
           {Object.entries(data.sportSpecificHighlights).slice(0, 1).map(([key, value]) => (
-            <Card key={key} className="p-4 border-[#1F2937] flex flex-col gap-1 bg-[#0D1C2D]">
-              <span className="font-mono text-[9px] text-[#8F9380] uppercase tracking-widest">
+            <Card key={key} className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#0D1C2D]">
+              <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-widest">
                 {key.replace(/([A-Z])/g, ' $1').trim()}
               </span>
-              <span className="font-display text-2xl font-bold text-[#D4E4FA]">{value as React.ReactNode}</span>
+              <span className="font-sans text-2xl font-bold text-[#F1F5F9]">{value as React.ReactNode}</span>
             </Card>
           ))}
         </div>
@@ -279,10 +279,10 @@ export const EvolutionBySportPage: React.FC = () => {
 
       {/* Gráfico de Carga */}
       {chartData.length > 0 && (
-        <Card className="p-6 border-[#1F2937]">
+        <Card className="p-6 border-white/[0.06]">
           <div className="flex items-center gap-2 mb-2">
             <TrendingUp className="h-5 w-5 text-[#5CA9E6]" />
-            <h2 className="font-display text-sm font-bold text-[#C5C8B4] uppercase tracking-wider">
+            <h2 className="font-sans text-sm font-bold text-[#CBD5E1] tracking-wider">
               Carga sRPE-TL vs Volume
             </h2>
           </div>
@@ -309,15 +309,15 @@ export const EvolutionBySportPage: React.FC = () => {
                     <stop offset="95%" stopColor="#5CA9E6" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="colorVolume" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#D4F684" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#D4F684" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#C8FF47" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#C8FF47" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="name" stroke="#8F9380" fontSize={10} tickLine={false} axisLine={false} />
-                <YAxis stroke="#8F9380" fontSize={10} tickLine={false} axisLine={false} />
+                <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} tickLine={false} axisLine={false} />
+                <YAxis stroke="#94A3B8" fontSize={10} tickLine={false} axisLine={false} />
                 <Tooltip content={<CustomTooltip />} />
                 <Area type="monotone" dataKey="Carga" stroke="#5CA9E6" strokeWidth={3} fillOpacity={1} fill="url(#colorCarga)" />
-                <Area type="monotone" dataKey="Volume" stroke="#D4F684" strokeWidth={2} fillOpacity={1} fill="url(#colorVolume)" />
+                <Area type="monotone" dataKey="Volume" stroke="#C8FF47" strokeWidth={2} fillOpacity={1} fill="url(#colorVolume)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -333,17 +333,17 @@ export const EvolutionBySportPage: React.FC = () => {
           (Jiu-Jitsu, Boxe, Futevôlei)
       ========================================== */}
       {sportKey && ['jiujitsu', 'boxing', 'futevolei'].includes(sportKey) && (
-        <Card className="p-6 border-[#1F2937] bg-[#0D1C2D] flex flex-col gap-5">
-          <div className="flex items-start justify-between flex-wrap gap-3 border-b border-[#1F2937] pb-4">
+        <Card className="p-6 border-white/[0.06] bg-[#0D1C2D] flex flex-col gap-5">
+          <div className="flex items-start justify-between flex-wrap gap-3 border-b border-white/[0.06] pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-[3px] bg-[#161C24] border border-[#1F2937] flex items-center justify-center">
-                <BookOpen className="h-4 w-4 text-[#D4F684]" />
+              <div className="w-9 h-9 rounded-[3px] bg-[#0E1520] border border-white/[0.06] flex items-center justify-center">
+                <BookOpen className="h-4 w-4 text-[#C8FF47]" />
               </div>
               <div>
-                <h2 className="font-display text-base font-bold text-[#D4E4FA] uppercase tracking-wide">
+                <h2 className="font-sans text-base font-bold text-[#F1F5F9] ">
                   Diário Técnico & Repertório de Fundamentos
                 </h2>
-                <p className="font-mono text-[10px] text-[#8F9380] uppercase">
+                <p className="font-mono text-[10px] text-[#94A3B8] uppercase">
                   Frequência de prática e radar de fundamentos esquecidos (últimos 180 dias)
                 </p>
               </div>
@@ -351,10 +351,10 @@ export const EvolutionBySportPage: React.FC = () => {
 
             {data?.techniqueRepertoire && (
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] px-2.5 py-1 rounded-[3px] bg-[#161C24] border border-[#1F2937] text-[#C5C8B4]">
-                  <strong className="text-[#D4F684]">{data.techniqueRepertoire.uniqueTechniquesCount}</strong> fundamentos mapeados
+                <span className="font-mono text-[10px] px-2.5 py-1 rounded-[3px] bg-[#0E1520] border border-white/[0.06] text-[#CBD5E1]">
+                  <strong className="text-[#C8FF47]">{data.techniqueRepertoire.uniqueTechniquesCount}</strong> fundamentos mapeados
                 </span>
-                <span className="font-mono text-[10px] px-2.5 py-1 rounded-[3px] bg-[#161C24] border border-[#1F2937] text-[#C5C8B4]">
+                <span className="font-mono text-[10px] px-2.5 py-1 rounded-[3px] bg-[#0E1520] border border-white/[0.06] text-[#CBD5E1]">
                   <strong className="text-[#5CA9E6]">{data.techniqueRepertoire.totalTaggedSessions}</strong> treinos com tags
                 </span>
               </div>
@@ -362,21 +362,21 @@ export const EvolutionBySportPage: React.FC = () => {
           </div>
 
           {!data?.techniqueRepertoire || data.techniqueRepertoire.uniqueTechniquesCount === 0 ? (
-            <div className="flex flex-col items-center justify-center p-6 bg-[#161C24] border border-dashed border-[#1F2937] rounded-[4px] gap-2 text-center">
-              <p className="font-mono text-xs text-[#C5C8B4] uppercase">
+            <div className="flex flex-col items-center justify-center p-6 bg-[#0E1520] border border-dashed border-white/[0.06] rounded-[4px] gap-2 text-center">
+              <p className="font-mono text-xs text-[#CBD5E1] uppercase">
                 Nenhum fundamento registrado ainda em {sportName}
               </p>
-              <p className="font-sans text-xs text-[#8F9380] max-w-md">
-                Ao registrar ou editar uma sessão de {sportName}, marque os chips dos fundamentos praticados no <strong className="text-[#D4F684]">Diário Técnico</strong> para acompanhar sua frequência e identificar posições negligenciadas.
+              <p className="font-sans text-xs text-[#94A3B8] max-w-md">
+                Ao registrar ou editar uma sessão de {sportName}, marque os chips dos fundamentos praticados no <strong className="text-[#C8FF47]">Diário Técnico</strong> para acompanhar sua frequência e identificar posições negligenciadas.
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Fundamentos Mais Afiados */}
-              <div className="flex flex-col gap-3 p-4 bg-[#161C24] border border-[#1F2937] rounded-[4px]">
+              <div className="flex flex-col gap-3 p-4 bg-[#0E1520] border border-white/[0.06] rounded-[4px]">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#D4F684]" />
-                  <h3 className="font-mono text-[11px] font-bold text-[#D4F684] uppercase tracking-wider">
+                  <CheckCircle2 className="h-4 w-4 text-[#C8FF47]" />
+                  <h3 className="font-mono text-[11px] font-bold text-[#C8FF47] uppercase tracking-wider">
                     Mais Praticados (Arsenal Principal)
                   </h3>
                 </div>
@@ -391,11 +391,11 @@ export const EvolutionBySportPage: React.FC = () => {
                     return (
                       <div key={tech.name} className="flex flex-col gap-1">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-sans font-medium text-[#D4E4FA] truncate">
+                          <span className="font-sans font-medium text-[#F1F5F9] truncate">
                             {tech.name}
                           </span>
-                          <span className="font-mono text-[10px] text-[#8F9380]">
-                            <strong className="text-[#D4F684]">{tech.count}x</strong> •{' '}
+                          <span className="font-mono text-[10px] text-[#94A3B8]">
+                            <strong className="text-[#C8FF47]">{tech.count}x</strong> •{' '}
                             {tech.daysSinceLastPractice === 0
                               ? 'hoje'
                               : `há ${tech.daysSinceLastPractice}d`}
@@ -403,7 +403,7 @@ export const EvolutionBySportPage: React.FC = () => {
                         </div>
                         <div className="w-full h-1.5 bg-[#0D1C2D] rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-[#D4F684] rounded-full transition-all"
+                            className="h-full bg-[#C8FF47] rounded-full transition-all"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -414,7 +414,7 @@ export const EvolutionBySportPage: React.FC = () => {
               </div>
 
               {/* Fundamentos Negligenciados (> 14 dias sem praticar) */}
-              <div className="flex flex-col gap-3 p-4 bg-[#161C24] border border-[#1F2937] rounded-[4px]">
+              <div className="flex flex-col gap-3 p-4 bg-[#0E1520] border border-white/[0.06] rounded-[4px]">
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-[#FFB800]" />
                   <h3 className="font-mono text-[11px] font-bold text-[#FFB800] uppercase tracking-wider">
@@ -423,11 +423,11 @@ export const EvolutionBySportPage: React.FC = () => {
                 </div>
 
                 {data.techniqueRepertoire.neglected.length === 0 ? (
-                  <div className="flex flex-col justify-center flex-1 p-3 bg-[#0D1C2D] border border-[#1F2937] rounded-[3px]">
-                    <p className="font-mono text-xs text-[#D4F684]">
+                  <div className="flex flex-col justify-center flex-1 p-3 bg-[#0D1C2D] border border-white/[0.06] rounded-[3px]">
+                    <p className="font-mono text-xs text-[#C8FF47]">
                       Repertório em dia!
                     </p>
-                    <p className="font-sans text-xs text-[#8F9380] mt-1">
+                    <p className="font-sans text-xs text-[#94A3B8] mt-1">
                       Todos os fundamentos registrados foram praticados nos últimos 14 dias.
                     </p>
                   </div>
@@ -439,10 +439,10 @@ export const EvolutionBySportPage: React.FC = () => {
                         className="flex items-center justify-between p-2.5 bg-[#0D1C2D] border border-[#FFB800]/30 rounded-[3px]"
                       >
                         <div className="flex flex-col">
-                          <span className="font-sans text-xs font-medium text-[#D4E4FA]">
+                          <span className="font-sans text-xs font-medium text-[#F1F5F9]">
                             {tech.name}
                           </span>
-                          <span className="font-mono text-[10px] text-[#8F9380]">
+                          <span className="font-mono text-[10px] text-[#94A3B8]">
                             Praticado {tech.count}x no total
                           </span>
                         </div>
@@ -462,16 +462,16 @@ export const EvolutionBySportPage: React.FC = () => {
       {/* Destaques específicos */}
       {data && Object.keys(data.sportSpecificHighlights).length > 1 && (
         <div>
-          <h2 className="font-display text-sm font-bold text-[#C5C8B4] uppercase tracking-wider mb-4 border-b border-[#1F2937] pb-2">
+          <h2 className="font-sans text-sm font-bold text-[#CBD5E1] tracking-wider mb-4 border-b border-white/[0.06] pb-2">
             Métricas Específicas
           </h2>
           <div className="grid grid-cols-2 gap-4">
             {Object.entries(data.sportSpecificHighlights).slice(1).map(([key, value]) => (
-              <Card key={key} className="p-4 border-[#1F2937] flex items-center justify-between">
-                <span className="font-mono text-[10px] text-[#8F9380] uppercase">
+              <Card key={key} className="p-4 border-white/[0.06] flex items-center justify-between">
+                <span className="font-mono text-[10px] text-[#94A3B8] uppercase">
                   {key.replace(/([A-Z])/g, ' $1').trim()}
                 </span>
-                <span className="font-display text-lg font-bold text-[#D4F684]">{value as React.ReactNode}</span>
+                <span className="font-sans text-lg font-bold text-[#C8FF47]">{value as React.ReactNode}</span>
               </Card>
             ))}
           </div>

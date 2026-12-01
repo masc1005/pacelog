@@ -43,13 +43,13 @@ export const SyncStatusIndicator: React.FC = () => {
         title={isSyncing ? 'Sincronizando...' : total > 0 ? `${total} itens pendentes` : 'Offline'}
       >
         {isSyncing ? (
-          <Loader2 className="w-4 h-4 text-[#D4F684] animate-spin" />
+          <Loader2 className="w-4 h-4 text-[#C8FF47] animate-spin" />
         ) : !isOnline ? (
-          <CloudOff className="w-4 h-4 text-[#8F9380]" />
+          <CloudOff className="w-4 h-4 text-[#94A3B8]" />
         ) : hasIssues ? (
           <Cloud className="w-4 h-4 text-red-400" />
         ) : (
-          <Cloud className="w-4 h-4 text-[#D4F684]" />
+          <Cloud className="w-4 h-4 text-[#C8FF47]" />
         )}
 
         {/* Badge numérico */}
@@ -58,7 +58,7 @@ export const SyncStatusIndicator: React.FC = () => {
             className={`absolute -top-1 -right-1 min-w-[16px] h-4 rounded-full text-[9px] font-bold font-mono flex items-center justify-center px-0.5 ${
               hasIssues
                 ? 'bg-red-500 text-white'
-                : 'bg-[#D4F684] text-[#051424]'
+                : 'bg-[#C8FF47] text-[#0E1520]'
             }`}
             aria-hidden="true"
           >

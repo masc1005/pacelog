@@ -37,7 +37,7 @@ export const SET_TYPE_META: Record<
     shortLabel: 'VL',
     label: 'Série Válida',
     badgeClass:
-      'bg-[#D4F684]/15 text-[#D4F684] border-[#D4F684]/40 hover:bg-[#D4F684]/25',
+      'bg-[#C8FF47]/15 text-[#C8FF47] border-[#C8FF47]/40 hover:bg-[#C8FF47]/25',
     next: 'warmup',
   },
 };
@@ -98,7 +98,7 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
   return (
     <div
       className={`grid grid-cols-[4.5rem_1fr_1fr_3.5rem] gap-2 items-center px-2 py-1.5 rounded-[4px] transition-colors ${
-        isCompleted ? 'bg-[#D4F684]/10' : isSkipped ? 'opacity-50' : ''
+        isCompleted ? 'bg-[#C8FF47]/10' : isSkipped ? 'opacity-50' : ''
       }`}
       id={`set-${set.id}`}
       role="row"
@@ -124,8 +124,8 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
         <input
           id={`reps-${set.id}`}
           type="number"
-          className={`w-full max-w-[60px] text-center font-display text-lg font-bold bg-transparent border-b-2 outline-none transition-colors ${
-            isCompleted ? 'text-[#D4F684] border-transparent' : 'text-[#D4E4FA] border-[#1F2937] focus:border-[#D4F684]'
+          className={`w-full max-w-[60px] text-center font-sans text-lg font-bold bg-transparent border-b-2 outline-none transition-colors ${
+            isCompleted ? 'text-[#C8FF47] border-transparent' : 'text-[#F1F5F9] border-white/[0.06] focus:border-[#C8FF47]'
           }`}
           placeholder={String(previousSet?.reps ?? '—')}
           value={reps}
@@ -144,13 +144,13 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
       {/* Carga */}
       <div className="flex justify-center">
         {set.loadUnit === 'bodyweight' ? (
-          <span className="font-mono text-[10px] uppercase text-[#8F9380] text-center">Peso<br/>Corporal</span>
+          <span className="font-mono text-[10px] uppercase text-[#94A3B8] text-center">Peso<br/>Corporal</span>
         ) : (
           <input
             id={`load-${set.id}`}
             type="number"
-            className={`w-full max-w-[60px] text-center font-display text-lg font-bold bg-transparent border-b-2 outline-none transition-colors ${
-              isCompleted ? 'text-[#D4F684] border-transparent' : 'text-[#D4E4FA] border-[#1F2937] focus:border-[#D4F684]'
+            className={`w-full max-w-[60px] text-center font-sans text-lg font-bold bg-transparent border-b-2 outline-none transition-colors ${
+              isCompleted ? 'text-[#C8FF47] border-transparent' : 'text-[#F1F5F9] border-white/[0.06] focus:border-[#C8FF47]'
             }`}
             placeholder={String(previousSet?.load ?? '—')}
             value={load}
@@ -173,7 +173,7 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
         {isCompleted ? (
           <button
             id={`btn-undo-${set.id}`}
-            className="flex items-center justify-center w-7 h-7 rounded-[2px] bg-[#D4F684] text-[#0A0D14] font-bold shadow-[0_0_10px_rgba(212,246,132,0.3)] transition-all"
+            className="flex items-center justify-center w-7 h-7 rounded-[2px] bg-[#C8FF47] text-[#0A0D14] font-bold shadow-[0_0_10px_rgba(212,246,132,0.3)] transition-all"
             onClick={handleUndo}
             aria-label={`Desfazer conclusão da série ${set.setNumber}`}
           >
@@ -182,7 +182,7 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
         ) : (
           <button
             id={`btn-complete-${set.id}`}
-            className="flex items-center justify-center w-7 h-7 rounded-[2px] bg-[#161C24] border border-[#1F2937] text-[#8F9380] hover:text-[#D4F684] hover:border-[#D4F684] transition-all"
+            className="flex items-center justify-center w-7 h-7 rounded-[2px] bg-[#0E1520] border border-white/[0.06] text-[#94A3B8] hover:text-[#C8FF47] hover:border-[#C8FF47] transition-all"
             onClick={handleComplete}
             aria-label={`Concluir série ${set.setNumber}`}
           >
@@ -191,7 +191,7 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
         )}
         <button
           id={`btn-remove-set-${set.id}`}
-          className="flex items-center justify-center w-7 h-7 rounded-[2px] text-[#8F9380] hover:bg-red-500/10 hover:text-red-500 transition-colors"
+          className="flex items-center justify-center w-7 h-7 rounded-[2px] text-[#94A3B8] hover:bg-red-500/10 hover:text-red-500 transition-colors"
           onClick={() => onRemove(set.id)}
           aria-label={`Remover série ${set.setNumber}`}
         >

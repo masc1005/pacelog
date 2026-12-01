@@ -27,9 +27,9 @@ const ICON_MAP = {
 };
 
 const COLOR_MAP = {
-  success: { bg: '#0D2B1A', border: '#D4F684', icon: '#D4F684', text: '#D4E4FA' },
-  error: { bg: '#2B0D0D', border: '#FFB4AB', icon: '#FFB4AB', text: '#D4E4FA' },
-  warning: { bg: '#2B1F0D', border: '#FFB800', icon: '#FFB800', text: '#D4E4FA' },
+  success: { bg: '#0D2B1A', border: '#C8FF47', icon: '#C8FF47', text: '#F1F5F9' },
+  error: { bg: '#2B0D0D', border: '#FF6B4A', icon: '#FF6B4A', text: '#F1F5F9' },
+  warning: { bg: '#2B1F0D', border: '#FFB800', icon: '#FFB800', text: '#F1F5F9' },
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

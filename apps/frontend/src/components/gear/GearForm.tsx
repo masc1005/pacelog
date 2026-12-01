@@ -144,12 +144,12 @@ export const GearForm: React.FC<GearFormProps> = ({
   };
 
   return (
-    <Card className="p-6 bg-[#0D1C2D] border-[#1F2937]">
+    <Card className="p-6 bg-[#0D1C2D] border-white/[0.06]">
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* Seleção de Categoria (apenas na criação) */}
         {!initialData && (
           <div>
-            <label className="block font-mono text-[11px] text-[#8F9380] uppercase tracking-wider mb-2">
+            <label className="block font-mono text-[11px] text-[#94A3B8] uppercase tracking-wider mb-2">
               Tipo de Equipamento *
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -164,11 +164,11 @@ export const GearForm: React.FC<GearFormProps> = ({
                     onClick={() => handleCategoryChange(cat)}
                     className={`flex flex-col items-center gap-1.5 p-3 rounded border text-center transition-all ${
                       isSelected
-                        ? 'border-[#D4F684] bg-[#D4F684]/10 text-[#D4F684]'
-                        : 'border-[#1F2937] bg-[#161C24] text-[#8F9380] hover:border-[#454839]'
+                        ? 'border-[#C8FF47] bg-[#C8FF47]/10 text-[#C8FF47]'
+                        : 'border-white/[0.06] bg-[#0E1520] text-[#94A3B8] hover:border-[#454839]'
                     }`}
                   >
-                    <Icon className="w-5 h-5" style={{ color: isSelected ? '#D4F684' : cMeta.color }} />
+                    <Icon className="w-5 h-5" style={{ color: isSelected ? '#C8FF47' : cMeta.color }} />
                     <span className="font-mono text-[11px] font-bold">{cMeta.singular}</span>
                   </button>
                 );
@@ -306,11 +306,11 @@ export const GearForm: React.FC<GearFormProps> = ({
 
         {/* Componentes para Ciclismo na Criação */}
         {!initialData && category === 'bike' && (
-          <div className="p-4 bg-[#161C24] border border-[#1F2937] rounded flex flex-col gap-3">
+          <div className="p-4 bg-[#0E1520] border border-white/[0.06] rounded flex flex-col gap-3">
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <Wrench className="w-4 h-4 text-[#10B981]" />
-                <span className="font-mono text-xs font-bold text-[#D4E4FA] uppercase tracking-wide">
+                <span className="font-mono text-xs font-bold text-[#F1F5F9] uppercase tracking-wide">
                   Componentes da Bicicleta
                 </span>
               </div>
@@ -324,7 +324,7 @@ export const GearForm: React.FC<GearFormProps> = ({
                 Adicionar
               </Button>
             </div>
-            <p className="text-[11px] text-[#8F9380]">
+            <p className="text-[11px] text-[#94A3B8]">
               Monitore desgaste de corrente e pneus individualmente com base na quilometragem da bike.
             </p>
 
@@ -332,7 +332,7 @@ export const GearForm: React.FC<GearFormProps> = ({
               {components.map((comp, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 bg-[#0D1C2D] border border-[#1F2937] rounded"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 bg-[#0D1C2D] border border-white/[0.06] rounded"
                 >
                   <div className="sm:col-span-5">
                     <input
@@ -340,7 +340,7 @@ export const GearForm: React.FC<GearFormProps> = ({
                       placeholder="Nome (ex: Corrente)"
                       value={comp.name}
                       onChange={(e) => handleUpdateComponent(idx, { name: e.target.value })}
-                      className="w-full bg-[#161C24] border border-[#1F2937] rounded px-2.5 py-1.5 text-xs text-[#D4E4FA] focus:border-[#D4F684] outline-none"
+                      className="w-full bg-[#0E1520] border border-white/[0.06] rounded px-2.5 py-1.5 text-xs text-[#F1F5F9] focus:border-[#C8FF47] outline-none"
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -354,7 +354,7 @@ export const GearForm: React.FC<GearFormProps> = ({
                             e.target.value === '' ? undefined : Number(e.target.value),
                         })
                       }
-                      className="w-full bg-[#161C24] border border-[#1F2937] rounded px-2.5 py-1.5 text-xs text-[#D4E4FA] focus:border-[#D4F684] outline-none"
+                      className="w-full bg-[#0E1520] border border-white/[0.06] rounded px-2.5 py-1.5 text-xs text-[#F1F5F9] focus:border-[#C8FF47] outline-none"
                       title="Limite de km antes da troca recomendada"
                     />
                   </div>
@@ -368,7 +368,7 @@ export const GearForm: React.FC<GearFormProps> = ({
                           alreadyUsedKm: Number(e.target.value),
                         })
                       }
-                      className="w-full bg-[#161C24] border border-[#1F2937] rounded px-2.5 py-1.5 text-xs text-[#D4E4FA] focus:border-[#D4F684] outline-none"
+                      className="w-full bg-[#0E1520] border border-white/[0.06] rounded px-2.5 py-1.5 text-xs text-[#F1F5F9] focus:border-[#C8FF47] outline-none"
                       title="Quilômetros já rodados pelo componente até hoje"
                     />
                   </div>
@@ -376,7 +376,7 @@ export const GearForm: React.FC<GearFormProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRemoveComponent(idx)}
-                      className="text-[#8F9380] hover:text-[#EF4444] p-1.5"
+                      className="text-[#94A3B8] hover:text-[#EF4444] p-1.5"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -387,17 +387,17 @@ export const GearForm: React.FC<GearFormProps> = ({
           </div>
         )}
 
-        <div className="flex items-center gap-3 p-3 bg-[#161C24] border border-[#1F2937] rounded">
+        <div className="flex items-center gap-3 p-3 bg-[#0E1520] border border-white/[0.06] rounded">
           <input
             type="checkbox"
             id="isDefault"
             checked={isDefault}
             onChange={(e) => setIsDefault(e.target.checked)}
-            className="w-4 h-4 accent-[#D4F684] bg-transparent border-[#454839]"
+            className="w-4 h-4 accent-[#C8FF47] bg-transparent border-[#454839]"
           />
           <label
             htmlFor="isDefault"
-            className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest cursor-pointer"
+            className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest cursor-pointer"
           >
             Definir como {meta.singular.toLowerCase()} padrão ({meta.label})
           </label>
