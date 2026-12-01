@@ -114,15 +114,21 @@ const SettingsPage = React.lazy(() =>
   }))
 );
 
+const RankDetailsPage = React.lazy(() =>
+  import('./features/ranking/pages/RankDetailsPage').then((m) => ({
+    default: m.RankDetailsPage,
+  }))
+);
+
 const TacticalPageLoader: React.FC = () => (
   <div
-    className="flex flex-col items-center justify-center min-h-dvh w-full bg-[#0B1117] gap-3 p-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))]"
+    className="flex flex-col items-center justify-center min-h-dvh w-full bg-[#070B11] gap-3 p-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))]"
     aria-busy="true"
   >
-    <div className="w-9 h-9 rounded-lg bg-[#A855F7]/10 border border-[#A855F7]/30 flex items-center justify-center animate-pulse">
-      <div className="w-3.5 h-3.5 rounded-full bg-[#A855F7]" />
+    <div className="w-9 h-9 rounded-lg bg-[#C8FF47]/10 border border-[#C8FF47]/30 flex items-center justify-center animate-pulse">
+      <div className="w-3.5 h-3.5 rounded-full bg-[#C8FF47]" />
     </div>
-    <span className="font-mono text-xs text-[#8F9380] uppercase tracking-widest animate-pulse">
+    <span className="font-mono text-xs text-[#94A3B8] uppercase tracking-widest animate-pulse">
       Carregando módulo…
     </span>
   </div>
@@ -207,6 +213,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="progress/goals/new" element={<CreateGoalPage />} />
           <Route path="progress/goals/:id" element={<GoalDetailsPage />} />
           <Route path="progress/insights" element={<InsightsPage />} />
+          <Route path="progress/rank/details" element={<RankDetailsPage />} />
 
           {/* Perfil & Configurações */}
           <Route path="profile" element={<ProfilePage />} />
