@@ -6,6 +6,8 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?:
     | 'sage'
     | 'lime'
+    | 'emerald'
+    | 'coral'
     | 'orange'
     | 'blue'
     | 'cyan'
@@ -29,8 +31,10 @@ export const Badge: React.FC<BadgeProps> = ({
 }) => {
   const variants = {
     lime: 'bg-[#C8FF47]/14 text-[#C8FF47]',
+    emerald: 'bg-[#34D399]/14 text-[#34D399]',
     sage: 'bg-[#34D399]/14 text-[#34D399]',
     green: 'bg-[#34D399]/14 text-[#34D399]',
+    coral: 'bg-[#FF6B4A]/14 text-[#FF6B4A]',
     orange: 'bg-[#FF6B4A]/14 text-[#FF6B4A]',
     crimson: 'bg-[#FF6B4A]/14 text-[#FF6B4A]',
     amber: 'bg-[#F59E0B]/14 text-[#F59E0B]',

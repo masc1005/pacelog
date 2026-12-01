@@ -14,14 +14,14 @@ import {
 } from 'lucide-react';
 
 const sportMeta: Record<string, { name: string; color: string; icon: React.ElementType }> = {
-  running: { name: 'Corrida', color: '#5CA9E6', icon: Activity },
-  football: { name: 'Futebol', color: '#D4F684', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield },
-  strength: { name: 'Musculação', color: '#A855F7', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
+  running: { name: 'Corrida', color: '#38BDF8', icon: Activity },
+  football: { name: 'Futebol', color: '#34D399', icon: Flame },
+  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: Sun },
+  boxing: { name: 'Boxe', color: '#FF6B4A', icon: Zap },
+  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: Shield },
+  strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
+  swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
+  cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
 };
 
 export type GoalStatusFilter = 'all' | 'active' | 'paused' | 'completed';
@@ -65,7 +65,6 @@ export const GoalFilters: React.FC<GoalFiltersProps> = ({
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Pílulas enxutas de Status com contador discreto */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-0.5">
         {statusTabs.map((tab) => {
           const isSelected = statusFilter === tab.id;
@@ -74,16 +73,16 @@ export const GoalFilters: React.FC<GoalFiltersProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onStatusChange(tab.id)}
-              className={`shrink-0 inline-flex items-center gap-1.5 h-7 px-3 rounded-full font-mono text-[11px] uppercase font-bold border transition-all cursor-pointer ${
+              className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full font-sans text-xs font-semibold transition-all cursor-pointer ${
                 isSelected
-                  ? 'bg-[#D4F684] text-[#051424] border-[#D4F684]'
-                  : 'bg-[#0D1C2D] text-[#8F9380] border-[#1F2937] hover:text-[#D4E4FA] hover:border-[#454839]'
+                  ? 'bg-[#C8FF47] text-[#070B11]'
+                  : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#151E2C] hover:text-[#F1F5F9]'
               }`}
             >
               <span>{tab.label}</span>
               <span
-                className={`text-[10px] font-normal ${
-                  isSelected ? 'text-[#051424]/75' : 'text-[#8F9380]/75'
+                className={`font-mono text-[10px] ${
+                  isSelected ? 'text-[#070B11]/75' : 'text-[#64748B]'
                 }`}
               >
                 {tab.count}
@@ -93,15 +92,14 @@ export const GoalFilters: React.FC<GoalFiltersProps> = ({
         })}
       </div>
 
-      {/* Pílulas enxutas de Modalidade */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-0.5">
         <button
           type="button"
           onClick={() => onSportChange('all')}
-          className={`shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full font-mono text-[11px] uppercase font-bold border transition-all cursor-pointer ${
+          className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full font-sans text-xs font-medium transition-all cursor-pointer ${
             sportFilter === 'all'
-              ? 'bg-[#161C24] text-[#D4E4FA] border-[#D4F684]'
-              : 'bg-[#0D1C2D] text-[#8F9380] border-[#1F2937] hover:text-[#D4E4FA] hover:border-[#454839]'
+              ? 'bg-[#1C2738] text-[#F1F5F9] ring-1 ring-[#C8FF47]/50'
+              : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#151E2C] hover:text-[#F1F5F9]'
           }`}
         >
           <Layers className="w-3 h-3" />
@@ -121,16 +119,13 @@ export const GoalFilters: React.FC<GoalFiltersProps> = ({
               key={key}
               type="button"
               onClick={() => onSportChange(isSelected ? 'all' : (key as SportKey))}
-              className={`shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full font-mono text-[11px] uppercase font-bold border transition-all cursor-pointer ${
+              className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full font-sans text-xs font-medium transition-all cursor-pointer ${
                 isSelected
-                  ? 'bg-[#161C24] text-[#D4E4FA] border-[#D4F684]'
-                  : 'bg-[#0D1C2D] text-[#8F9380] border-[#1F2937] hover:text-[#D4E4FA] hover:border-[#454839]'
+                  ? 'bg-[#1C2738] text-[#F1F5F9] ring-1 ring-[#C8FF47]/50'
+                  : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#151E2C] hover:text-[#F1F5F9]'
               }`}
             >
-              <Icon
-                className="w-3 h-3"
-                style={{ color: isSelected ? color : undefined }}
-              />
+              <Icon className="w-3 h-3" style={{ color: isSelected ? color : undefined }} />
               <span>{name}</span>
             </button>
           );

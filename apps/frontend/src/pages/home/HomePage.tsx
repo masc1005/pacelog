@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../contexts/AuthContext';
 import { AICoachWidget } from '../../components/ui/AICoachWidget';
 import { LoadSummaryCard } from '../../components/progress/LoadSummaryCard';
 import { GoalHighlightCard } from '../../components/goals/GoalHighlightCard';
 import { WeeklyScheduleCard } from '../../components/schedule/WeeklyScheduleCard';
 import { DailyReadinessCard } from '../../components/readiness/DailyReadinessCard';
-import { Flame } from 'lucide-react';
+import { Flame, ChevronRight, Clock } from 'lucide-react';
 import type { ProgressSummaryDTO, ProgressOverviewDTO, LoadSummary } from '@pacelog/shared';
 import { apiClient } from '../../lib/api';
+import { SPORT_LABELS, formatDuration } from '../../lib/utils';
+import { useSettings } from '../../hooks/useSettings';
 
 const FALLBACK_LOAD: LoadSummary = {
   currentSrpe: 0,
@@ -24,8 +25,8 @@ const FALLBACK_LOAD: LoadSummary = {
 };
 
 export const HomePage: React.FC = () => {
-  const { user } = useAuth();
   const navigate = useNavigate();
+  const { userSports } = useSettings();
   const [sessions, setSessions] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [progressSummary, setProgressSummary] = useState<ProgressSummaryDTO | null>(null);
@@ -44,7 +45,7 @@ export const HomePage: React.FC = () => {
         if (progressData) setProgressSummary(progressData);
         if (overviewData) setOverview(overviewData);
       } catch {
-        // Silencioso em caso de inicialização offline
+        // Silencioso em inicialização offline
       } finally {
         setIsLoading(false);
       }
@@ -55,71 +56,121 @@ export const HomePage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-3.5 max-w-3xl mx-auto w-full animate-pulse">
-        <div className="h-12 bg-[#0D1C2D] rounded-xl border border-[#1F2937]" />
-        <div className="h-24 bg-[#0D1C2D] rounded-xl border border-[#1F2937]" />
+        <div className="h-12 bg-[#0E1520] rounded-2xl" />
+        <div className="h-20 bg-[#0E1520] rounded-2xl" />
+        <div className="h-36 bg-[#0E1520] rounded-2xl" />
         <div className="grid grid-cols-3 gap-2.5">
-          <div className="h-20 bg-[#0D1C2D] rounded-xl border border-[#1F2937]" />
-          <div className="h-20 bg-[#0D1C2D] rounded-xl border border-[#1F2937]" />
-          <div className="h-20 bg-[#0D1C2D] rounded-xl border border-[#1F2937]" />
+          <div className="h-24 bg-[#0E1520] rounded-2xl" />
+          <div className="h-24 bg-[#0E1520] rounded-2xl" />
+          <div className="h-24 bg-[#0E1520] rounded-2xl" />
         </div>
-        <div className="h-10 bg-[#0D1C2D] rounded-xl border border-[#1F2937]" />
+        <div className="h-11 bg-[#0E1520] rounded-2xl" />
       </div>
     );
   }
 
   const streakDays = overview?.totalActiveDaysStreak ?? 0;
+  const lastSession = sessions[0] ?? null;
+  const lastSportName = lastSession
+    ? userSports.find((s) => s.sportKey === lastSession.sportKey)?.displayName ||
+      SPORT_LABELS[lastSession.sportKey] ||
+      lastSession.sportKey
+    : '';
 
   return (
-    <div className="flex flex-col gap-3.5 sm:gap-4 font-sans text-[#D4E4FA] max-w-3xl mx-auto w-full">
-      {/* Sub-header enxuto do atleta */}
-      <div className="flex items-center justify-between border-b border-[#1F2937] pb-2">
-        <span className="font-mono text-[11px] text-[#C5C8B4] uppercase tracking-widest flex items-center gap-2 truncate">
-          <span className="w-1.5 h-1.5 bg-[#D4F684] rounded-full shrink-0" />
-          ATLETA // {user?.name || 'SESSÃO PRINCIPAL'}
-        </span>
-      </div>
-
-      {/* 1. Pílula de prontidão (com micro-indicador se houver lesão ativa) */}
+    <div className="flex flex-col gap-3.5 sm:gap-4 font-sans text-[#F1F5F9] max-w-3xl mx-auto w-full">
+      {/* 1. Topo: Pílula compacta de Prontidão (score% • sono • peso) + micro-badge coral de dor ativa */}
       <DailyReadinessCard compact />
 
-      {/* 2. Card único do treino de hoje */}
+      {/* 2 & 3. Mini-Strip Interativo da Agenda Semanal + Card Hero "Treino de Hoje" */}
       <WeeklyScheduleCard recentSessions={sessions} compact />
 
-      {/* 3. Linha de 3 minicards: Carga semanal | Streak | Meta principal */}
-      <section aria-label="Resumo rápido" className="grid grid-cols-3 gap-2 sm:gap-3">
+      {/* 4. Linha de 3 Minicards Tonais: Carga Sem. | Ofensiva | Meta Principal */}
+      <section aria-label="Resumo rápido" className="grid grid-cols-3 gap-2.5 sm:gap-3">
         <LoadSummaryCard load={progressSummary?.load ?? FALLBACK_LOAD} compact />
 
         <button
           type="button"
           onClick={() => navigate('/progress')}
-          className="bg-[#0D1C2D] border border-[#1F2937] hover:border-[#D4F684]/40 rounded-xl p-3 flex flex-col justify-between gap-1.5 text-left transition-colors cursor-pointer min-w-0"
+          className="bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 text-left transition-colors cursor-pointer min-w-0"
         >
           <div className="flex items-center justify-between gap-1 min-w-0 w-full">
-            <span className="font-mono text-[9px] sm:text-[10px] text-[#8F9380] uppercase tracking-wider truncate">
-              Streak
+            <span className="font-sans text-xs font-medium text-[#94A3B8] truncate">
+              Ofensiva
             </span>
-            <Flame className="w-3 h-3 text-[#FF6B35] shrink-0" />
+            <Flame
+              className={`w-3.5 h-3.5 shrink-0 ${
+                streakDays > 0 ? 'text-[#C8FF47]' : 'text-[#64748B]'
+              }`}
+            />
           </div>
 
           <div className="flex items-baseline gap-1 min-w-0">
-            <span className="font-display text-lg sm:text-2xl font-bold text-[#D4E4FA] leading-none">
+            <span className="font-mono text-lg sm:text-xl font-bold text-[#F1F5F9] leading-none">
               {streakDays}
             </span>
-            <span className="font-mono text-[9px] text-[#8F9380] shrink-0">
+            <span className="font-mono text-[10px] text-[#64748B] shrink-0">
               {streakDays === 1 ? 'dia' : 'dias'}
             </span>
           </div>
 
-          <span className="font-mono text-[10px] text-[#D4F684] truncate">
-            {streakDays > 0 ? 'Sequência ativa' : 'Iniciar sequência'}
+          <span
+            className={`font-mono text-[10px] truncate ${
+              streakDays > 0 ? 'text-[#34D399]' : 'text-[#64748B]'
+            }`}
+          >
+            {streakDays > 0 ? 'Sequência ativa' : 'Sem sequência'}
           </span>
         </button>
 
         <GoalHighlightCard compact />
       </section>
 
-      {/* 4. Coach IA recolhido em 1 linha */}
+      {/* 5. Coach IA recolhido por padrão em 1 linha violeta clicável */}
       <AICoachWidget compact />
+
+      {/* 6. Resumo discreto da última sessão no rodapé */}
+      {lastSession && (
+        <button
+          type="button"
+          onClick={() =>
+            navigate(
+              lastSession.sportKey === 'strength'
+                ? `/strength/sessions/${lastSession.id}`
+                : `/sessions/${lastSession.id}`
+            )
+          }
+          className="px-4 py-3 rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] shrink-0">
+              Última sessão
+            </span>
+            <span className="font-sans text-xs font-semibold text-[#F1F5F9] truncate">
+              {lastSportName}
+            </span>
+            <span className="font-mono text-[11px] text-[#94A3B8] shrink-0">
+              {new Date(lastSession.startedAt).toLocaleDateString('pt-BR', {
+                day: '2-digit',
+                month: '2-digit',
+              })}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="font-mono text-[11px] text-[#94A3B8] inline-flex items-center gap-1">
+              <Clock className="h-3 w-3 text-[#64748B]" />
+              {formatDuration(lastSession.durationSeconds || 0)}
+            </span>
+            {lastSession.rpe != null && (
+              <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#151E2C] text-[#94A3B8]">
+                RPE {lastSession.rpe}
+              </span>
+            )}
+            <ChevronRight className="h-3.5 w-3.5 text-[#64748B]" />
+          </div>
+        </button>
+      )}
     </div>
   );
 };

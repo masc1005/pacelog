@@ -1,12 +1,12 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   Plus,
   Trash2,
   Play,
   Moon,
-  CheckCircle2,
+  Check,
   Clock,
   Activity,
   Flame,
@@ -16,7 +16,10 @@ import {
   Waves,
   Bike,
   Shield,
-  Settings2,
+  ArrowRight,
+  AlertTriangle,
+  Pencil,
+  RotateCcw,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
@@ -26,6 +29,7 @@ import { scheduleApi } from '../../services/schedule.api';
 import { strengthApi } from '../../services/strength.api';
 import { useToast } from '../../contexts/ToastContext';
 import { useSettings } from '../../hooks/useSettings';
+import { useInjuries } from '../../features/injuries/hooks/useInjuries';
 import { randomUUID } from '../../lib/utils';
 import { readinessApi } from '../../services/readiness.api';
 import { apiClient } from '../../lib/api';
@@ -56,12 +60,16 @@ const WEEKDAYS = [
   { weekday: 6, short: 'DOM', full: 'Domingo' },
 ];
 
-/**
- * Converte Date.getDay() do JS (0=Dom, 1=Seg, ..., 6=Sáb)
- * para índice com início na Segunda-feira (0=Seg, 1=Ter, ..., 6=Dom).
- */
 function toMondayBasedWeekday(date: Date): number {
   return (date.getDay() + 6) % 7;
+}
+
+function getStartOfCurrentWeek(now: Date, weekStart?: 'monday' | 'sunday'): Date {
+  const startOfWeek = new Date(now);
+  const offsetDays = weekStart === 'sunday' ? now.getDay() : toMondayBasedWeekday(now);
+  startOfWeek.setDate(now.getDate() - offsetDays);
+  startOfWeek.setHours(0, 0, 0, 0);
+  return startOfWeek;
 }
 
 function formatClockTime(timeStr: string, timeFormat?: '12h' | '24h'): string {
@@ -78,46 +86,114 @@ function formatClockTime(timeStr: string, timeFormat?: '12h' | '24h'): string {
 
 const SPORT_META: Record<
   string,
-  { name: string; color: string; badge: 'cyan' | 'green' | 'amber' | 'crimson' | 'purple' | 'blue'; icon: React.ElementType }
+  { name: string; color: string; icon: React.ElementType }
 > = {
-  running: { name: 'Corrida', color: '#5CA9E6', badge: 'cyan', icon: Activity },
-  football: { name: 'Futebol', color: '#D4F684', badge: 'green', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#FFB800', badge: 'amber', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B35', badge: 'crimson', icon: Zap },
-  strength: { name: 'Musculação', color: '#A855F7', badge: 'purple', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#38BDF8', badge: 'blue', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#10B981', badge: 'green', icon: Bike },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', badge: 'crimson', icon: Shield },
+  running: { name: 'Corrida', color: '#38BDF8', icon: Activity },
+  football: { name: 'Futebol', color: '#34D399', icon: Flame },
+  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: Sun },
+  boxing: { name: 'Boxe', color: '#FF6B4A', icon: Zap },
+  strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
+  swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
+  cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
+  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: Shield },
 };
 
 const SPORT_MUSCLE_IMPACT: Partial<Record<SportKey, string[]>> = {
-  running: ['quadriceps', 'posteriores', 'panturrilhas', 'joelhos'],
-  football: ['quadriceps', 'posteriores', 'panturrilhas', 'joelhos'],
+  running: ['quadriceps', 'posteriores', 'panturrilhas', 'joelhos', 'tornozelos', 'quadris'],
+  football: ['quadriceps', 'posteriores', 'panturrilhas', 'joelhos', 'tornozelos'],
   futevolei: ['quadriceps', 'posteriores', 'panturrilhas', 'joelhos', 'core'],
-  cycling: ['quadriceps', 'posteriores', 'panturrilhas'],
-  boxing: ['ombros', 'costas', 'antebracos', 'pegada', 'core'],
-  jiujitsu: ['ombros', 'costas', 'antebracos', 'pegada', 'core'],
+  cycling: ['quadriceps', 'posteriores', 'panturrilhas', 'joelhos'],
+  boxing: ['ombros', 'costas', 'antebracos', 'pegada', 'core', 'punhos', 'cotovelos'],
+  jiujitsu: ['ombros', 'costas', 'antebracos', 'pegada', 'core', 'lombar', 'joelhos'],
   swimming: ['ombros', 'costas', 'peito', 'core'],
+  strength: ['ombros', 'peito', 'costas', 'lombar', 'quadriceps', 'posteriores', 'joelhos'],
 };
+
+function parseWeekdayParam(raw: string | null): number | null {
+  if (raw === null || raw === '') return null;
+  const parsed = Number(raw);
+  if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 6) return parsed;
+  return null;
+}
 
 export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
   recentSessions = [],
   compact = false,
 }) => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { success, error: toastError } = useToast();
   const { settings, userSports } = useSettings();
+  const { injuries } = useInjuries();
+
   const todayWeekday = useMemo(() => toMondayBasedWeekday(new Date()), []);
-  const [selectedWeekday, setSelectedWeekday] = useState<number>(todayWeekday);
+  const paramDay = !compact ? parseWeekdayParam(searchParams.get('day')) : null;
+  const [selectedWeekday, setSelectedWeekday] = useState<number>(paramDay ?? todayWeekday);
+
+  useEffect(() => {
+    if (!compact && paramDay !== null && paramDay !== selectedWeekday) {
+      setSelectedWeekday(paramDay);
+    }
+  }, [compact, paramDay, selectedWeekday]);
+
   const [schedule, setSchedule] = useState<WeeklyScheduleDTO | null>(null);
   const [routines, setRoutines] = useState<StrengthRoutineDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [todayReadiness, setTodayReadiness] = useState<Awaited<ReturnType<typeof readinessApi.getOverview>>['today']>(null);
+  const [todayReadiness, setTodayReadiness] =
+    useState<Awaited<ReturnType<typeof readinessApi.getOverview>>['today']>(null);
   const [fatiguedRegions, setFatiguedRegions] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Estado do formulário de adicionar treino ao dia
+  // Checkboxes manuais de conclusão por semana ISO
+  const weekStorageKey = useMemo(() => {
+    const start = getStartOfCurrentWeek(new Date(), settings?.weekStart);
+    const yyyy = start.getFullYear();
+    const mm = String(start.getMonth() + 1).padStart(2, '0');
+    const dd = String(start.getDate()).padStart(2, '0');
+    return `pacelog:schedule-done:${yyyy}-${mm}-${dd}`;
+  }, [settings?.weekStart]);
+
+  const [manualCompletedIds, setManualCompletedIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = window.localStorage.getItem(weekStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(weekStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setManualCompletedIds(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setManualCompletedIds([]);
+    }
+  }, [weekStorageKey]);
+
+  const toggleManualWorkoutDone = useCallback(
+    (workoutId: string) => {
+      setManualCompletedIds((prev) => {
+        const exists = prev.includes(workoutId);
+        const next = exists ? prev.filter((id) => id !== workoutId) : [...prev, workoutId];
+        try {
+          window.localStorage.setItem(weekStorageKey, JSON.stringify(next));
+        } catch {
+          // Ignora quota
+        }
+        return next;
+      });
+    },
+    [weekStorageKey]
+  );
+
+  // Estado do formulário de adicionar/editar treino no dia selecionado
   const [isAddingWorkout, setIsAddingWorkout] = useState(false);
+  const [editingWorkoutId, setEditingWorkoutId] = useState<string | null>(null);
   const [newSportKey, setNewSportKey] = useState<SportKey>('strength');
   const [newRoutineId, setNewRoutineId] = useState<string>('');
   const [newTitle, setNewTitle] = useState<string>('');
@@ -139,7 +215,6 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
         sportKey: key as SportKey,
         name: meta.name,
         color: meta.color,
-        badge: meta.badge,
         icon: meta.icon,
       }));
     }
@@ -149,52 +224,51 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
         sportKey: s.sportKey as SportKey,
         name: s.displayName || base?.name || s.sportKey,
         color: base?.color || '#38BDF8',
-        badge: base?.badge || ('cyan' as const),
         icon: base?.icon || Activity,
       };
     });
   }, [userSports]);
 
-  const resolveSportMeta = (sportKey: string) => {
-    const found = userSports.find((s) => s.sportKey === sportKey);
-    const base = SPORT_META[sportKey];
-    return {
-      name: found?.displayName || base?.name || sportKey,
-      color: base?.color || '#38BDF8',
-      badge: base?.badge || ('cyan' as const),
-      icon: base?.icon || Activity,
-    };
-  };
+  const resolveSportMeta = useCallback(
+    (sportKey: string) => {
+      const found = userSports.find((s) => s.sportKey === sportKey);
+      const base = SPORT_META[sportKey];
+      return {
+        name: found?.displayName || base?.name || sportKey,
+        color: base?.color || '#38BDF8',
+        icon: base?.icon || Activity,
+      };
+    },
+    [userSports]
+  );
 
   useEffect(() => {
     Promise.all([
       scheduleApi.getSchedule().catch(() => null),
       strengthApi.listRoutines().catch(() => []),
       readinessApi.getOverview().catch(() => null),
-      apiClient<{ regions: Array<{ region: string; status: string }> }>('/api/progress/muscle-fatigue').catch(() => null),
+      apiClient<{ regions: Array<{ region: string; status: string }> }>(
+        '/api/progress/muscle-fatigue'
+      ).catch(() => null),
     ])
       .then(([schedData, routinesData, readinessData, fatigueData]) => {
         if (schedData) setSchedule(schedData);
         if (routinesData) setRoutines(routinesData);
         if (readinessData) setTodayReadiness(readinessData.today);
         setFatiguedRegions(
-          fatigueData?.regions.filter((region) => region.status === 'fatigued').map((region) => region.region) ?? []
+          fatigueData?.regions
+            .filter((region) => region.status === 'fatigued')
+            .map((region) => region.region) ?? []
         );
       })
       .finally(() => setIsLoading(false));
   }, []);
 
-  // Verifica quais modalidades foram concluídas em cada dia da semana atual (0=Seg ... 6=Dom)
   const completedSportsByWeekday = useMemo(() => {
     const map = new Map<number, Set<string>>();
     for (let i = 0; i < 7; i++) map.set(i, new Set());
 
-    const now = new Date();
-    const startOfWeek = new Date(now);
-    const offsetDays =
-      settings?.weekStart === 'sunday' ? now.getDay() : toMondayBasedWeekday(now);
-    startOfWeek.setDate(now.getDate() - offsetDays);
-    startOfWeek.setHours(0, 0, 0, 0);
+    const startOfWeek = getStartOfCurrentWeek(new Date(), settings?.weekStart);
 
     for (const s of recentSessions || []) {
       if (!s?.startedAt) continue;
@@ -205,6 +279,83 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
     }
     return map;
   }, [recentSessions, settings?.weekStart]);
+
+  const isWorkoutCompleted = useCallback(
+    (weekday: number, workout: WeeklyScheduleWorkoutItem): boolean => {
+      if (manualCompletedIds.includes(workout.id)) return true;
+      return Boolean(completedSportsByWeekday.get(weekday)?.has(workout.sportKey));
+    },
+    [manualCompletedIds, completedSportsByWeekday]
+  );
+
+  const activeInjuries = useMemo(
+    () => injuries.filter((inj) => inj.status === 'active' || inj.status === 'recovering'),
+    [injuries]
+  );
+
+  const getWorkoutConflicts = useCallback(
+    (workout: WeeklyScheduleWorkoutItem): string[] => {
+      const impacted = SPORT_MUSCLE_IMPACT[workout.sportKey] ?? [];
+      const issues: string[] = [];
+
+      for (const inj of activeInjuries) {
+        const cleanRegion = inj.region.toLowerCase();
+        if (impacted.length === 0 || impacted.some((r) => cleanRegion.includes(r))) {
+          issues.push(`dor em ${inj.region.replaceAll('_', ' ')} (${inj.severity}/10)`);
+        }
+      }
+
+      const fatiguedOverlap = impacted.filter((r) => fatiguedRegions.includes(r));
+      if (fatiguedOverlap.length > 0) {
+        issues.push(`fadiga elevada em ${fatiguedOverlap.slice(0, 2).join(', ')}`);
+      }
+
+      return issues;
+    },
+    [activeInjuries, fatiguedRegions]
+  );
+
+  const weekSummaryStats = useMemo(() => {
+    let totalWorkouts = 0;
+    let completedWorkouts = 0;
+    let restDays = 0;
+
+    for (let day = 0; day < 7; day++) {
+      const plan = schedule?.days?.find((d) => d.weekday === day);
+      if (plan?.isRestDay) {
+        restDays += 1;
+        continue;
+      }
+      const workouts = plan?.workouts || [];
+      totalWorkouts += workouts.length;
+      for (const w of workouts) {
+        if (isWorkoutCompleted(day, w)) {
+          completedWorkouts += 1;
+        }
+      }
+    }
+
+    const donePercent =
+      totalWorkouts > 0 ? Math.min(100, Math.round((completedWorkouts / totalWorkouts) * 100)) : 0;
+
+    return {
+      totalWorkouts,
+      completedWorkouts,
+      restDays,
+      donePercent,
+    };
+  }, [schedule, isWorkoutCompleted]);
+
+  const todayPlan: WeeklyScheduleDayPlan = useMemo(() => {
+    const found = schedule?.days?.find((d) => d.weekday === todayWeekday);
+    return (
+      found ?? {
+        weekday: todayWeekday,
+        isRestDay: false,
+        workouts: [],
+      }
+    );
+  }, [schedule, todayWeekday]);
 
   const currentDayPlan: WeeklyScheduleDayPlan = useMemo(() => {
     const found = schedule?.days?.find((d) => d.weekday === selectedWeekday);
@@ -219,15 +370,38 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
 
   const selectedWeekdayMeta =
     WEEKDAYS.find((w) => w.weekday === selectedWeekday) || WEEKDAYS[0];
-  const lowerBodyFatigued = fatiguedRegions.some((region) =>
-    ['quadriceps', 'posteriores', 'gluteos', 'panturrilhas', 'joelhos'].includes(region)
-  );
-  const getInterferingRegions = (workout: WeeklyScheduleWorkoutItem): string[] => {
-    const impacted = SPORT_MUSCLE_IMPACT[workout.sportKey] ??
-      (workout.sportKey === 'strength' && lowerBodyFatigued
-        ? ['quadriceps', 'posteriores', 'gluteos', 'panturrilhas', 'joelhos']
-        : []);
-    return impacted.filter((region) => fatiguedRegions.includes(region));
+
+  const handleSelectDay = (weekday: number) => {
+    setSelectedWeekday(weekday);
+    setIsAddingWorkout(false);
+    setEditingWorkoutId(null);
+    if (!compact) {
+      const next = new URLSearchParams(searchParams);
+      next.set('day', String(weekday));
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const resetWorkoutForm = () => {
+    setIsAddingWorkout(false);
+    setEditingWorkoutId(null);
+    setNewSportKey('strength');
+    setNewRoutineId('');
+    setNewTitle('');
+    setNewDuration('45');
+    setNewTime('');
+    setNewNotes('');
+  };
+
+  const openEditWorkoutForm = (workout: WeeklyScheduleWorkoutItem) => {
+    setEditingWorkoutId(workout.id);
+    setNewSportKey(workout.sportKey);
+    setNewRoutineId(workout.routineId || '');
+    setNewTitle(workout.title || '');
+    setNewDuration(workout.targetDurationMinutes ? String(workout.targetDurationMinutes) : '45');
+    setNewTime(workout.plannedTime || '');
+    setNewNotes(workout.notes || '');
+    setIsAddingWorkout(true);
   };
 
   const handleToggleRestDay = async () => {
@@ -241,10 +415,10 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
         workouts: nextIsRest ? [] : currentDayPlan.workouts,
       });
       setSchedule(updated);
-      setIsAddingWorkout(false);
+      resetWorkoutForm();
       success(
         nextIsRest
-          ? `${selectedWeekdayMeta.full} marcado como Dia de Descanso (Off).`
+          ? `${selectedWeekdayMeta.full} marcado como descanso.`
           : `${selectedWeekdayMeta.full} reaberto para treinos.`
       );
     } catch (err: any) {
@@ -254,7 +428,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
     }
   };
 
-  const handleAddWorkoutToDay = async (e: React.FormEvent) => {
+  const handleSaveWorkoutToDay = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
     setIsSaving(true);
@@ -267,13 +441,9 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
     const sportMeta = resolveSportMeta(newSportKey);
 
     const item: WeeklyScheduleWorkoutItem = {
-      id: randomUUID(),
+      id: editingWorkoutId ?? randomUUID(),
       sportKey: newSportKey,
-      title:
-        newTitle.trim() ||
-        chosenRoutine?.name ||
-        sportMeta.name ||
-        'Treino',
+      title: newTitle.trim() || chosenRoutine?.name || sportMeta.name || 'Treino',
       routineId: chosenRoutine?.id,
       routineName: chosenRoutine?.name,
       targetDurationMinutes: newDuration ? Number(newDuration) : undefined,
@@ -281,20 +451,26 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
       notes: newNotes.trim() || undefined,
     };
 
+    const existingList = currentDayPlan.workouts || [];
+    const nextWorkouts = editingWorkoutId
+      ? existingList.map((w) => (w.id === editingWorkoutId ? item : w))
+      : [...existingList, item];
+
     try {
       const updated = await scheduleApi.updateDay({
         weekday: selectedWeekday,
         isRestDay: false,
-        workouts: [...(currentDayPlan.workouts || []), item],
+        workouts: nextWorkouts,
       });
       setSchedule(updated);
-      setIsAddingWorkout(false);
-      setNewTitle('');
-      setNewRoutineId('');
-      setNewNotes('');
-      success(`Treino adicionado na ${selectedWeekdayMeta.full}!`);
+      resetWorkoutForm();
+      success(
+        editingWorkoutId
+          ? 'Treino atualizado na agenda.'
+          : `Treino adicionado na ${selectedWeekdayMeta.full}.`
+      );
     } catch (err: any) {
-      toastError(err?.message || 'Erro ao adicionar treino ao cronograma.');
+      toastError(err?.message || 'Erro ao salvar treino no cronograma.');
     } finally {
       setIsSaving(false);
     }
@@ -304,15 +480,14 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
     if (isSaving) return;
     setIsSaving(true);
     try {
-      const nextWorkouts = (currentDayPlan.workouts || []).filter(
-        (w) => w.id !== workoutId
-      );
+      const nextWorkouts = (currentDayPlan.workouts || []).filter((w) => w.id !== workoutId);
       const updated = await scheduleApi.updateDay({
         weekday: selectedWeekday,
         isRestDay: false,
         workouts: nextWorkouts,
       });
       setSchedule(updated);
+      if (editingWorkoutId === workoutId) resetWorkoutForm();
       success('Treino removido do dia.');
     } catch (err: any) {
       toastError(err?.message || 'Erro ao remover treino.');
@@ -321,7 +496,12 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
     }
   };
 
-  const handleStartPlannedWorkout = (workout: WeeklyScheduleWorkoutItem) => {
+  const handleStartPlannedWorkout = (workout?: WeeklyScheduleWorkoutItem) => {
+    if (!workout) {
+      navigate('/strength');
+      return;
+    }
+
     if (workout.sportKey === 'strength') {
       if (workout.routineId) {
         navigate('/strength', {
@@ -346,123 +526,254 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
 
   if (isLoading) {
     return (
-      <Card className={`${compact ? 'p-3.5' : 'p-5'} bg-[#0D1C2D] border-[#1F2937] animate-pulse`}>
-        <div className="h-4 w-40 bg-[#1F2937] rounded mb-3" />
-        <div className={`${compact ? 'h-10' : 'h-16'} bg-[#161C24] rounded`} />
-      </Card>
+      <div className="flex flex-col gap-3 animate-pulse">
+        {compact && <div className="h-14 rounded-2xl bg-[#0E1520]" />}
+        <div className={`${compact ? 'h-32' : 'h-48'} rounded-2xl bg-[#0E1520]`} />
+      </div>
     );
   }
 
+  // ==========================================
+  // VISÃO COMPACTA DA HOME:
+  // 1) Mini-Strip Interativo de 7 dias (SEG a DOM)
+  // 2) Card Hero "Treino de Hoje" com CTA único #C8FF47
+  // ==========================================
   if (compact) {
-    const todayWorkouts = currentDayPlan.workouts || [];
+    const todayWorkouts = todayPlan.workouts || [];
+    const primaryWorkout = todayWorkouts[0];
+    const primaryMeta = primaryWorkout ? resolveSportMeta(primaryWorkout.sportKey) : null;
+    const PrimaryIcon = primaryMeta ? primaryMeta.icon : Dumbbell;
+    const todayConflicts = primaryWorkout ? getWorkoutConflicts(primaryWorkout) : [];
+    const lowReadinessConflict =
+      todayReadiness && todayReadiness.readinessScore <= 35
+        ? `prontidão baixa (${todayReadiness.readinessScore}%)`
+        : null;
+    const combinedTodayConflict = [
+      ...(lowReadinessConflict ? [lowReadinessConflict] : []),
+      ...todayConflicts,
+    ];
+    const todayMeta = WEEKDAYS.find((d) => d.weekday === todayWeekday) || WEEKDAYS[0];
 
     return (
-      <Card className="p-3.5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-2.5">
-        <div className="flex items-center justify-between border-b border-[#1F2937] pb-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-[4px] bg-[#D4F684]/10 border border-[#D4F684]/30 flex items-center justify-center text-[#D4F684] shrink-0">
-              <Calendar className="h-3.5 w-3.5" />
-            </div>
-            <h2 className="font-mono text-[11px] font-bold text-[#D4E4FA] uppercase tracking-widest truncate">
-              Treino de Hoje
-            </h2>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/sessions?tab=schedule')}
-            className="font-mono text-[10px] uppercase tracking-wider text-[#D4F684] hover:underline flex items-center gap-1 shrink-0"
-          >
-            <Settings2 className="h-3 w-3" />
-            Agenda
-          </button>
-        </div>
-
-        {currentDayPlan.isRestDay ? (
-          <div className="flex items-center gap-2 px-2.5 py-2 rounded-[4px] bg-[#161C24] border border-[#1F2937]">
-            <div className="w-7 h-7 rounded flex items-center justify-center bg-[#5CA9E6]/10 border border-[#5CA9E6]/30 shrink-0">
-              <Moon className="h-3.5 w-3.5 text-[#5CA9E6]" />
-            </div>
-            <span className="font-mono text-xs font-bold text-[#C5C8B4]">
-              Dia de Descanso (Off)
-            </span>
-          </div>
-        ) : todayWorkouts.length === 0 ? (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] bg-[#161C24] border border-dashed border-[#1F2937]">
-            <span className="font-mono text-[11px] text-[#8F9380]">
-              Nenhum treino planejado para hoje.
+      <div className="flex flex-col gap-3">
+        {/* 1. Mini-Strip Interativo da Agenda Semanal */}
+        <section
+          aria-label="Agenda Semanal"
+          className="rounded-2xl bg-[#0E1520] border border-white/[0.06] px-3.5 py-3 flex flex-col gap-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#94A3B8]">
+              Agenda da Semana
             </span>
             <button
               type="button"
               onClick={() => navigate('/sessions?tab=schedule')}
-              className="font-mono text-[10px] uppercase font-bold text-[#D4F684] hover:underline shrink-0"
+              className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#C8FF47] hover:underline cursor-pointer"
             >
-              + Planejar
+              <span>Agenda completa</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {todayWorkouts.map((workout) => {
-              const meta = resolveSportMeta(workout.sportKey);
-              const Icon = meta.icon;
+
+          <div className="grid grid-cols-7 gap-1.5">
+            {displayedWeekdays.map((dayInfo) => {
+              const plan = schedule?.days?.find((d) => d.weekday === dayInfo.weekday);
+              const workouts = plan?.workouts || [];
+              const isRest = Boolean(plan?.isRestDay);
+              const isToday = dayInfo.weekday === todayWeekday;
+              const isCompleted =
+                workouts.length > 0 &&
+                workouts.every((w) => isWorkoutCompleted(dayInfo.weekday, w));
+
+              const dotColor = isCompleted
+                ? '#34D399'
+                : isToday
+                  ? '#C8FF47'
+                  : isRest
+                    ? '#64748B'
+                    : workouts.length > 0
+                      ? '#94A3B8'
+                      : '#334155';
 
               return (
                 <button
-                  key={workout.id}
+                  key={dayInfo.weekday}
                   type="button"
-                  onClick={() => handleStartPlannedWorkout(workout)}
-                  title={`Iniciar ${workout.title || meta.name}`}
-                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-[4px] bg-[#161C24] border border-[#1F2937] hover:border-[#D4F684]/50 transition-colors min-w-0 max-w-full text-left"
+                  onClick={() => navigate(`/sessions?tab=schedule&day=${dayInfo.weekday}`)}
+                  className={`flex flex-col items-center justify-center gap-1.5 py-2 rounded-xl transition-colors cursor-pointer ${
+                    isToday
+                      ? 'bg-[#1C2738] text-[#F1F5F9]'
+                      : 'bg-[#151E2C]/70 hover:bg-[#1C2738] text-[#94A3B8]'
+                  }`}
+                  title={`Abrir ${dayInfo.full} na Agenda`}
                 >
-                  <div
-                    className="w-7 h-7 rounded flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: `${meta.color}18`,
-                      border: `1px solid ${meta.color}40`,
-                    }}
+                  <span
+                    className={`font-mono text-[10px] font-semibold uppercase ${
+                      isToday ? 'text-[#C8FF47]' : 'text-[#94A3B8]'
+                    }`}
                   >
-                    <Icon className="h-3.5 w-3.5" style={{ color: meta.color }} />
-                  </div>
-                  <span className="font-mono text-xs font-bold text-[#D4E4FA] truncate">
-                    {workout.title || meta.name}
+                    {dayInfo.short}
                   </span>
+                  <span
+                    className="w-2 h-2 rounded-full transition-transform"
+                    style={{ backgroundColor: dotColor }}
+                  />
                 </button>
               );
             })}
           </div>
-        )}
-      </Card>
+        </section>
+
+        {/* 2. Card Hero "Treino de Hoje" */}
+        <Card className="p-5 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col gap-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#94A3B8]">
+                  Treino de Hoje
+                </span>
+                <span className="font-mono text-[10px] text-[#64748B]">• {todayMeta.short}</span>
+              </div>
+
+              {todayPlan.isRestDay ? (
+                <h2 className="font-sans text-lg sm:text-xl font-bold text-[#F1F5F9] leading-snug">
+                  Dia de Descanso & Recuperação
+                </h2>
+              ) : primaryWorkout ? (
+                <h2 className="font-sans text-lg sm:text-xl font-bold text-[#F1F5F9] leading-snug truncate">
+                  {primaryWorkout.title || primaryMeta?.name}
+                </h2>
+              ) : (
+                <h2 className="font-sans text-lg sm:text-xl font-bold text-[#F1F5F9] leading-snug">
+                  Sessão Livre Disponível
+                </h2>
+              )}
+
+              <div className="flex items-center gap-2 flex-wrap text-xs text-[#94A3B8]">
+                {todayPlan.isRestDay ? (
+                  <span>Recuperação ativa programada na sua agenda semanal</span>
+                ) : primaryWorkout ? (
+                  <>
+                    <span>{primaryMeta?.name}</span>
+                    <span>•</span>
+                    <span className="font-mono text-[11px] text-[#F1F5F9]">
+                      ~{primaryWorkout.targetDurationMinutes ?? 45} min
+                    </span>
+                    {primaryWorkout.plannedTime && (
+                      <>
+                        <span>•</span>
+                        <span className="font-mono text-[11px]">
+                          {formatClockTime(primaryWorkout.plannedTime, settings?.timeFormat)}
+                        </span>
+                      </>
+                    )}
+                    {todayWorkouts.length > 1 && (
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#151E2C] text-[#94A3B8]">
+                        +{todayWorkouts.length - 1} na agenda
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span>Nenhum treino fixado hoje — inicie livre ou ajuste a agenda</span>
+                )}
+              </div>
+            </div>
+
+            <div className="w-10 h-10 rounded-xl bg-[#151E2C] flex items-center justify-center shrink-0">
+              {todayPlan.isRestDay ? (
+                <Moon className="h-5 w-5 text-[#94A3B8]" />
+              ) : (
+                <PrimaryIcon
+                  className="h-5 w-5"
+                  style={{ color: primaryMeta?.color ?? '#C8FF47' }}
+                />
+              )}
+            </div>
+          </div>
+
+          {!todayPlan.isRestDay && combinedTodayConflict.length > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#FF6B4A]/10 text-[#FF6B4A] text-xs">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                Atenção: {combinedTodayConflict.slice(0, 2).join(' • ')}
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2.5">
+            {todayPlan.isRestDay ? (
+              <>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => navigate(`/sessions?tab=schedule&day=${todayWeekday}`)}
+                  className="flex-1"
+                >
+                  Ajustar Agenda
+                </Button>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => handleStartPlannedWorkout()}
+                  leftIcon={<Play className="h-4 w-4" />}
+                  className="flex-1"
+                >
+                  Iniciar Treino
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={() => handleStartPlannedWorkout(primaryWorkout)}
+                leftIcon={<Play className="h-4 w-4" />}
+                className="w-full"
+              >
+                Iniciar Treino
+              </Button>
+            )}
+          </div>
+        </Card>
+      </div>
     );
   }
 
+  // ==========================================
+  // VISÃO COMPLETA DA AGENDA (Aba 1 de Sessões e /schedule)
+  // ==========================================
+  const selectedDayConflicts = (currentDayPlan.workouts || []).flatMap((w) =>
+    getWorkoutConflicts(w)
+  );
+  const uniqueDayConflicts = Array.from(new Set(selectedDayConflicts));
+
   return (
-    <Card className="p-5 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-4">
-      {/* Header do Cronograma */}
-      <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-[4px] bg-[#D4F684]/10 border border-[#D4F684]/30 flex items-center justify-center text-[#D4F684]">
-            <Calendar className="h-4 w-4" />
+    <Card className="p-4 sm:p-5 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col gap-4">
+      {/* 1. Resumo da semana + botão Montar com IA (#9B7BFF) */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <div className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-[#C8FF47] shrink-0" />
+            <h2 className="font-sans text-base font-bold text-[#F1F5F9]">Agenda Semanal</h2>
           </div>
-          <div className="flex flex-col">
-            <h2 className="font-mono text-xs font-bold text-[#D4E4FA] uppercase tracking-widest">
-              Cronograma da Semana
-            </h2>
-            <span className="font-mono text-[10px] text-[#8F9380]">
-              Planejamento de modalidades & fichas por dia
-            </span>
-          </div>
+          <p className="font-mono text-[11px] text-[#94A3B8]">
+            {weekSummaryStats.totalWorkouts}{' '}
+            {weekSummaryStats.totalWorkouts === 1 ? 'treino' : 'treinos'} •{' '}
+            {weekSummaryStats.restDays}{' '}
+            {weekSummaryStats.restDays === 1 ? 'descanso' : 'descansos'} •{' '}
+            <span className="text-[#34D399] font-semibold">{weekSummaryStats.donePercent}% feito</span>
+          </p>
         </div>
+
+        <AIScheduleBuilderModal
+          triggerVariant="button"
+          onScheduleApplied={(updated) => {
+            setSchedule(updated);
+            resetWorkoutForm();
+          }}
+        />
       </div>
 
-      {/* Assistente IA para montar o cronograma semanal */}
-      <AIScheduleBuilderModal
-        onScheduleApplied={(updated) => {
-          setSchedule(updated);
-          setIsAddingWorkout(false);
-        }}
-      />
-
-      {/* Barra dos 7 dias da semana */}
+      {/* 2. Seletor rápido dos 7 dias */}
       <div className="grid grid-cols-7 gap-1.5">
         {displayedWeekdays.map((dayInfo) => {
           const plan = schedule?.days?.find((d) => d.weekday === dayInfo.weekday);
@@ -470,296 +781,301 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
           const isRest = Boolean(plan?.isRestDay);
           const isToday = dayInfo.weekday === todayWeekday;
           const isSelected = dayInfo.weekday === selectedWeekday;
-          const completedSports = completedSportsByWeekday.get(dayInfo.weekday);
           const isDayCompleted =
             workouts.length > 0 &&
-            workouts.every((w) => completedSports?.has(w.sportKey));
+            workouts.every((w) => isWorkoutCompleted(dayInfo.weekday, w));
+
+          const dotColor = isDayCompleted
+            ? '#34D399'
+            : isToday
+              ? '#C8FF47'
+              : isRest
+                ? '#64748B'
+                : workouts.length > 0
+                  ? '#94A3B8'
+                  : '#334155';
 
           return (
             <button
               key={dayInfo.weekday}
               type="button"
-              onClick={() => {
-                setSelectedWeekday(dayInfo.weekday);
-                setIsAddingWorkout(false);
-              }}
-              className={`flex flex-col items-center justify-between p-2 rounded-[4px] border transition-all min-h-[68px] relative ${
+              onClick={() => handleSelectDay(dayInfo.weekday)}
+              className={`flex flex-col items-center justify-between py-2.5 px-1.5 rounded-xl transition-all min-h-[64px] cursor-pointer ${
                 isSelected
-                  ? 'bg-[#161C24] border-[#D4F684] shadow-[0_0_12px_rgba(212,246,132,0.12)]'
-                  : isToday
-                  ? 'bg-[#161C24]/80 border-[#5CA9E6]/50'
-                  : 'bg-[#161C24]/40 border-[#1F2937] hover:border-[#8F9380]/50'
+                  ? 'bg-[#1C2738] ring-1 ring-[#C8FF47]/60'
+                  : 'bg-[#151E2C] hover:bg-[#1C2738]/70'
               }`}
             >
-              <div className="flex items-center gap-1">
-                <span
-                  className={`font-mono text-[10px] uppercase font-bold ${
-                    isSelected
-                      ? 'text-[#D4F684]'
-                      : isToday
-                      ? 'text-[#5CA9E6]'
-                      : 'text-[#C5C8B4]'
-                  }`}
-                >
-                  {dayInfo.short}
-                </span>
-                {isToday && (
-                  <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#5CA9E6]"
-                    title="Hoje"
-                  />
-                )}
-              </div>
+              <span
+                className={`font-mono text-[10px] uppercase font-semibold ${
+                  isSelected
+                    ? 'text-[#C8FF47]'
+                    : isToday
+                      ? 'text-[#F1F5F9]'
+                      : 'text-[#94A3B8]'
+                }`}
+              >
+                {dayInfo.short}
+              </span>
 
-              {/* Indicadores visuais dos treinos planejados no dia */}
-              <div className="flex items-center justify-center gap-1 my-1 flex-wrap">
-                {isRest ? (
-                  <Moon className="h-3.5 w-3.5 text-[#8F9380]" />
-                ) : workouts.length === 0 ? (
-                  <span className="font-mono text-[9px] text-[#454839]">—</span>
-                ) : (
-                  workouts.slice(0, 3).map((w) => {
-                    const meta = resolveSportMeta(w.sportKey);
-                    return (
-                      <span
-                        key={w.id}
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: meta.color }}
-                        title={w.title || meta.name}
-                      />
-                    );
-                  })
-                )}
-              </div>
+              <span
+                className="w-2 h-2 rounded-full my-1"
+                style={{ backgroundColor: dotColor }}
+              />
 
-              <span className="font-mono text-[9px] text-[#8F9380] uppercase truncate max-w-full">
-                {isDayCompleted ? (
-                  <span className="text-[#D4F684] flex items-center gap-0.5">
-                    <CheckCircle2 className="h-2.5 w-2.5" /> OK
-                  </span>
-                ) : isRest ? (
-                  'OFF'
-                ) : workouts.length > 0 ? (
-                  `${workouts.length}x`
-                ) : (
-                  'Livre'
-                )}
+              <span className="font-mono text-[9px] text-[#94A3B8] uppercase truncate max-w-full">
+                {isDayCompleted
+                  ? 'Feito'
+                  : isRest
+                    ? 'Off'
+                    : workouts.length > 0
+                      ? `${workouts.length}x`
+                      : 'Livre'}
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Detalhes do Dia Selecionado */}
-      <div className="p-3.5 rounded-[4px] bg-[#161C24] border border-[#1F2937] flex flex-col gap-3">
+      {/* 3. Painel do Dia Selecionado (elevação tonal #151E2C sem bordas pesadas) */}
+      <div className="p-4 rounded-2xl bg-[#151E2C] flex flex-col gap-3.5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase tracking-wide">
+            <h3 className="font-sans text-sm sm:text-base font-bold text-[#F1F5F9]">
               {selectedWeekdayMeta.full}
-            </span>
+            </h3>
             {selectedWeekday === todayWeekday && (
-              <Badge variant="cyan" size="sm">
+              <Badge variant="lime" size="sm">
                 Hoje
               </Badge>
             )}
             {currentDayPlan.isRestDay && (
               <Badge variant="neutral" size="sm">
-                Descanso / Off
+                Descanso
               </Badge>
             )}
           </div>
-          {selectedWeekday === todayWeekday &&
-            currentDayPlan.workouts.some((workout) => workout.sportKey === 'strength') &&
-            lowerBodyFatigued && (
-              <div className="rounded border border-[#FFB800]/40 bg-[#FFB800]/10 px-3 py-2 font-mono text-[10px] text-[#FFB800]">
-                Interferência detectada: o treino de musculação de hoje coincide com fadiga elevada em membros inferiores.
-              </div>
-            )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               disabled={isSaving}
               onClick={handleToggleRestDay}
-              className={`px-2.5 py-1 rounded text-[10px] font-mono uppercase border transition-colors flex items-center gap-1 ${
-                currentDayPlan.isRestDay
-                  ? 'bg-[#8F9380]/20 border-[#8F9380] text-[#D4E4FA]'
-                  : 'bg-[#0D1C2D] border-[#1F2937] text-[#8F9380] hover:text-[#C5C8B4]'
-              }`}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-sans font-medium bg-[#0E1520] hover:bg-[#1C2738] text-[#94A3B8] hover:text-[#F1F5F9] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Moon className="h-3 w-3" />
-              {currentDayPlan.isRestDay ? 'Dia Off Ativo' : 'Marcar Off'}
+              {currentDayPlan.isRestDay ? (
+                <>
+                  <RotateCcw className="h-3.5 w-3.5 text-[#C8FF47]" />
+                  <span>Trocar p/ Treino</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5" />
+                  <span>Marcar Descanso</span>
+                </>
+              )}
             </button>
 
-            {!currentDayPlan.isRestDay && !isAddingWorkout && (
+            {!currentDayPlan.isRestDay && (
               <button
                 type="button"
-                onClick={() => setIsAddingWorkout(true)}
-                className="px-2.5 py-1 rounded text-[10px] font-mono uppercase font-bold bg-[#D4F684]/15 border border-[#D4F684]/50 text-[#D4F684] hover:bg-[#D4F684]/25 transition-colors flex items-center gap-1"
+                onClick={() => {
+                  if (isAddingWorkout) {
+                    resetWorkoutForm();
+                  } else {
+                    setEditingWorkoutId(null);
+                    setIsAddingWorkout(true);
+                  }
+                }}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-sans font-semibold bg-[#C8FF47]/15 text-[#C8FF47] hover:bg-[#C8FF47]/25 transition-colors inline-flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="h-3 w-3" />
-                Adicionar Treino
+                <Plus className="h-3.5 w-3.5" />
+                <span>Editar / Adicionar</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Estado de Dia de Descanso */}
+        {/* Alerta de conflito de lesão ou fadiga no dia selecionado */}
+        {!currentDayPlan.isRestDay && uniqueDayConflicts.length > 0 && (
+          <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-[#FF6B4A]/10 text-[#FF6B4A] text-xs">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>
+              Conflito detectado neste dia: {uniqueDayConflicts.slice(0, 3).join(' • ')}. Considere
+              reduzir volume ou alternar modalidade.
+            </span>
+          </div>
+        )}
+
         {currentDayPlan.isRestDay ? (
-          <div className="py-4 text-center flex flex-col items-center gap-1 text-[#8F9380]">
-            <Moon className="h-5 w-5 text-[#5CA9E6]" />
-            <p className="font-mono text-xs text-[#C5C8B4]">
-              Dia reservado para recuperação ativa ou descanso total.
+          <div className="py-5 text-center flex flex-col items-center gap-1.5">
+            <Moon className="h-5 w-5 text-[#94A3B8]" />
+            <p className="font-sans text-xs text-[#94A3B8]">
+              Dia reservado para descanso ou recuperação ativa.
             </p>
           </div>
         ) : (
           <>
-            {/* Lista de treinos planejados para o dia */}
             {(currentDayPlan.workouts || []).length === 0 && !isAddingWorkout ? (
-              <div className="py-4 text-center flex flex-col items-center gap-2 border border-dashed border-[#1F2937] rounded">
-                <p className="font-mono text-xs text-[#8F9380]">
+              <div className="py-5 text-center flex flex-col items-center gap-2.5 rounded-xl bg-[#0E1520]/60">
+                <p className="font-sans text-xs text-[#94A3B8]">
                   Nenhum treino planejado para {selectedWeekdayMeta.full.toLowerCase()}.
                 </p>
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => setIsAddingWorkout(true)}
-                  leftIcon={<Plus className="h-3.5 w-3.5 text-[#D4F684]" />}
+                  leftIcon={<Plus className="h-3.5 w-3.5 text-[#C8FF47]" />}
                 >
-                  Planejar Treino neste Dia
+                  Adicionar Treino
                 </Button>
               </div>
             ) : (
-              <div className="flex flex-col gap-2">
-                {(currentDayPlan.workouts || []).map((workout) => {
-                  const meta = resolveSportMeta(workout.sportKey);
-                  const Icon = meta.icon;
-                  const isDoneThisWeek = completedSportsByWeekday
-                    .get(selectedWeekday)
-                    ?.has(workout.sportKey);
-                  const interferingRegions = selectedWeekday === todayWeekday
-                    ? getInterferingRegions(workout)
-                    : [];
+              (currentDayPlan.workouts || []).length > 0 && (
+                <div className="rounded-xl bg-[#0E1520] divide-y divide-white/[0.05] overflow-hidden">
+                  {(currentDayPlan.workouts || []).map((workout) => {
+                    const meta = resolveSportMeta(workout.sportKey);
+                    const Icon = meta.icon;
+                    const isDone = isWorkoutCompleted(selectedWeekday, workout);
+                    const workoutConflicts = getWorkoutConflicts(workout);
 
-                  return (
-                    <div
-                      key={workout.id}
-                      className="p-3 rounded bg-[#0D1C2D] border border-[#1F2937] flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="w-9 h-9 rounded flex items-center justify-center shrink-0"
-                          style={{
-                            backgroundColor: `${meta.color}18`,
-                            border: `1px solid ${meta.color}40`,
-                          }}
-                        >
-                          <Icon className="h-4 w-4" style={{ color: meta.color }} />
-                        </div>
+                    return (
+                      <div
+                        key={workout.id}
+                        className="p-3.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          {/* Checkbox interativo de conclusão */}
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isDone}
+                            aria-label={`Marcar ${workout.title || meta.name} como concluído`}
+                            onClick={() => toggleManualWorkoutDone(workout.id)}
+                            className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                              isDone
+                                ? 'bg-[#34D399] text-[#070B11]'
+                                : 'bg-[#151E2C] border border-white/15 hover:border-[#34D399]'
+                            }`}
+                          >
+                            {isDone && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                          </button>
 
-                        <div className="flex flex-col min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-bold text-[#D4E4FA] truncate">
-                              {workout.title || meta.name}
-                            </span>
-                            <Badge variant={meta.badge} size="sm">
-                              {meta.name}
-                            </Badge>
-                            {isDoneThisWeek && (
-                              <Badge variant="green" size="sm">
-                                Concluído
-                              </Badge>
-                            )}
-                            {selectedWeekday === todayWeekday &&
-                              workout.sportKey === 'strength' &&
-                              todayReadiness?.trainingRecommendation?.status !== 'optimal' && (
-                                <span className="font-mono text-[10px] text-[#FFB800] bg-[#FFB800]/10 border border-[#FFB800]/30 rounded px-1.5 py-0.5">
-                                  Sugestão: -
-                                  {Math.round(
-                                    (1 -
-                                      (todayReadiness?.trainingRecommendation?.volumeMultiplier ?? 1)) *
-                                      100
-                                  )}
-                                  % volume
+                          <div className="w-8 h-8 rounded-lg bg-[#151E2C] flex items-center justify-center shrink-0">
+                            <Icon className="h-4 w-4" style={{ color: meta.color }} />
+                          </div>
+
+                          <div className="flex flex-col min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={`font-sans text-sm font-semibold truncate ${
+                                  isDone ? 'text-[#94A3B8] line-through' : 'text-[#F1F5F9]'
+                                }`}
+                              >
+                                {workout.title || meta.name}
+                              </span>
+                              <span className="font-mono text-[10px] uppercase text-[#94A3B8]">
+                                {meta.name}
+                              </span>
+                              {selectedWeekday === todayWeekday &&
+                                workout.sportKey === 'strength' &&
+                                todayReadiness?.trainingRecommendation &&
+                                todayReadiness.trainingRecommendation.status !== 'optimal' && (
+                                  <span className="font-mono text-[10px] text-[#F59E0B]">
+                                    • -
+                                    {Math.round(
+                                      (1 -
+                                        (todayReadiness.trainingRecommendation.volumeMultiplier ??
+                                          1)) *
+                                        100
+                                    )}
+                                    % vol.
+                                  </span>
+                                )}
+                            </div>
+
+                            <div className="flex items-center gap-2 font-mono text-[10px] text-[#64748B] mt-0.5 flex-wrap">
+                              {workout.routineName && (
+                                <span className="text-[#94A3B8]">Ficha: {workout.routineName}</span>
+                              )}
+                              {workout.targetDurationMinutes && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {workout.targetDurationMinutes} min
                                 </span>
                               )}
-                            {interferingRegions.length > 0 && (
-                              <span className="font-mono text-[10px] text-[#FF6B35] bg-[#FF6B35]/10 border border-[#FF6B35]/30 rounded px-1.5 py-0.5">
-                                Interferência: {interferingRegions.join(', ')}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2 font-mono text-[10px] text-[#8F9380] mt-0.5 flex-wrap">
-                            {workout.routineName && (
-                              <span className="text-[#A855F7]">
-                                Ficha: {workout.routineName}
-                              </span>
-                            )}
-                            {workout.targetDurationMinutes && (
-                              <span className="flex items-center gap-0.5">
-                                <Clock className="h-2.5 w-2.5" />
-                                {workout.targetDurationMinutes} min
-                              </span>
-                            )}
-                            {workout.plannedTime && (
-                              <span>às {formatClockTime(workout.plannedTime, settings?.timeFormat)}</span>
-                            )}
-                            {workout.notes && (
-                              <span className="italic text-[#C5C8B4]">
-                                • {workout.notes}
-                              </span>
-                            )}
+                              {workout.plannedTime && (
+                                <span>
+                                  às {formatClockTime(workout.plannedTime, settings?.timeFormat)}
+                                </span>
+                              )}
+                              {workoutConflicts.length > 0 && (
+                                <span className="text-[#FF6B4A]">
+                                  • {workoutConflicts[0]}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleStartPlannedWorkout(workout)}
-                          className="px-2.5 py-1.5 rounded bg-[#D4F684] text-[#051424] hover:bg-[#c8f060] font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
-                          title="Iniciar este treino agora"
-                        >
-                          <Play className="h-3 w-3" />
-                          Treinar
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isSaving}
-                          onClick={() => handleRemoveWorkout(workout.id)}
-                          className="p-1.5 text-[#8F9380] hover:text-[#FFB4AB] rounded transition-colors"
-                          title="Remover do dia"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleStartPlannedWorkout(workout)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#C8FF47] text-[#070B11] hover:bg-[#d4ff69] font-sans text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Iniciar este treino agora"
+                          >
+                            <Play className="h-3 w-3" />
+                            <span className="hidden sm:inline">Iniciar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditWorkoutForm(workout)}
+                            className="p-1.5 text-[#64748B] hover:text-[#F1F5F9] rounded-lg transition-colors cursor-pointer"
+                            title="Editar treino"
+                            aria-label={`Editar ${workout.title || meta.name}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => handleRemoveWorkout(workout.id)}
+                            className="p-1.5 text-[#64748B] hover:text-[#FF6B4A] rounded-lg transition-colors cursor-pointer"
+                            title="Remover do dia"
+                            aria-label={`Remover ${workout.title || meta.name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )
             )}
 
-            {/* Formulário inline para adicionar treino ao dia */}
+            {/* Formulário de adicionar / editar treino no dia */}
             {isAddingWorkout && (
               <form
-                onSubmit={handleAddWorkoutToDay}
-                className="p-3.5 rounded bg-[#0D1C2D] border border-[#D4F684]/40 flex flex-col gap-3 mt-1"
+                onSubmit={handleSaveWorkoutToDay}
+                className="p-4 rounded-xl bg-[#0E1520] border border-white/[0.06] flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-[#D4F684] font-bold">
-                    Novo Treino na {selectedWeekdayMeta.full}
+                  <span className="font-sans text-xs font-semibold text-[#F1F5F9]">
+                    {editingWorkoutId
+                      ? 'Editar treino planejado'
+                      : `Novo treino • ${selectedWeekdayMeta.full}`}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setIsAddingWorkout(false)}
-                    className="font-mono text-[10px] text-[#8F9380] hover:text-[#D4E4FA]"
+                    onClick={resetWorkoutForm}
+                    className="font-sans text-xs text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
                   >
                     Cancelar
                   </button>
                 </div>
 
-                {/* Escolha da modalidade */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {availableSports.map((sport) => {
                     const Icon = sport.icon;
@@ -769,10 +1085,10 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
                         key={sport.sportKey}
                         type="button"
                         onClick={() => setNewSportKey(sport.sportKey)}
-                        className={`p-2 rounded border font-mono text-[11px] flex items-center gap-2 transition-colors ${
+                        className={`p-2 rounded-lg text-xs font-sans flex items-center gap-2 transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#161C24] border-[#D4F684] text-[#D4E4FA] font-bold'
-                            : 'bg-[#161C24]/50 border-[#1F2937] text-[#8F9380] hover:text-[#C5C8B4]'
+                            ? 'bg-[#1C2738] text-[#F1F5F9] font-semibold ring-1 ring-[#C8FF47]/60'
+                            : 'bg-[#151E2C] text-[#94A3B8] hover:text-[#F1F5F9]'
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: sport.color }} />
@@ -782,16 +1098,15 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
                   })}
                 </div>
 
-                {/* Se for Musculação e tiver fichas salvas, permite vincular uma ficha */}
                 {newSportKey === 'strength' && routines.length > 0 && (
                   <div className="flex flex-col gap-1">
-                    <label className="font-mono text-[10px] uppercase text-[#C5C8B4]">
-                      Vincular Ficha de Musculação (Opcional)
+                    <label className="font-sans text-xs text-[#94A3B8]">
+                      Ficha de Musculação (opcional)
                     </label>
                     <select
                       value={newRoutineId}
                       onChange={(e) => setNewRoutineId(e.target.value)}
-                      className="w-full bg-[#161C24] border border-[#1F2937] focus:border-[#A855F7] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-2 outline-none"
+                      className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-sans text-xs rounded-lg px-3 py-2 outline-none"
                     >
                       <option value="">Treino Livre / Escolher na hora</option>
                       {routines.map((r) => (
@@ -803,56 +1118,45 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className="flex flex-col gap-1 sm:col-span-1">
-                    <label className="font-mono text-[10px] uppercase text-[#C5C8B4]">
-                      Título / Foco (Opcional)
-                    </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="flex flex-col gap-1">
+                    <label className="font-sans text-xs text-[#94A3B8]">Título / Foco</label>
                     <input
                       type="text"
                       value={newTitle}
                       onChange={(e) => setNewTitle(e.target.value)}
-                      placeholder="Ex: Treino A, Tiros 5km, Sparring..."
+                      placeholder="Ex: Push A, Tiros 5 km..."
                       maxLength={80}
-                      className="w-full bg-[#161C24] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-1.5 outline-none"
+                      className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-sans text-xs rounded-lg px-3 py-2 outline-none"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="font-mono text-[10px] uppercase text-[#C5C8B4]">
-                      Duração Alvo (min)
-                    </label>
+                    <label className="font-sans text-xs text-[#94A3B8]">Duração (min)</label>
                     <input
                       type="number"
                       min={10}
                       max={360}
                       value={newDuration}
                       onChange={(e) => setNewDuration(e.target.value)}
-                      className="w-full bg-[#161C24] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-1.5 outline-none"
+                      className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded-lg px-3 py-2 outline-none"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="font-mono text-[10px] uppercase text-[#C5C8B4]">
-                      Horário (Opcional)
-                    </label>
+                    <label className="font-sans text-xs text-[#94A3B8]">Horário (opcional)</label>
                     <input
                       type="time"
                       value={newTime}
                       onChange={(e) => setNewTime(e.target.value)}
-                      className="w-full bg-[#161C24] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-xs rounded px-2.5 py-1.5 outline-none"
+                      className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded-lg px-3 py-2 outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="flex justify-end gap-2 pt-1">
-                  <Button
-                    type="submit"
-                    variant="tactile"
-                    size="sm"
-                    isLoading={isSaving}
-                  >
-                    Salvar no Cronograma
+                  <Button type="submit" variant="primary" size="sm" isLoading={isSaving}>
+                    {editingWorkoutId ? 'Salvar Alterações' : 'Salvar na Agenda'}
                   </Button>
                 </div>
               </form>
