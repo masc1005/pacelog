@@ -47,22 +47,25 @@ export const GearPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6 font-sans max-w-2xl mx-auto w-full pb-10">
-      <div className="flex items-center justify-between border-b border-[#1F2937] pb-4">
-        <div className="flex items-center gap-3">
-          <Button variant="secondary" onClick={() => navigate('/')} className="px-2">
-            <ChevronLeft className="w-5 h-5 text-[#8F9380]" />
-          </Button>
-          <div>
-            <h1 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide flex items-center gap-2">
-              <Wrench className="w-6 h-6 text-[#D4F684]" /> Tracker de Equipamentos
-            </h1>
-            <p className="font-mono text-xs text-[#8F9380] mt-1 uppercase">
-              Tênis, luvas, kimonos e bikes
-            </p>
-          </div>
+      <div className="flex items-center gap-3">
+        <Button variant="secondary" onClick={() => navigate('/')} className="px-2 shrink-0" aria-label="Voltar">
+          <ChevronLeft className="w-5 h-5 text-[#94A3B8]" />
+        </Button>
+        <div className="min-w-0 flex-1">
+          <h1 className="font-sans text-xl font-bold text-[#F1F5F9] flex items-center gap-2 truncate">
+            <Wrench className="w-5 h-5 text-[#C8FF47] shrink-0" />
+            <span className="truncate">Equipamentos</span>
+          </h1>
+          <p className="text-xs text-[#94A3B8] mt-0.5 truncate">Tênis, luvas, kimonos e bikes</p>
         </div>
-        <Button variant="tactile" onClick={handleAddNew} leftIcon={<Plus className="w-4 h-4" />}>
-          Adicionar
+        <Button
+          variant="tactile"
+          size="sm"
+          onClick={handleAddNew}
+          className="shrink-0"
+          leftIcon={<Plus className="w-4 h-4" />}
+        >
+          Novo
         </Button>
       </div>
 
@@ -73,8 +76,8 @@ export const GearPage: React.FC = () => {
           onClick={() => setSelectedCategory('all')}
           className={`px-3 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider transition-all text-nowrap ${
             selectedCategory === 'all'
-              ? 'bg-[#D4F684] text-[#0A1118] font-bold'
-              : 'bg-[#161C24] text-[#8F9380] hover:text-[#D4E4FA] border border-[#1F2937]'
+              ? 'bg-[#C8FF47] text-[#070B11] font-bold'
+              : 'bg-[#0E1520] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.06]'
           }`}
         >
           Todos ({gearList.length})
@@ -90,8 +93,8 @@ export const GearPage: React.FC = () => {
               onClick={() => setSelectedCategory(cat)}
               className={`px-3 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider transition-all text-nowrap flex items-center gap-1.5 ${
                 isSelected
-                  ? 'bg-[#D4F684] text-[#0A1118] font-bold'
-                  : 'bg-[#161C24] text-[#8F9380] hover:text-[#D4E4FA] border border-[#1F2937]'
+                  ? 'bg-[#C8FF47] text-[#070B11] font-bold'
+                  : 'bg-[#0E1520] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.06]'
               }`}
             >
               <span
@@ -106,16 +109,16 @@ export const GearPage: React.FC = () => {
 
       {isLoading ? (
         <div className="flex flex-col gap-4 animate-pulse">
-          <Card className="h-32 bg-[#161C24] border-[#1F2937]" />
-          <Card className="h-32 bg-[#161C24] border-[#1F2937]" />
+          <Card className="h-32 bg-[#0E1520] border-white/[0.06]" />
+          <Card className="h-32 bg-[#0E1520] border-white/[0.06]" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 bg-[#051424] border border-[#1F2937] border-dashed rounded-lg text-center px-4">
-          <Wrench className="w-12 h-12 text-[#1F2937] mb-4" />
-          <h2 className="font-display text-lg text-[#C5C8B4] uppercase tracking-wide mb-2">
+        <div className="flex flex-col items-center justify-center py-16 bg-[#0E1520] border border-white/[0.06] border-dashed rounded-lg text-center px-4">
+          <Wrench className="w-12 h-12 text-[#1C2738] mb-4" />
+          <h2 className="font-sans text-lg text-[#CBD5E1] mb-2">
             Nenhum equipamento {selectedCategory !== 'all' ? 'nesta categoria' : 'cadastrado'}
           </h2>
-          <p className="font-mono text-xs text-[#8F9380] mb-6 max-w-xs">
+          <p className="font-mono text-xs text-[#94A3B8] mb-6 max-w-xs">
             Acompanhe o desgaste de tênis, rounds de luvas, sessões de kimono e km de componentes de bicicleta.
           </p>
           <Button variant="tactile" onClick={handleAddNew} leftIcon={<Plus className="w-4 h-4" />}>
@@ -126,7 +129,7 @@ export const GearPage: React.FC = () => {
         <div className="flex flex-col gap-8">
           {activeGear.length > 0 && (
             <div className="flex flex-col gap-4">
-              <h2 className="font-mono text-xs text-[#C5C8B4] uppercase tracking-widest border-b border-[#1F2937] pb-2">
+              <h2 className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest border-b border-white/[0.06] pb-2">
                 Equipamentos Ativos ({activeGear.length})
               </h2>
               <div className="grid grid-cols-1 gap-4">
@@ -144,7 +147,7 @@ export const GearPage: React.FC = () => {
 
           {retiredGear.length > 0 && (
             <div className="flex flex-col gap-4 opacity-70">
-              <h2 className="font-mono text-xs text-[#8F9380] uppercase tracking-widest border-b border-[#1F2937] pb-2">
+              <h2 className="font-mono text-xs text-[#94A3B8] uppercase tracking-widest border-b border-white/[0.06] pb-2">
                 Aposentados ({retiredGear.length})
               </h2>
               <div className="grid grid-cols-1 gap-4">
