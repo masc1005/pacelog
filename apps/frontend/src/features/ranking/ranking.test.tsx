@@ -2,10 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { RANKING_TIERS, resolveTierByPoints } from '@pacelog/shared';
-import type { RankingSummary } from '@pacelog/shared';
+import type { RankingSummary, RankingDetails } from '@pacelog/shared';
 import { RankArchetypeEmblem } from './components/RankArchetypeEmblem';
 import { RankingBadgePill } from './components/RankingBadgePill';
 import { RankingTabView } from './components/RankingTabView';
+import { RankDetailsPage } from './pages/RankDetailsPage';
 
 const mockRankingState: { ranking: RankingSummary | null } = {
   ranking: null,
@@ -23,6 +24,18 @@ vi.mock('./hooks/useRankingSummary', () => ({
     refresh: vi.fn(),
   }),
   invalidateFrontendRankingCache: vi.fn(),
+}));
+
+const mockDetailsState: { details: RankingDetails | null } = { details: null };
+
+vi.mock('./hooks/useRankingDetails', () => ({
+  useRankingDetails: () => ({
+    details: mockDetailsState.details,
+    isLoading: false,
+    error: null,
+    refresh: vi.fn(),
+  }),
+  invalidateFrontendRankingDetailsCache: vi.fn(),
 }));
 
 describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
@@ -102,5 +115,83 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     expect(html).toContain('Aspirante do Santuário');
     expect(html).toContain('Ackerman');
     expect(html).not.toContain('Deus do Olimpo');
+  });
+
+  it('RankingTabView expõe link para a auditoria /progress/rank/details', () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <RankingTabView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(html).toContain('href="/progress/rank/details"');
+    expect(html).toContain('Ver o que me trouxe até aqui');
+  });
+
+  it('renderiza RankDetailsPage com pilares, fatos, plano do próximo nível, esportes e linha do tempo', () => {
+    const t7 = RANKING_TIERS.find((t) => t.level === 7)!;
+    mockDetailsState.details = {
+      summary: {
+        level: 7,
+        title: t7.title,
+        universe: t7.universe,
+        tagline: t7.tagline,
+        accentColor: t7.accentColor,
+        tier: t7,
+        points: 2400,
+        nextTier: RANKING_TIERS.find((t) => t.level === 8)!,
+        pointsToNextTier: 600,
+        progressPercent: 25,
+        inactivityShieldDaysLeft: 12,
+      },
+      pillarsBreakdown: [
+        { key: 'sessions', label: 'Sessões', points: 900, sharePercent: 38, metricSummary: '40 sessões válidas', explanation: 'Cada sessão concluída soma pontos.' },
+        { key: 'consistency', label: 'Consistência', points: 500, sharePercent: 21, metricSummary: '8 semanas ativas', explanation: 'Regularidade semanal.' },
+        { key: 'load', label: 'Carga Sustentada', points: 800, sharePercent: 33, metricSummary: '5000 AU', explanation: 'Carga acumulada.' },
+        { key: 'progression', label: 'Evolução vs. Base', points: 200, sharePercent: 8, metricSummary: '3 superações', explanation: 'Métricas acima da base.' },
+      ],
+      highlights: {
+        totalValidSessions: 40,
+        activeWeeksCount: 8,
+        longestStreakWeeks: 6,
+        totalLoadAu: 5000,
+        baselineBreakthroughsCount: 3,
+        topContributingSport: { sportSlug: 'running', sportName: 'Corrida', points: 900 },
+      },
+      sportContributions: [],
+      recentPointsTimeline: [
+        { id: 'e1', date: '2025-01-10T10:00:00.000Z', type: 'session', title: 'Corrida leve', subtitle: '45 min', pointsAwarded: 24 },
+      ],
+      unlockedMilestones: [
+        { level: 6, title: 'Aspirante do Santuário', universe: 'saint_seiya', minPoints: 1550, accentColor: '#fff', reachedAt: '2025-01-05T10:00:00.000Z' },
+      ],
+      nextTierPlan: {
+        nextLevel: 8,
+        nextTitle: 'Ackerman',
+        pointsRemaining: 600,
+        estimatedWeeksAtCurrentPace: 5,
+        actionableSteps: ['Treine 4x por semana'],
+      },
+    } as unknown as RankingDetails;
+
+    const html = renderToString(
+      <MemoryRouter>
+        <RankDetailsPage />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+
+    expect(html).toContain('De Onde Vieram Seus Pontos');
+    expect(html).toContain('Carga Sustentada');
+    expect(html).toContain('Evolução vs. Base');
+    expect(html).toContain('Fatos que Construíram Seu Nível');
+    expect(html).toContain('Total de Sessões Válidas');
+    expect(html).toContain('Corrida');
+    expect(html).toContain('Como Chegar ao Próximo Patamar');
+    expect(html).toContain('Ackerman');
+    expect(html).toContain('Treine 4x por semana');
+    expect(html).toContain('~5 semanas');
+    expect(html).toContain('href="/settings?tab=sports"');
+    expect(html).toContain('Extrato Recente');
+    expect(html).toContain('Patamares Conquistados');
+    expect(html).toContain('+24 pts');
   });
 });
