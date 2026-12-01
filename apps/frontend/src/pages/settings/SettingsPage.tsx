@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { UnitSettingsSection } from '../../components/settings/UnitSettingsSection';
 import { AppearanceSettingsSection } from '../../components/settings/AppearanceSettingsSection';
 import { GoalsConsistencySection } from '../../components/settings/GoalsConsistencySection';
@@ -29,34 +30,63 @@ type SettingsTab =
   | 'privacy'
   | 'pwa';
 
-const TABS: { id: SettingsTab; label: string; shortLabel: string; icon: any; category: string }[] = [
+const VALID_SETTINGS_TABS = new Set<SettingsTab>([
+  'units',
+  'appearance',
+  'goals',
+  'notifications',
+  'sports',
+  'account',
+  'privacy',
+  'pwa',
+]);
+
+const TABS: {
+  id: SettingsTab;
+  label: string;
+  shortLabel: string;
+  icon: React.ElementType;
+  category: string;
+}[] = [
   { id: 'units', label: 'Unidades e Fuso', shortLabel: 'Unidades', icon: Ruler, category: 'Telemetria' },
   { id: 'appearance', label: 'Aparência e Idioma', shortLabel: 'Aparência', icon: Palette, category: 'Interface' },
   { id: 'goals', label: 'Metas e Consistência', shortLabel: 'Metas', icon: Target, category: 'Treino' },
   { id: 'notifications', label: 'Notificações e Lembretes', shortLabel: 'Notificações', icon: Bell, category: 'Treino' },
-  { id: 'sports', label: 'Esportes e Métricas', shortLabel: 'Esportes', icon: Activity, category: 'Treino' },
+  { id: 'sports', label: 'Esportes Ativos', shortLabel: 'Esportes', icon: Activity, category: 'Treino' },
   { id: 'account', label: 'Conta e Segurança', shortLabel: 'Conta', icon: User, category: 'Geral' },
-  { id: 'privacy', label: 'Dados e Backup', shortLabel: 'Backup', icon: ShieldCheck, category: 'Geral' },
-  { id: 'pwa', label: 'Aplicativo (PWA)', shortLabel: 'App PWA', icon: Smartphone, category: 'Geral' },
+  { id: 'privacy', label: 'Backup & Privacidade', shortLabel: 'Backup', icon: ShieldCheck, category: 'Geral' },
+  { id: 'pwa', label: 'Aparência & PWA', shortLabel: 'App PWA', icon: Smartphone, category: 'Geral' },
 ];
 
 export const SettingsPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('units');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab') as SettingsTab | null;
+  const activeTab: SettingsTab =
+    rawTab && VALID_SETTINGS_TABS.has(rawTab) ? rawTab : 'units';
+
+  const handleSelectTab = (tab: SettingsTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'units') {
+      next.delete('tab');
+    } else {
+      next.set('tab', tab);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   return (
-    <div className="flex flex-col gap-5 max-w-6xl mx-auto pb-16">
-      {/* Header da Página */}
-      <div className="flex flex-col gap-1 border-b border-[#1F2937] pb-4">
-        <h1 className="font-display text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide">
-          Configurações e Preferências
+    <div className="flex flex-col gap-5 max-w-6xl mx-auto w-full font-sans">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-sans text-xl sm:text-2xl font-bold text-[#F1F5F9] tracking-tight">
+          Configurações
         </h1>
-        <p className="font-mono text-xs text-[#8F9380]">
-          Centralize suas regras de treino, conversões de unidade, dados e segurança da conta.
+        <p className="font-sans text-xs text-[#94A3B8]">
+          Unidades, esportes ativos, privacidade, backup e aplicativo PWA.
         </p>
       </div>
 
-      {/* Navegação Mobile: Barra de Abas Horizontal Rolável */}
-      <div className="lg:hidden flex items-center gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar">
+      {/* Navegação Mobile: Barra Horizontal Rolável */}
+      <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -64,14 +94,14 @@ export const SettingsPage: React.FC = () => {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-nowrap text-xs font-mono font-bold uppercase tracking-wider transition-all shrink-0 border ${
+              onClick={() => handleSelectTab(tab.id)}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-nowrap text-xs font-sans font-semibold transition-all shrink-0 cursor-pointer ${
                 isActive
-                  ? 'bg-[#161C24] text-[#D4F684] border-[#D4F684]/50 shadow-[0_0_15px_rgba(212,246,132,0.15)]'
-                  : 'bg-[#0D1C2D] text-[#8F9380] border-[#1F2937] hover:text-[#D4E4FA]'
+                  ? 'bg-[#C8FF47] text-[#070B11]'
+                  : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#151E2C] hover:text-[#F1F5F9]'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-[#D4F684]' : 'text-[#8F9380]'}`} />
+              <Icon className="w-3.5 h-3.5" />
               <span>{tab.shortLabel}</span>
             </button>
           );
@@ -80,10 +110,9 @@ export const SettingsPage: React.FC = () => {
 
       {/* Layout Grid no Desktop */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Menu Lateral de Navegação (Apenas Desktop) */}
-        <div className="hidden lg:flex lg:col-span-4 flex-col gap-1.5 bg-[#0D1C2D] border border-[#1F2937] p-2 rounded-xl lg:sticky lg:top-4">
-          <div className="px-3 py-2 font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
-            Módulos do Sistema
+        <div className="hidden lg:flex lg:col-span-4 flex-col gap-1 bg-[#0E1520] border border-white/[0.06] p-2 rounded-2xl lg:sticky lg:top-4">
+          <div className="px-3 py-2 font-mono text-[10px] uppercase tracking-widest text-[#64748B]">
+            Preferências
           </div>
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -92,38 +121,35 @@ export const SettingsPage: React.FC = () => {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center justify-between p-3 rounded-lg text-left transition-all ${
+                onClick={() => handleSelectTab(tab.id)}
+                className={`flex items-center justify-between p-3 rounded-xl text-left transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-[#161C24] text-[#D4F684] border border-[#1F2937] shadow-sm'
-                    : 'text-[#8F9380] hover:text-[#D4E4FA] hover:bg-[#161C24]/50'
+                    ? 'bg-[#151E2C] text-[#F1F5F9]'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#151E2C]/60'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                      isActive ? 'bg-[#D4F684]/15 text-[#D4F684]' : 'bg-[#051424] text-[#8F9380]'
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                      isActive ? 'bg-[#C8FF47]/15 text-[#C8FF47]' : 'bg-[#070B11] text-[#64748B]'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="flex flex-col">
-                    <span className="font-display text-xs font-bold uppercase tracking-wider">
-                      {tab.label}
-                    </span>
-                    <span className="font-mono text-[9px] text-[#8F9380]">
-                      {tab.category}
-                    </span>
+                    <span className="font-sans text-xs font-semibold">{tab.label}</span>
+                    <span className="font-mono text-[10px] text-[#64748B]">{tab.category}</span>
                   </div>
                 </div>
-                <ChevronRight className={`w-4 h-4 ${isActive ? 'text-[#D4F684]' : 'text-[#8F9380]/40'}`} />
+                <ChevronRight
+                  className={`w-4 h-4 ${isActive ? 'text-[#C8FF47]' : 'text-[#64748B]/50'}`}
+                />
               </button>
             );
           })}
         </div>
 
-        {/* Conteúdo da Seção Ativa */}
-        <div className="lg:col-span-8 bg-[#0D1C2D]/60 border border-[#1F2937] p-4 sm:p-6 rounded-2xl">
+        <div className="lg:col-span-8 bg-[#0E1520] border border-white/[0.06] p-4 sm:p-6 rounded-2xl">
           {activeTab === 'units' && <UnitSettingsSection />}
           {activeTab === 'appearance' && <AppearanceSettingsSection />}
           {activeTab === 'goals' && <GoalsConsistencySection />}

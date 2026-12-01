@@ -17,11 +17,9 @@ type State =
 
 /**
  * Exibe o insight de IA de uma sessão de força finalizada.
- * Regra global: sempre inicia recolhido em banner de 1 linha.
+ * Regra global: inicia sempre recolhido em 1 linha com acento exclusivo de IA (#9B7BFF).
  */
-export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
-  sessionId,
-}) => {
+export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({ sessionId }) => {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [expanded, setExpanded] = useState(false);
 
@@ -89,7 +87,7 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
   return (
     <section
       aria-label="Insight de IA"
-      className="bg-[#0D1C2D] border border-[#A855F7]/30 rounded-xl relative overflow-hidden"
+      className="bg-[#0E1520] border border-[#9B7BFF]/25 rounded-2xl relative overflow-hidden"
     >
       <div
         role={state.phase === 'done' ? 'button' : undefined}
@@ -104,22 +102,22 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
             setExpanded((prev) => !prev);
           }
         }}
-        className={`flex items-center gap-2.5 px-3.5 py-2.5 ${
-          state.phase === 'done' ? 'cursor-pointer hover:bg-[#161C24]/60 transition-colors' : ''
+        className={`flex items-center gap-2.5 px-4 py-3 ${
+          state.phase === 'done' ? 'cursor-pointer hover:bg-[#151E2C] transition-colors' : ''
         }`}
       >
-        <Sparkles className="h-4 w-4 shrink-0 text-[#A855F7]" />
-        <span className="font-mono text-[10px] text-[#A855F7] uppercase tracking-widest font-bold shrink-0">
+        <Sparkles className="h-4 w-4 shrink-0 text-[#9B7BFF]" />
+        <span className="font-mono text-[10px] text-[#9B7BFF] uppercase tracking-widest font-bold shrink-0">
           Análise IA
         </span>
 
         <p
           className={`font-sans text-xs truncate flex-1 min-w-0 ${
             state.phase === 'loading' || state.phase === 'generating'
-              ? 'text-[#8F9380] animate-pulse font-mono text-[11px]'
+              ? 'text-[#94A3B8] animate-pulse'
               : state.phase === 'error'
-                ? 'text-[#8F9380]'
-                : 'text-[#D4E4FA]'
+                ? 'text-[#94A3B8]'
+                : 'text-[#F1F5F9]'
           }`}
         >
           {previewLine}
@@ -129,7 +127,7 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
           <button
             type="button"
             onClick={handleRegenerate}
-            className="font-mono text-[10px] text-[#A855F7] uppercase tracking-wider hover:underline shrink-0"
+            className="font-sans text-xs font-medium text-[#9B7BFF] hover:underline shrink-0 cursor-pointer"
           >
             Tentar
           </button>
@@ -142,11 +140,11 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
               onClick={handleRegenerate}
               title="Regenerar insight"
               aria-label="Regenerar insight"
-              className="p-1 text-[#8F9380] hover:text-[#A855F7] transition-colors shrink-0"
+              className="p-1 text-[#94A3B8] hover:text-[#9B7BFF] transition-colors shrink-0 cursor-pointer"
             >
               <RotateCw className="h-3.5 w-3.5" />
             </button>
-            <span className="text-[#8F9380] shrink-0">
+            <span className="text-[#94A3B8] shrink-0">
               {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </span>
           </>
@@ -154,13 +152,13 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
       </div>
 
       {state.phase === 'done' && expanded && (
-        <div className="px-3.5 pb-3.5 pt-2 border-t border-[#1F2937] flex flex-col gap-2">
-          <p className="text-xs text-[#C5C8B4] leading-relaxed whitespace-pre-line">
+        <div className="px-4 pb-3.5 pt-2.5 border-t border-white/[0.06] flex flex-col gap-2">
+          <p className="font-sans text-xs text-[#94A3B8] leading-relaxed whitespace-pre-line">
             {state.insight.content}
           </p>
           {state.insight.modelUsed && (
-            <span className="font-mono text-[9px] text-[#8F9380] uppercase tracking-wider">
-              Motor Gemini IA • {state.insight.modelUsed}
+            <span className="font-mono text-[10px] text-[#64748B] uppercase tracking-wider">
+              Gemini IA • {state.insight.modelUsed}
             </span>
           )}
         </div>

@@ -6,7 +6,6 @@ import { formatDuration } from '../hooks/useSessionTimer';
 import { randomUUID, toLocalInputDateTime } from '../../../lib/utils';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
-import { Badge } from '../../../components/ui/Badge';
 import { useToast } from '../../../contexts/ToastContext';
 import { useSettings } from '../../../hooks/useSettings';
 import { AIWorkoutBuilderCard } from '../components/AIWorkoutBuilderCard';
@@ -37,10 +36,6 @@ function getFriendlyStartError(err: any, fallback: string): string {
   return (err?.details as any)?.message || err?.message || fallback;
 }
 
-/**
- * Ponto de entrada enxuto do módulo de musculação.
- * Pode ser renderizado na rota direta `/strength` ou embutido na sub-aba de `SessionsPage`.
- */
 export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -61,7 +56,11 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
   const [autoStartFailed, setAutoStartFailed] = useState(false);
   const startedRef = useRef(false);
 
-  const state = location.state as { startedAt?: string; autoStart?: boolean; routineId?: string } | null;
+  const state = location.state as {
+    startedAt?: string;
+    autoStart?: boolean;
+    routineId?: string;
+  } | null;
   const passedStartedAt = state?.startedAt;
   const autoStart = state?.autoStart;
   const passedRoutineId = state?.routineId;
@@ -218,8 +217,8 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
   if (isLoading || (!embedded && autoStart && passedStartedAt && !autoStartFailed)) {
     return (
       <div className="flex items-center justify-center min-h-[30vh]" aria-busy="true">
-        <p className="font-mono text-xs text-[#8F9380] animate-pulse uppercase tracking-widest">
-          {autoStart ? 'Iniciando Treino…' : 'Carregando…'}
+        <p className="font-sans text-xs text-[#94A3B8] animate-pulse">
+          {autoStart ? 'Iniciando treino…' : 'Carregando…'}
         </p>
       </div>
     );
@@ -232,11 +231,11 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
       } gap-4 font-sans`}
     >
       {!embedded && (
-        <header className="flex items-center justify-between border-b border-[#1F2937] pb-3">
+        <header className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <button
             type="button"
-            className="flex items-center gap-1.5 font-mono text-xs text-[#8F9380] hover:text-[#D4E4FA] transition-colors"
-            onClick={() => navigate('/sessions')}
+            className="flex items-center gap-1.5 font-sans text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] transition-colors cursor-pointer"
+            onClick={() => navigate('/sessions?tab=strength')}
             aria-label="Voltar para Sessões"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -244,7 +243,7 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
           </button>
           <Link
             to="/strength/history"
-            className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#5CA9E6] hover:underline"
+            className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9]"
           >
             <History className="h-3.5 w-3.5" />
             <span>Histórico</span>
@@ -252,22 +251,22 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
         </header>
       )}
 
-      {/* Banner de sessão ativa quando embutido na aba */}
+      {/* Banner de sessão em andamento */}
       {session && (
-        <Card className="p-3.5 bg-[#A855F7]/10 border-[#A855F7]/40 flex items-center justify-between gap-3">
+        <Card className="p-4 bg-[#151E2C] border-[#C8FF47]/30 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-[#D4F684] animate-pulse shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-[#C8FF47] animate-pulse shrink-0" />
             <div className="flex flex-col min-w-0">
-              <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase truncate">
+              <span className="font-sans text-sm font-bold text-[#F1F5F9] truncate">
                 Sessão em andamento
               </span>
-              <span className="font-mono text-[10px] text-[#C5C8B4]">
+              <span className="font-mono text-[11px] text-[#94A3B8]">
                 {session.exercises.length} exerc. registrados
               </span>
             </div>
           </div>
           <Button
-            variant="tactile"
+            variant="primary"
             size="sm"
             onClick={() => navigate('/strength/active')}
             leftIcon={<Play className="h-3.5 w-3.5" />}
@@ -277,25 +276,25 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
         </Card>
       )}
 
-      {/* 1. Ação rápida de iniciar treino */}
-      <Card className="p-4 bg-[#0D1C2D] border-[#1F2937] flex flex-col gap-3">
+      {/* 1. Card compacto Início Rápido com CTA #C8FF47 (Treino Livre) */}
+      <Card className="p-4 sm:p-5 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col gap-3.5">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-[4px] bg-[#A855F7]/10 border border-[#A855F7]/30 flex items-center justify-center text-[#A855F7] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#151E2C] flex items-center justify-center text-[#C8FF47] shrink-0">
               <Dumbbell className="h-5 w-5" />
             </div>
             <div className="flex flex-col min-w-0">
-              <h2 className="font-display text-lg font-bold text-[#D4E4FA] uppercase tracking-wide leading-tight">
-                Musculação
+              <h2 className="font-sans text-base sm:text-lg font-bold text-[#F1F5F9] leading-tight">
+                Início Rápido
               </h2>
-              <span className="font-mono text-[10px] text-[#8F9380] uppercase">
-                Início rápido
+              <span className="font-sans text-xs text-[#94A3B8]">
+                Registre cargas, séries e descanso em tempo real
               </span>
             </div>
           </div>
 
           <Button
-            variant="tactile"
+            variant="primary"
             size="md"
             isLoading={isStarting}
             disabled={!!startingRoutineId}
@@ -308,16 +307,16 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
         </div>
 
         {error && (
-          <div className="p-2.5 bg-[#FF6B35]/10 border border-[#FF6B35]/50 rounded-[4px] font-mono text-xs text-[#FF6B35]">
+          <div className="p-3 bg-[#FF6B4A]/10 rounded-xl font-sans text-xs text-[#FF6B4A]">
             {error}
           </div>
         )}
 
-        <div className="flex items-center gap-2 pt-2 border-t border-[#1F2937]">
-          <Clock className="h-3.5 w-3.5 text-[#8F9380] shrink-0" />
+        <div className="flex items-center gap-2 pt-2.5 border-t border-white/[0.06]">
+          <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
           <label
             htmlFor="strength-start-time"
-            className="font-mono text-[10px] text-[#8F9380] uppercase shrink-0"
+            className="font-sans text-xs text-[#94A3B8] shrink-0"
           >
             Início
           </label>
@@ -326,54 +325,52 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
             type="datetime-local"
             value={customStartedAt}
             onChange={(e) => setCustomStartedAt(e.target.value)}
-            className="flex-1 min-w-0 bg-[#161C24] border border-[#1F2937] focus:border-[#D4F684] text-[#D4E4FA] font-mono text-xs rounded-[4px] px-2.5 py-1.5 outline-none transition-colors"
+            className="flex-1 min-w-0 bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded-xl px-3 py-1.5 outline-none transition-colors"
           />
           <button
             type="button"
             onClick={() => setCustomStartedAt(toLocalInputDateTime(new Date()))}
-            className="font-mono text-[10px] uppercase text-[#D4F684] hover:underline shrink-0"
+            className="font-sans text-xs font-semibold text-[#C8FF47] hover:underline shrink-0 cursor-pointer"
           >
             Agora
           </button>
         </div>
       </Card>
 
-      {/* 2. Botão recolhido da IA Personal (abre AppBottomSheet ao clicar) */}
+      {/* 2. Banner compacto Montar Treino com IA (#9B7BFF, sem truncamento) */}
       <AIWorkoutBuilderCard
         onStartGeneratedWorkout={handleStartGeneratedWorkout}
         onRoutineSaved={(newRoutine) => setRoutines((prev) => [newRoutine, ...prev])}
         disabled={isStarting || !!startingRoutineId}
       />
 
-      {/* 3. Seção de rotinas salvas (Accordion compacto) */}
+      {/* 3. Lista limpa de Minhas Fichas */}
       <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center gap-2">
-            <Bookmark className="h-4 w-4 text-[#A855F7]" />
-            <h3 className="font-mono text-[11px] uppercase tracking-widest text-[#D4E4FA] font-bold">
-              Minhas Fichas
-            </h3>
+            <Bookmark className="h-4 w-4 text-[#94A3B8]" />
+            <h3 className="font-sans text-sm font-semibold text-[#F1F5F9]">Minhas Fichas</h3>
           </div>
-          <Badge variant="purple" size="sm">
+          <span className="font-mono text-[11px] text-[#64748B]">
             {routines.length} {routines.length === 1 ? 'ficha' : 'fichas'}
-          </Badge>
+          </span>
         </div>
 
         {isLoadingRoutines ? (
-          <Card className="p-3 bg-[#0D1C2D] border-[#1F2937] flex justify-center">
-            <span className="font-mono text-xs text-[#8F9380] animate-pulse">
+          <Card className="p-4 bg-[#0E1520] border-white/[0.06] flex justify-center">
+            <span className="font-sans text-xs text-[#94A3B8] animate-pulse">
               Carregando fichas…
             </span>
           </Card>
         ) : routines.length === 0 ? (
-          <Card className="p-3.5 bg-[#0D1C2D]/60 border-dashed border-[#1F2937] flex items-center gap-3">
-            <Layers className="h-4 w-4 text-[#8F9380] shrink-0" />
-            <p className="font-mono text-[11px] text-[#8F9380]">
-              Nenhuma ficha salva. Gere com IA ou salve um treino concluído como ficha.
+          <Card className="p-4 bg-[#0E1520] border-white/[0.06] flex items-center gap-3">
+            <Layers className="h-4 w-4 text-[#64748B] shrink-0" />
+            <p className="font-sans text-xs text-[#94A3B8]">
+              Nenhuma ficha salva. Monte um treino com IA ou salve ao concluir uma sessão.
             </p>
           </Card>
         ) : (
-          <div className="flex flex-col gap-1.5">
+          <Card className="bg-[#0E1520] border-white/[0.06] rounded-2xl divide-y divide-white/[0.05] overflow-hidden p-0">
             {routines.map((routine) => {
               const totalSets = routine.exercises.reduce(
                 (acc, ex) => acc + (ex.sets?.length || 0),
@@ -384,38 +381,33 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
               const isExpanded = expandedRoutineId === routine.id;
 
               return (
-                <div
-                  key={routine.id}
-                  className="px-3 py-2 rounded-[4px] bg-[#0D1C2D] border border-[#1F2937] hover:border-[#A855F7]/40 transition-colors"
-                >
+                <div key={routine.id} className="px-4 py-3 transition-colors">
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() =>
-                        setExpandedRoutineId((prev) =>
-                          prev === routine.id ? null : routine.id
-                        )
+                        setExpandedRoutineId((prev) => (prev === routine.id ? null : routine.id))
                       }
                       aria-expanded={isExpanded}
-                      className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer py-0.5"
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer py-0.5"
                     >
                       <ChevronDown
-                        className={`h-3.5 w-3.5 text-[#8F9380] shrink-0 transition-transform duration-150 ${
-                          isExpanded ? 'rotate-0 text-[#A855F7]' : '-rotate-90'
+                        className={`h-4 w-4 text-[#64748B] shrink-0 transition-transform duration-150 ${
+                          isExpanded ? 'rotate-0 text-[#F1F5F9]' : '-rotate-90'
                         }`}
                       />
                       <div className="flex flex-col min-w-0">
-                        <h4 className="font-display text-xs font-bold text-[#D4E4FA] tracking-wide truncate leading-tight">
+                        <h4 className="font-sans text-sm font-semibold text-[#F1F5F9] truncate leading-tight">
                           {routine.name}
                         </h4>
-                        <div className="flex items-center gap-1.5 font-mono text-[10px] text-[#A855F7] uppercase leading-tight mt-0.5">
+                        <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#94A3B8] mt-0.5">
                           <span>{routine.exercises.length} exerc.</span>
                           <span>•</span>
                           <span>{totalSets} séries</span>
                           {routine.lastUsedAt && (
                             <>
                               <span>•</span>
-                              <span className="text-[#8F9380]">
+                              <span className="text-[#64748B]">
                                 {new Date(routine.lastUsedAt).toLocaleDateString('pt-BR', {
                                   day: '2-digit',
                                   month: '2-digit',
@@ -433,22 +425,25 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
                       isLoading={isStartingThis}
                       disabled={isStarting || (!!startingRoutineId && !isStartingThis)}
                       onClick={() => handleStart(routine.id)}
-                      leftIcon={<Play className="h-3 w-3 text-[#D4F684]" />}
-                      className="shrink-0 h-7 px-2.5 text-[11px] border-[#A855F7]/30 hover:border-[#D4F684] text-[#D4E4FA] bg-[#161C24]"
+                      leftIcon={<Play className="h-3 w-3 text-[#C8FF47]" />}
+                      className="shrink-0"
                     >
                       Iniciar
                     </Button>
                   </div>
 
                   {isExpanded && (
-                    <div className="mt-2 pt-2 border-t border-[#1F2937] flex flex-col gap-2">
-                      <div className="flex flex-wrap gap-1">
+                    <div className="mt-2.5 pt-2.5 border-t border-white/[0.05] flex flex-col gap-2.5">
+                      <div className="flex flex-wrap gap-1.5">
                         {routine.exercises.map((ex, i) => (
                           <span
                             key={i}
-                            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#161C24] border border-[#1F2937] text-[#C5C8B4]"
+                            className="font-sans text-xs px-2.5 py-1 rounded-lg bg-[#151E2C] text-[#94A3B8]"
                           >
-                            {ex.exerciseNameSnapshot} ({ex.sets?.length || 1}x)
+                            {ex.exerciseNameSnapshot}{' '}
+                            <span className="font-mono text-[10px] text-[#64748B]">
+                              ({ex.sets?.length || 1}x)
+                            </span>
                           </span>
                         ))}
                       </div>
@@ -457,11 +452,11 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
                           type="button"
                           disabled={isDeletingThis || isStartingThis}
                           onClick={() => handleDeleteRoutine(routine.id, routine.name)}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono uppercase text-[#8F9380] hover:text-[#FFB4AB] hover:bg-[#FFB4AB]/10 rounded transition-colors disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-sans text-[#64748B] hover:text-[#FF6B4A] hover:bg-[#FF6B4A]/10 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                           title="Excluir ficha"
                           aria-label={`Excluir ficha ${routine.name}`}
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-3.5 w-3.5" />
                           <span>{isDeletingThis ? 'Excluindo…' : 'Excluir ficha'}</span>
                         </button>
                       </div>
@@ -470,69 +465,64 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
                 </div>
               );
             })}
-          </div>
+          </Card>
         )}
       </section>
 
-      {/* 4. Insight recolhido em 1 linha da última sessão concluída */}
-      {recentSessions[0]?.id && (
-        <StrengthInsightCard sessionId={recentSessions[0].id} compact />
-      )}
+      {/* 4. Insight IA recolhido em 1 linha (#9B7BFF) */}
+      {recentSessions[0]?.id && <StrengthInsightCard sessionId={recentSessions[0].id} compact />}
 
-      {/* 5. Prévia limitada de histórico recente */}
+      {/* 5. Últimos treinos de força */}
       {recentSessions.length > 0 && (
         <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-mono text-[11px] uppercase tracking-widest text-[#8F9380] font-bold">
+          <div className="flex items-center justify-between px-0.5">
+            <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] font-semibold">
               Últimos Treinos de Força
             </h3>
             <Link
               to="/strength/history"
-              className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#5CA9E6] hover:underline"
+              className="inline-flex items-center gap-1 font-sans text-xs text-[#94A3B8] hover:text-[#F1F5F9]"
             >
               <span>Ver tudo</span>
-              <ChevronRight className="h-3 w-3" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <Card className="bg-[#0E1520] border-white/[0.06] rounded-2xl divide-y divide-white/[0.05] overflow-hidden p-0">
             {recentSessions.slice(0, 3).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => navigate(`/strength/sessions/${item.id}`)}
-                className="w-full px-3 py-2.5 rounded-[4px] bg-[#0D1C2D] border border-[#1F2937] hover:border-[#5CA9E6]/50 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                className="w-full px-4 py-3 hover:bg-[#151E2C] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
               >
                 <div className="flex flex-col min-w-0">
-                  <span className="font-display text-xs font-bold text-[#D4E4FA] uppercase truncate">
+                  <span className="font-sans text-xs font-semibold text-[#F1F5F9] truncate capitalize">
                     {new Date(item.startedAt).toLocaleDateString('pt-BR', {
                       weekday: 'short',
                       day: '2-digit',
                       month: '2-digit',
                     })}{' '}
-                    •{' '}
-                    {formatTime(item.startedAt)}
+                    • {formatTime(item.startedAt)}
                   </span>
-                  <span className="font-mono text-[10px] text-[#8F9380] mt-0.5">
+                  <span className="font-mono text-[11px] text-[#64748B] mt-0.5">
                     {item.exercises.length} exerc. • {item.completedSets} séries
                   </span>
                 </div>
                 <div className="flex items-center gap-2.5 shrink-0">
                   <div className="text-right leading-tight">
-                    <span className="font-mono text-xs font-bold text-[#D4E4FA] block">
-                      {item.totalVolumeKg != null
-                        ? formatWeight(item.totalVolumeKg, 0)
-                        : '—'}
+                    <span className="font-mono text-xs font-semibold text-[#F1F5F9] block">
+                      {item.totalVolumeKg != null ? formatWeight(item.totalVolumeKg, 0) : '—'}
                     </span>
-                    <span className="font-mono text-[10px] text-[#8F9380]">
+                    <span className="font-mono text-[11px] text-[#64748B]">
                       {formatDuration(item.durationSeconds)}
                     </span>
                   </div>
-                  <ChevronRight className="h-3.5 w-3.5 text-[#8F9380]" />
+                  <ChevronRight className="h-4 w-4 text-[#64748B]" />
                 </div>
               </button>
             ))}
-          </div>
+          </Card>
         </section>
       )}
     </div>

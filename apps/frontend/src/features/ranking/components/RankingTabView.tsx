@@ -14,6 +14,7 @@ import {
   Settings,
   ChevronDown,
   ChevronUp,
+  ArrowRight,
 } from 'lucide-react';
 import { RANKING_TIERS, RANK_UNIVERSE_LABELS } from '@pacelog/shared';
 import type { RankingTier, SportRankTrend } from '@pacelog/shared';
@@ -63,7 +64,7 @@ const POWER_BRACKETS: readonly PowerBracketGroup[] = [
 function renderTrendBadge(trend: SportRankTrend) {
   if (trend === 'up') {
     return (
-      <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase text-[#D4F684] bg-[#D4F684]/10 border border-[#D4F684]/30 px-1.5 py-0.5 rounded">
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#34D399] bg-[#34D399]/10 px-2 py-0.5 rounded-full">
         <TrendingUp className="h-2.5 w-2.5" />
         Subindo
       </span>
@@ -71,14 +72,14 @@ function renderTrendBadge(trend: SportRankTrend) {
   }
   if (trend === 'down') {
     return (
-      <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase text-[#FF6B35] bg-[#FF6B35]/10 border border-[#FF6B35]/30 px-1.5 py-0.5 rounded">
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#FF6B4A] bg-[#FF6B4A]/10 px-2 py-0.5 rounded-full">
         <TrendingDown className="h-2.5 w-2.5" />
         Queda
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase text-[#8F9380] bg-[#161C24] border border-[#1F2937] px-1.5 py-0.5 rounded">
+    <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#94A3B8] bg-[#151E2C] px-2 py-0.5 rounded-full">
       <Minus className="h-2.5 w-2.5" />
       Estável
     </span>
@@ -109,15 +110,14 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
             }
           : undefined
       }
-      className="p-3.5 flex items-center justify-between gap-3 transition-colors"
+      className="p-4 flex items-center justify-between gap-3 transition-colors"
     >
       <div className="flex items-center gap-3 min-w-0">
         <div
           style={{
-            borderColor: isUnlocked ? `${tier.accentColor}66` : '#1F2937',
-            backgroundColor: isUnlocked ? `${tier.accentColor}14` : '#161C24',
+            backgroundColor: isUnlocked ? `${tier.accentColor}16` : '#151E2C',
           }}
-          className="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0"
+          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
         >
           <RankArchetypeEmblem
             universe={tier.universe}
@@ -131,37 +131,35 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              style={{ color: isUnlocked ? tier.accentColor : '#6B7280' }}
+              style={{ color: isUnlocked ? tier.accentColor : '#64748B' }}
               className="font-mono text-[10px] font-bold uppercase tracking-wider"
             >
               NV {tier.level}
             </span>
             <span
-              className={`font-display text-sm font-bold uppercase truncate ${
-                isUnlocked ? 'text-[#D4E4FA]' : 'text-[#8F9380]'
+              className={`font-sans text-sm font-bold truncate ${
+                isUnlocked ? 'text-[#F1F5F9]' : 'text-[#94A3B8]'
               }`}
             >
               {tier.title}
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-wider text-[#8F9380] px-1.5 py-0.5 rounded bg-[#161C24] border border-[#1F2937]">
+            <span className="font-mono text-[9px] uppercase tracking-wider text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#151E2C]">
               {RANK_UNIVERSE_LABELS[tier.universe]}
             </span>
             {isCurrent && (
               <span
                 style={{
-                  color: '#051424',
+                  color: '#070B11',
                   backgroundColor: tier.accentColor,
                 }}
-                className="font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded"
+                className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full"
               >
                 Atual
               </span>
             )}
           </div>
 
-          <p className="font-sans text-[11px] text-[#8F9380] line-clamp-1">
-            {tier.tagline}
-          </p>
+          <p className="font-sans text-xs text-[#94A3B8] line-clamp-1">{tier.tagline}</p>
         </div>
       </div>
 
@@ -169,23 +167,23 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
         {isCurrent ? (
           <span
             style={{ color: tier.accentColor }}
-            className="font-mono text-[10px] font-bold uppercase"
+            className="font-mono text-xs font-bold uppercase"
           >
             {currentPoints.toLocaleString('pt-BR')} pts
           </span>
         ) : isUnlocked ? (
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#D4F684]">
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#34D399]">
             <CheckCircle2 className="h-3.5 w-3.5" />
             Superado
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#8F9380]">
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#94A3B8]">
             <Lock className="h-3 w-3" />
             {tier.minPoints.toLocaleString('pt-BR')} pts
           </span>
         )}
 
-        <span className="font-mono text-[9px] text-[#8F9380]">
+        <span className="font-mono text-[10px] text-[#64748B]">
           {!isUnlocked
             ? `Faltam ${missingPoints.toLocaleString('pt-BR')} pts`
             : tier.maxPoints !== null
@@ -211,8 +209,8 @@ export const RankingTabView: React.FC = () => {
   if (isLoading && !ranking) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[40vh] gap-3">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#D4F684]" />
-        <span className="font-mono text-xs uppercase tracking-widest text-[#8F9380]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#C8FF47]" />
+        <span className="font-sans text-xs text-[#94A3B8]">
           Calculando telemetria de patente…
         </span>
       </div>
@@ -221,12 +219,12 @@ export const RankingTabView: React.FC = () => {
 
   if (error && !ranking) {
     return (
-      <Card className="p-6 bg-[#0D1C2D] border-[#1F2937] rounded-xl flex flex-col items-center text-center gap-3">
-        <p className="font-mono text-xs text-[#FFB4AB] uppercase">{error}</p>
+      <Card className="p-6 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col items-center text-center gap-3">
+        <p className="font-sans text-xs text-[#FF6B4A]">{error}</p>
         <button
           type="button"
           onClick={() => refresh()}
-          className="px-3 py-1.5 rounded-lg bg-[#161C24] border border-[#1F2937] hover:border-[#D4F684] font-mono text-xs uppercase text-[#D4E4FA] inline-flex items-center gap-1.5"
+          className="px-3.5 py-2 rounded-xl bg-[#151E2C] hover:bg-[#1C2738] font-sans text-xs font-semibold text-[#F1F5F9] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Tentar novamente
@@ -252,31 +250,31 @@ export const RankingTabView: React.FC = () => {
         overall.points > 0
           ? Math.min(100, Math.round((overall.breakdown.consistencyPoints / totalBaseForShare) * 100))
           : 0,
-      color: '#22D3EE',
+      color: '#34D399',
       icon: Flame,
     },
     {
       key: 'volume',
       label: 'Carga Sustentada',
-      hint: 'Sessões (teto 120/sem) + sRPE log (teto 60/sem)',
+      hint: 'Sessões + sRPE semanal controlado',
       points: overall.breakdown.volumePoints,
       sharePct:
         overall.points > 0
           ? Math.min(100, Math.round((overall.breakdown.volumePoints / totalBaseForShare) * 100))
           : 0,
-      color: '#A855F7',
+      color: '#38BDF8',
       icon: Dumbbell,
     },
     {
       key: 'progression',
       label: 'Evolução Real',
-      hint: '+35 a +70 pts ao superar baseline histórica',
+      hint: '+35 a +70 pts ao superar baseline',
       points: overall.breakdown.progressionPoints,
       sharePct:
         overall.points > 0
           ? Math.min(100, Math.round((overall.breakdown.progressionPoints / totalBaseForShare) * 100))
           : 0,
-      color: '#D4F684',
+      color: '#C8FF47',
       icon: TrendingUp,
     },
   ];
@@ -286,14 +284,11 @@ export const RankingTabView: React.FC = () => {
       {/* ==========================================
           1. HERO CARD DO PATAMAR ATUAL (NV X / 25)
       ========================================== */}
-      <Card
-        variant="watch"
-        className="p-5 bg-[#0D1C2D] border-[#1F2937] rounded-xl flex flex-col gap-4 relative overflow-hidden"
-      >
+      <Card className="p-5 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col gap-4 relative overflow-hidden">
         <div
           aria-hidden="true"
           style={{
-            background: `radial-gradient(circle at top right, ${currentTier.accentColor}1f, transparent 60%)`,
+            background: `radial-gradient(circle at top right, ${currentTier.accentColor}1c, transparent 60%)`,
           }}
           className="pointer-events-none absolute inset-0"
         />
@@ -302,10 +297,9 @@ export const RankingTabView: React.FC = () => {
           <div className="flex items-center gap-4 min-w-0">
             <div
               style={{
-                borderColor: `${currentTier.accentColor}55`,
-                backgroundColor: `${currentTier.accentColor}12`,
+                backgroundColor: `${currentTier.accentColor}14`,
               }}
-              className="w-20 h-20 rounded-2xl border flex items-center justify-center shrink-0"
+              className="w-20 h-20 rounded-2xl flex items-center justify-center shrink-0"
             >
               <RankArchetypeEmblem
                 universe={currentTier.universe}
@@ -320,71 +314,70 @@ export const RankingTabView: React.FC = () => {
                 <span
                   style={{
                     color: currentTier.accentColor,
-                    borderColor: `${currentTier.accentColor}66`,
                     backgroundColor: `${currentTier.accentColor}18`,
                   }}
-                  className="font-mono text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded border"
+                  className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full"
                 >
                   NV {currentTier.level} / 25
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#C5C8B4] px-2 py-0.5 rounded bg-[#161C24] border border-[#1F2937]">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8] px-2.5 py-0.5 rounded-full bg-[#151E2C]">
                   {RANK_UNIVERSE_LABELS[currentTier.universe]}
                 </span>
               </div>
 
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#D4E4FA] uppercase tracking-wide leading-tight">
+              <h2 className="font-sans text-xl sm:text-2xl font-bold text-[#F1F5F9] leading-tight">
                 {currentTier.title}
               </h2>
 
-              <p className="font-sans text-xs text-[#C5C8B4] leading-relaxed">
+              <p className="font-sans text-xs text-[#94A3B8] leading-relaxed">
                 “{currentTier.tagline}”
               </p>
             </div>
           </div>
 
-          <div className="flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-center gap-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#1F2937] shrink-0">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
+          <div className="flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-center gap-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/[0.06] shrink-0">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
               Índice Total
             </span>
             <div className="flex items-baseline gap-1">
               <span
                 style={{ color: currentTier.accentColor }}
-                className="font-display text-2xl sm:text-3xl font-bold leading-none"
+                className="font-mono text-2xl sm:text-3xl font-bold leading-none"
               >
                 {overall.points.toLocaleString('pt-BR')}
               </span>
-              <span className="font-mono text-[10px] uppercase text-[#8F9380]">PTS</span>
+              <span className="font-mono text-[10px] uppercase text-[#64748B]">PTS</span>
             </div>
           </div>
         </div>
 
         {/* Barra de progresso para o próximo Patamar */}
-        <div className="relative flex flex-col gap-1.5 pt-3 border-t border-[#1F2937]">
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase">
+        <div className="relative flex flex-col gap-2 pt-3 border-t border-white/[0.06]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             {nextTier ? (
               <>
-                <span className="text-[#C5C8B4]">
+                <span className="font-sans text-[#94A3B8]">
                   Próximo:{' '}
-                  <strong className="text-[#D4E4FA]">
+                  <strong className="text-[#F1F5F9]">
                     NV {nextTier.level} • {nextTier.title}
                   </strong>
                 </span>
-                <span style={{ color: currentTier.accentColor }} className="font-bold">
+                <span style={{ color: currentTier.accentColor }} className="font-mono text-[11px] font-bold">
                   Faltam {overall.pointsToNextTier.toLocaleString('pt-BR')} pts ({overall.progressPercent}%)
                 </span>
               </>
             ) : (
               <>
-                <span className="text-[#D4F684] inline-flex items-center gap-1 font-bold">
-                  <Sparkles className="h-3 w-3" />
+                <span className="text-[#C8FF47] inline-flex items-center gap-1 font-semibold">
+                  <Sparkles className="h-3.5 w-3.5" />
                   Instinto Superior • Topo Absoluto Alcançado
                 </span>
-                <span className="text-[#D4F684] font-bold">100%</span>
+                <span className="font-mono text-[#C8FF47] font-bold">100%</span>
               </>
             )}
           </div>
 
-          <div className="w-full h-2.5 rounded-full bg-[#161C24] border border-[#1F2937] overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-[#151E2C] overflow-hidden">
             <div
               style={{
                 width: `${overall.progressPercent}%`,
@@ -394,49 +387,57 @@ export const RankingTabView: React.FC = () => {
             />
           </div>
 
-          {/* Escudo de proteção de patamar (14 dias de carência) */}
-          <div className="flex items-center justify-between gap-2 mt-1 text-[10px] font-mono text-[#8F9380]">
+          <div className="flex items-center justify-between gap-2 mt-0.5 text-xs text-[#94A3B8]">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#5CA9E6] shrink-0" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[#34D399] shrink-0" />
               {overall.inactivityShieldDaysLeft > 0
-                ? `Escudo de descanso ativo: ${overall.inactivityShieldDaysLeft}d sem perda de pontos (deload protegido)`
+                ? `Proteção de patamar ativa: ${overall.inactivityShieldDaysLeft}d sem perda de pontos`
                 : 'Janela de carência encerrada — registre um treino para restaurar os 14d de escudo'}
             </span>
           </div>
         </div>
 
-        {/* Breakdown dos 3 Pilares */}
-        <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-[#1F2937]">
+        {/* Breakdown rápido dos pilares */}
+        <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-white/[0.06]">
           {pillars.map((pillar) => {
             const Icon = pillar.icon;
             return (
               <div
                 key={pillar.key}
-                className="p-3 rounded-lg bg-[#161C24] border border-[#1F2937] flex flex-col gap-1.5"
+                className="p-3.5 rounded-xl bg-[#151E2C] flex flex-col gap-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#C5C8B4]">
+                  <span className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#F1F5F9]">
                     <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: pillar.color }} />
                     {pillar.label}
                   </span>
-                  <span className="font-mono text-xs font-bold text-[#D4E4FA]">
+                  <span className="font-mono text-xs font-bold text-[#F1F5F9]">
                     {pillar.points.toLocaleString('pt-BR')}
-                    <span className="text-[9px] text-[#8F9380]"> pts</span>
+                    <span className="text-[10px] text-[#64748B]"> pts</span>
                   </span>
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-[#0B1117] overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-[#070B11] overflow-hidden">
                   <div
                     style={{ width: `${pillar.sharePct}%`, backgroundColor: pillar.color }}
                     className="h-full rounded-full transition-all"
                   />
                 </div>
-                <span className="font-mono text-[9px] text-[#8F9380] leading-tight">
+                <span className="font-sans text-[11px] text-[#94A3B8] leading-tight">
                   {pillar.hint}
                 </span>
               </div>
             );
           })}
         </div>
+
+        {/* CTA em destaque para a Tela de Auditoria (Parte 2) */}
+        <Link
+          to="/progress/rank/details"
+          className="relative w-full py-3 px-4 rounded-xl bg-[#C8FF47] hover:bg-[#d4ff69] text-[#070B11] font-sans text-sm font-semibold flex items-center justify-between gap-2 transition-colors shadow-sm"
+        >
+          <span>Ver o que me trouxe até aqui</span>
+          <ArrowRight className="h-4 w-4 shrink-0" />
+        </Link>
       </Card>
 
       {/* ==========================================
@@ -444,24 +445,25 @@ export const RankingTabView: React.FC = () => {
       ========================================== */}
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between px-0.5">
-          <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
+          <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] font-semibold">
             Rank por Esporte Ativo
           </h3>
-          <span className="font-mono text-[10px] text-[#8F9380]">
+          <span className="font-mono text-[10px] text-[#64748B]">
             {bySport.length} {bySport.length === 1 ? 'modalidade ativa' : 'modalidades ativas'}
           </span>
         </div>
 
         {bySport.length === 0 ? (
-          <Card className="p-4 bg-[#0D1C2D] border-[#1F2937] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="font-mono text-xs text-[#8F9380]">
-              Nenhum esporte ativo selecionado. Habilite suas modalidades em Configurações para acompanhar os sub-ranks individuais.
+          <Card className="p-4 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="font-sans text-xs text-[#94A3B8]">
+              Nenhum esporte ativo selecionado. Habilite suas modalidades em Configurações para
+              acompanhar os sub-ranks individuais.
             </p>
             <Link
               to="/settings"
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#161C24] border border-[#1F2937] hover:border-[#D4F684] font-mono text-[11px] font-bold uppercase text-[#D4E4FA] shrink-0 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#151E2C] hover:bg-[#1C2738] font-sans text-xs font-semibold text-[#F1F5F9] shrink-0 transition-colors"
             >
-              <Settings className="h-3.5 w-3.5 text-[#D4F684]" />
+              <Settings className="h-3.5 w-3.5 text-[#C8FF47]" />
               Configurações
             </Link>
           </Card>
@@ -470,16 +472,15 @@ export const RankingTabView: React.FC = () => {
             {bySport.map((sport) => (
               <Card
                 key={sport.sportSlug}
-                className="p-3.5 bg-[#0D1C2D] border-[#1F2937] rounded-xl flex flex-col gap-2.5"
+                className="p-4 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
                       style={{
-                        borderColor: `${sport.tier.accentColor}44`,
-                        backgroundColor: `${sport.tier.accentColor}12`,
+                        backgroundColor: `${sport.tier.accentColor}14`,
                       }}
-                      className="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0"
+                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     >
                       <RankArchetypeEmblem
                         universe={sport.tier.universe}
@@ -489,7 +490,7 @@ export const RankingTabView: React.FC = () => {
                       />
                     </div>
                     <div className="flex flex-col min-w-0">
-                      <span className="font-display text-sm font-bold text-[#D4E4FA] uppercase truncate">
+                      <span className="font-sans text-sm font-bold text-[#F1F5F9] truncate">
                         {sport.sportName}
                       </span>
                       <span
@@ -503,13 +504,13 @@ export const RankingTabView: React.FC = () => {
 
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     {renderTrendBadge(sport.trend)}
-                    <span className="font-mono text-[10px] text-[#8F9380]">
+                    <span className="font-mono text-[10px] text-[#94A3B8]">
                       {sport.points.toLocaleString('pt-BR')} pts • {sport.sessionsCount} sess.
                     </span>
                   </div>
                 </div>
 
-                <div className="w-full h-1.5 rounded-full bg-[#161C24] overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-[#151E2C] overflow-hidden">
                   <div
                     style={{
                       width: `${sport.progressPercent}%`,
@@ -529,16 +530,16 @@ export const RankingTabView: React.FC = () => {
       ========================================== */}
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between px-0.5">
-          <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#8F9380]">
+          <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] font-semibold">
             Escada de Evolução (1 → 25)
           </h3>
-          <span className="font-mono text-[10px] text-[#8F9380]">
+          <span className="font-mono text-[10px] text-[#64748B]">
             {showAllTiers ? '25 patamares por faixa de poder' : 'Janela focada'}
           </span>
         </div>
 
         {!showAllTiers ? (
-          <Card className="bg-[#0D1C2D] border-[#1F2937] rounded-xl divide-y divide-[#1F2937] overflow-hidden">
+          <Card className="bg-[#0E1520] border-white/[0.06] rounded-2xl divide-y divide-white/[0.05] overflow-hidden p-0">
             {focusedTiers.map((tier) => (
               <LadderTierRow
                 key={tier.level}
@@ -557,14 +558,14 @@ export const RankingTabView: React.FC = () => {
               return (
                 <div key={bracket.id} className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between px-1">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#C5C8B4]">
+                    <span className="font-sans text-xs font-semibold text-[#F1F5F9]">
                       {bracket.label}
                     </span>
-                    <span className="font-mono text-[10px] uppercase text-[#8F9380]">
+                    <span className="font-mono text-[10px] uppercase text-[#94A3B8]">
                       {bracket.rangeLabel}
                     </span>
                   </div>
-                  <Card className="bg-[#0D1C2D] border-[#1F2937] rounded-xl divide-y divide-[#1F2937] overflow-hidden">
+                  <Card className="bg-[#0E1520] border-white/[0.06] rounded-2xl divide-y divide-white/[0.05] overflow-hidden p-0">
                     {tiersInBracket.map((tier) => (
                       <LadderTierRow
                         key={tier.level}
@@ -584,16 +585,16 @@ export const RankingTabView: React.FC = () => {
           type="button"
           aria-expanded={showAllTiers}
           onClick={() => setShowAllTiers((prev) => !prev)}
-          className="w-full py-2.5 px-4 rounded-xl bg-[#0D1C2D] border border-[#1F2937] hover:border-[#5CA9E6] font-mono text-xs font-bold uppercase tracking-wider text-[#D4E4FA] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          className="w-full py-3 px-4 rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] font-sans text-xs font-semibold text-[#F1F5F9] flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
           {showAllTiers ? (
             <>
-              <ChevronUp className="h-4 w-4 text-[#D4F684]" />
+              <ChevronUp className="h-4 w-4 text-[#C8FF47]" />
               Recolher para janela focada
             </>
           ) : (
             <>
-              <ChevronDown className="h-4 w-4 text-[#D4F684]" />
+              <ChevronDown className="h-4 w-4 text-[#C8FF47]" />
               Ver todos os 25 patamares
             </>
           )}

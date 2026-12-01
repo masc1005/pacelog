@@ -43,42 +43,42 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ embedded = false }) 
     <div
       className={`flex flex-col gap-4 ${
         embedded ? 'w-full' : 'max-w-3xl mx-auto w-full'
-      } font-sans text-[#D4E4FA]`}
+      } font-sans text-[#F1F5F9]`}
     >
       {!embedded && (
-        <header className="flex items-center justify-between border-b border-[#1F2937] pb-3">
+        <header className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <button
             type="button"
             onClick={() => navigate('/sessions')}
-            className="flex items-center gap-2 font-mono text-xs text-[#8F9380] hover:text-[#D4E4FA] transition-colors"
+            className="flex items-center gap-2 font-sans text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] transition-colors cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
             Sessões
           </button>
           <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-[#D4F684]" />
-            <span className="font-mono text-xs uppercase tracking-widest text-[#D4E4FA] font-bold">
-              Cronograma da Semana
+            <Calendar className="h-4 w-4 text-[#C8FF47]" />
+            <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
+              Agenda da Semana
             </span>
           </div>
         </header>
       )}
 
       {deload.needed && (
-        <div className="flex items-center justify-between gap-4 rounded border border-[#FFB800]/40 bg-[#FFB800]/10 p-3.5">
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#F59E0B]/10 p-4">
           <div>
-            <p className="font-mono text-xs font-bold uppercase text-[#FFB800]">
-              Modo Deload Semanal recomendado
+            <p className="font-sans text-xs font-bold text-[#F59E0B]">
+              Semana de Deload Recomendada
             </p>
-            <p className="mt-1 font-mono text-[10px] text-[#C5C8B4]">
-              {deload.reasons.join(' · ')}
+            <p className="mt-0.5 font-sans text-xs text-[#94A3B8]">
+              {deload.reasons.join(' • ')}
             </p>
           </div>
           <button
             type="button"
             onClick={activateDeload}
             disabled={activatingDeload}
-            className="shrink-0 rounded bg-[#FFB800] px-3 py-1.5 font-mono text-[10px] font-bold uppercase text-[#051424] disabled:opacity-50"
+            className="shrink-0 rounded-xl bg-[#F59E0B] px-3.5 py-2 font-sans text-xs font-semibold text-[#070B11] disabled:opacity-50 cursor-pointer"
           >
             {activatingDeload ? 'Aplicando…' : 'Ativar'}
           </button>

@@ -4,19 +4,11 @@ import type { SportProgressV2, ConfidenceLevel } from '@pacelog/shared';
 import { useSettings } from '../../hooks/useSettings';
 import { SPORT_LABELS } from '../../lib/utils';
 
-// ==========================================
-// HELPERS
-// ==========================================
-
 function confidenceBadge(confidence: ConfidenceLevel): string {
-  if (confidence === 'high') return 'text-[#D4F684]';
+  if (confidence === 'high') return 'text-[#34D399]';
   if (confidence === 'medium') return 'text-[#F59E0B]';
-  return 'text-[#8F9380]';
+  return 'text-[#64748B]';
 }
-
-// ==========================================
-// CARD INDIVIDUAL
-// ==========================================
 
 interface SportProgressCardProps {
   sport: SportProgressV2;
@@ -32,7 +24,11 @@ const SportProgressCard: React.FC<SportProgressCardProps> = ({ sport, onClick })
   const isImprovement = variationPercent > 0;
   const isNeutral = sport.primaryMetricDirection === 'neutral';
 
-  const varColor = isNeutral ? 'text-[#D4E4FA]' : isImprovement ? 'text-[#D4F684]' : 'text-[#FF6B35]';
+  const varColor = isNeutral
+    ? 'text-[#F1F5F9]'
+    : isImprovement
+      ? 'text-[#34D399]'
+      : 'text-[#FF6B4A]';
   const VarIcon = isNeutral ? Minus : isImprovement ? TrendingUp : TrendingDown;
 
   const currentValue = comparison?.currentValue ?? null;
@@ -63,97 +59,75 @@ const SportProgressCard: React.FC<SportProgressCardProps> = ({ sport, onClick })
   return (
     <div
       onClick={onClick}
-      className={`bg-[#0D1C2D] border border-[#1F2937] rounded-2xl p-5 flex flex-col gap-3 transition-all ${onClick ? 'cursor-pointer hover:border-[#5CA9E6]' : ''}`}
+      className={`bg-[#0E1520] border border-white/[0.06] rounded-2xl p-5 flex flex-col gap-3 transition-colors ${
+        onClick ? 'cursor-pointer hover:bg-[#151E2C]' : ''
+      }`}
     >
-      {/* Header */}
-      <div className="flex justify-between items-start">
+      <div className="flex justify-between items-start gap-2">
         <div>
-          <p className="font-display text-base font-bold text-[#D4E4FA]">
-            {sportName}
-          </p>
-          <p className="font-mono text-[10px] text-[#8F9380] uppercase tracking-widest mt-0.5">
+          <p className="font-sans text-base font-bold text-[#F1F5F9]">{sportName}</p>
+          <p className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-wider mt-0.5">
             {sport.primaryMetricLabel}
           </p>
         </div>
-        <span className={`font-mono text-[10px] ${confidenceBadge(sport.confidence)}`}>
-          {sport.sessionsCount} sessões
+        <span className={`font-mono text-[11px] ${confidenceBadge(sport.confidence)}`}>
+          {sport.sessionsCount} sess.
         </span>
       </div>
 
-      {/* Valor atual */}
       {currentValue !== null ? (
         <div className="flex items-end gap-2">
-          <span className="font-display text-2xl font-bold text-[#D4E4FA]">
+          <span className="font-mono text-2xl font-bold text-[#F1F5F9]">
             {formatMetricValue(currentValue, sport.primaryMetricUnit, sport.primaryMetricKey)}
           </span>
         </div>
       ) : (
-        <span className="font-mono text-sm text-[#8F9380]">—</span>
+        <span className="font-mono text-sm text-[#64748B]">—</span>
       )}
 
-      {/* Variação vs baseline */}
       {hasComparison && comparison && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <VarIcon className={`h-3.5 w-3.5 ${varColor}`} />
           <span className={`font-mono text-xs font-bold ${varColor}`}>
-            {variationPercent > 0 ? '+' : ''}{variationPercent.toFixed(1)}% vs baseline
+            {variationPercent > 0 ? '+' : ''}
+            {variationPercent.toFixed(1)}% vs base
           </span>
-          {isNeutral && (
-            <span className="font-mono text-[9px] text-[#8F9380]">(variação)</span>
-          )}
         </div>
       )}
 
-      {/* Dados insuficientes */}
       {sport.confidence === 'low' && (
-        <div className="flex items-center gap-2 text-[#8F9380]">
-          <AlertCircle className="h-3 w-3" />
-          <span className="font-mono text-[10px]">Dados insuficientes para comparar</span>
+        <div className="flex items-center gap-1.5 text-[#64748B]">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          <span className="font-sans text-xs">Dados insuficientes para comparação</span>
         </div>
-      )}
-
-      {/* Nota para musculação */}
-      {sport.sportKey === 'strength' && hasComparison && variationPercent > 0 && (
-        <p className="font-mono text-[9px] text-[#4A5568]">
-          Aumento de volume não implica automaticamente melhora de força.
-        </p>
       )}
     </div>
   );
 };
-
-// ==========================================
-// GRID COMPLETO
-// ==========================================
 
 interface SportProgressSummaryProps {
   sports: SportProgressV2[];
   onSportClick?: (sportKey: string) => void;
 }
 
-/**
- * Grid de cards de progresso por esporte.
- * Cada card exibe a métrica principal do esporte com direção explícita.
- * Nunca compara métricas entre esportes (pace vs volume vs rounds).
- */
 export const SportProgressSummary: React.FC<SportProgressSummaryProps> = ({
   sports,
   onSportClick,
 }) => {
   if (sports.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-10 gap-3">
-        <AlertCircle className="h-8 w-8 text-[#8F9380]" />
-        <p className="font-mono text-xs text-[#8F9380] uppercase">
-          Nenhum esporte registrado no período
+      <div className="flex flex-col items-center justify-center py-10 gap-2.5">
+        <AlertCircle className="h-7 w-7 text-[#64748B]" />
+        <p className="font-sans text-xs text-[#94A3B8]">
+          Nenhum esporte registrado neste período
         </p>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      {sports.map(sport => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {sports.map((sport) => (
         <SportProgressCard
           key={sport.sportKey}
           sport={sport}

@@ -22,24 +22,26 @@ export const InjuryStatusCard: React.FC<InjuryStatusCardProps> = ({
     if (!showEmpty) return null;
     return (
       <>
-        <div className="rounded-xl border border-[#1F2937] bg-[#0D1C2D] px-3.5 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <ShieldCheck className="h-4 w-4 text-[#D4F684] shrink-0" />
+        <div className="rounded-2xl border border-white/[0.06] bg-[#0E1520] px-4 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#34D399]/10 flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-4 w-4 text-[#34D399]" />
+            </div>
             <div className="flex flex-col min-w-0">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[#D4F684] font-bold">
-                Monitor de Lesões
+              <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
+                Monitor de Dores & Lesões
               </span>
-              <span className="text-xs text-[#C5C8B4] truncate">
-                Nenhuma dor ou restrição articular ativa no momento.
+              <span className="font-sans text-xs text-[#94A3B8] truncate">
+                Nenhuma dor ou restrição articular ativa no momento
               </span>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="font-mono text-[10px] uppercase tracking-wider text-[#8F9380] hover:text-[#D4E4FA] shrink-0 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-[#151E2C] hover:bg-[#1C2738] font-sans text-xs font-semibold text-[#F1F5F9] shrink-0 cursor-pointer transition-colors"
           >
-            Histórico
+            Reportar
           </button>
         </div>
         <InjuryTrackerModal open={open} onClose={() => setOpen(false)} />
@@ -50,88 +52,87 @@ export const InjuryStatusCard: React.FC<InjuryStatusCardProps> = ({
   return (
     <>
       <div
-        className={`rounded-xl border border-[#FF6B35]/30 bg-[#FF6B35]/5 ${
-          compact ? 'p-2.5' : 'p-3.5'
-        }`}
+        className={`rounded-2xl border border-[#FF6B4A]/25 bg-[#0E1520] ${
+          compact ? 'p-3' : 'p-4 sm:p-5'
+        } flex flex-col gap-3`}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <AlertTriangle className="h-4 w-4 text-[#FF6B35] shrink-0 mt-0.5" />
-            <div className="min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="text-left cursor-pointer"
-              >
-                <span className="font-mono text-[10px] uppercase tracking-widest font-bold text-[#FF6B35]">
-                  {active.length} ocorrência{active.length > 1 ? 's' : ''} ativa
-                  {active.length > 1 ? 's' : ''}
-                </span>
-                {!compact && (
-                  <div className="mt-1 text-xs text-[#D4E4FA] capitalize">
-                    {active
-                      .slice(0, 3)
-                      .map((item) => `${item.region.replaceAll('_', ' ')} (${item.severity}/10)`)
-                      .join(' • ')}
-                  </div>
-                )}
-              </button>
-
-              <div className="mt-2 flex flex-wrap gap-2">
-                {active.slice(0, compact ? 1 : 3).map((item) => (
-                  <div
-                    key={item.id}
-                    className="inline-flex items-center gap-1 bg-[#051424]/80 border border-[#1F2937] rounded px-2 py-1"
-                  >
-                    <span className="font-mono text-[10px] text-[#C5C8B4] capitalize mr-1">
-                      {item.region.replaceAll('_', ' ')} {item.severity}/10
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Reduzir dor"
-                      onClick={() =>
-                        void update(item.id, { severity: Math.max(1, item.severity - 1) })
-                      }
-                      className="p-1 border border-[#1F2937] hover:border-[#8F9380] rounded text-[#C5C8B4]"
-                    >
-                      <Minus className="h-2.5 w-2.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Aumentar dor"
-                      onClick={() =>
-                        void update(item.id, { severity: Math.min(10, item.severity + 1) })
-                      }
-                      className="p-1 border border-[#1F2937] hover:border-[#8F9380] rounded text-[#C5C8B4]"
-                    >
-                      <Plus className="h-2.5 w-2.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Marcar resolvida"
-                      onClick={() =>
-                        void update(item.id, {
-                          status: 'resolved',
-                          resolvedAt: new Date().toISOString(),
-                        })
-                      }
-                      className="ml-0.5 p-1 border border-[#D4F684]/30 hover:bg-[#D4F684]/10 text-[#D4F684] rounded"
-                    >
-                      <Check className="h-2.5 w-2.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-[#FF6B4A]/15 flex items-center justify-center shrink-0">
+              <AlertTriangle className="h-4 w-4 text-[#FF6B4A]" />
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
+                Dores & Restrições Ativas
+              </span>
+              <span className="font-mono text-[11px] text-[#FF6B4A]">
+                {active.length} ocorrência{active.length > 1 ? 's' : ''} em acompanhamento
+              </span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="font-mono text-[10px] uppercase tracking-wider text-[#FF6B35] hover:underline shrink-0 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-[#FF6B4A]/15 hover:bg-[#FF6B4A]/25 font-sans text-xs font-semibold text-[#FF6B4A] shrink-0 cursor-pointer transition-colors"
           >
-            Gerenciar
+            + Reportar / Gerenciar
           </button>
+        </div>
+
+        <div className="flex flex-col divide-y divide-white/[0.05] rounded-xl bg-[#151E2C] overflow-hidden">
+          {active.slice(0, compact ? 1 : 5).map((item) => (
+            <div
+              key={item.id}
+              className="px-3.5 py-2.5 flex items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-sans text-xs font-medium text-[#F1F5F9] capitalize truncate">
+                  {item.region.replaceAll('_', ' ')}
+                </span>
+                <span className="font-mono text-[11px] text-[#FF6B4A] shrink-0">
+                  {item.severity}/10
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  aria-label="Reduzir dor"
+                  onClick={() =>
+                    void update(item.id, { severity: Math.max(1, item.severity - 1) })
+                  }
+                  className="p-1.5 bg-[#0E1520] hover:bg-[#1C2738] rounded-lg text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
+                >
+                  <Minus className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Aumentar dor"
+                  onClick={() =>
+                    void update(item.id, { severity: Math.min(10, item.severity + 1) })
+                  }
+                  className="p-1.5 bg-[#0E1520] hover:bg-[#1C2738] rounded-lg text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Marcar resolvida"
+                  onClick={() =>
+                    void update(item.id, {
+                      status: 'resolved',
+                      resolvedAt: new Date().toISOString(),
+                    })
+                  }
+                  className="ml-1 px-2 py-1 bg-[#34D399]/15 hover:bg-[#34D399]/25 text-[#34D399] font-sans text-[11px] font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Check className="h-3 w-3" />
+                  <span>Resolver</span>
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
       <InjuryTrackerModal open={open} onClose={() => setOpen(false)} />
