@@ -87,6 +87,19 @@ export const JIUJITSU_METRICS: SportMetricDefinition[] = [
   { key: 'submissionsReceived', label: 'Finalizações sofridas', unit: 'submissões', category: 'context', direction: 'neutral', comparability: 'same_sport' },
 ];
 
+export const FITDANCE_METRICS: SportMetricDefinition[] = [
+  // Carga externa
+  { key: 'durationMinutes', label: 'Duração', unit: 'min', category: 'load', direction: 'neutral', comparability: 'same_sport', required: true },
+  { key: 'songsCount', label: 'Músicas dançadas', unit: 'músicas', category: 'load', direction: 'higher_is_better', comparability: 'same_sport' },
+  { key: 'caloriesBurned', label: 'Gasto calórico', unit: 'kcal', category: 'load', direction: 'higher_is_better', comparability: 'same_sport' },
+  { key: 'stepsCount', label: 'Passos na aula', unit: 'passos', category: 'load', direction: 'higher_is_better', comparability: 'same_sport' },
+  // Contexto fisiológico
+  { key: 'avgHeartRate', label: 'FC média', unit: 'bpm', category: 'context', direction: 'neutral', comparability: 'same_metric' },
+  // Desempenho e técnica
+  { key: 'kcalPerMinute', label: 'Densidade calórica', unit: 'kcal/min', category: 'performance', direction: 'higher_is_better', comparability: 'same_metric' },
+  { key: 'choreographyMastery', label: 'Domínio de coreografia', unit: '/5', category: 'performance', direction: 'higher_is_better', comparability: 'same_sport' },
+];
+
 /**
  * Registry central de métricas por esporte.
  * Consulte este objeto para saber o que exibir, com qual unidade e direção.
@@ -100,6 +113,7 @@ export const SPORT_METRIC_REGISTRY: SportMetricRegistry = {
   swimming: SWIMMING_METRICS,
   cycling: CYCLING_METRICS,
   jiujitsu: JIUJITSU_METRICS,
+  fitdance: FITDANCE_METRICS,
 };
 
 /**
@@ -115,6 +129,7 @@ export const PRIMARY_METRIC_KEY: Record<string, string> = {
   swimming: 'paceSecondsPer100m',
   cycling: 'averageSpeedKmh',
   jiujitsu: 'roundsCount',
+  fitdance: 'kcalPerMinute',
 };
 
 /**

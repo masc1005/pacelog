@@ -50,6 +50,13 @@ export { calculateCyclingSpeed, calculateCyclingPace } from './cycling/cycling.m
 import { CyclingMetrics } from './cycling/cycling.types.js';
 export * from './jiujitsu/jiujitsu.types.js';
 import { JiuJitsuMetrics } from './jiujitsu/jiujitsu.types.js';
+export * from './fitdance/fitdance.types.js';
+export {
+  calculateKcalPerMinute,
+  calculateAvgMinutesPerSong,
+  calculateFitDanceIntensityIndex,
+} from './fitdance/fitdance.metrics.js';
+import { FitDanceMetrics } from './fitdance/fitdance.types.js';
 
 // Tênis / Shoes Tracker
 export * from './gear/index.js';
@@ -63,6 +70,7 @@ export const SPORT_KEYS = [
   'swimming',
   'cycling',
   'jiujitsu',
+  'fitdance',
 ] as const;
 
 export type SportKey = (typeof SPORT_KEYS)[number];
@@ -196,7 +204,8 @@ export type SportMetrics =
   | LegacyStrengthMetrics
   | SwimmingMetrics
   | CyclingMetrics
-  | JiuJitsuMetrics;
+  | JiuJitsuMetrics
+  | FitDanceMetrics;
 
 // ==========================================
 // SESSÃO DE TREINO DTO
@@ -249,6 +258,7 @@ export const GOAL_METRIC_TYPES = [
   'average_speed_kmh',
   'average_pace_seconds_per_km',
   'streak_days',
+  'calories_kcal',
 ] as const;
 export type GoalMetricType = (typeof GOAL_METRIC_TYPES)[number];
 

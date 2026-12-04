@@ -1,10 +1,11 @@
-import type {
-  ConfidenceLevel,
-  LoadVariationStatus,
-  ProgressComparison,
-  PeriodDescriptor,
-  MetricDirection,
-  WeekStart,
+import {
+  calculateKcalPerMinute,
+  type ConfidenceLevel,
+  type LoadVariationStatus,
+  type ProgressComparison,
+  type PeriodDescriptor,
+  type MetricDirection,
+  type WeekStart,
 } from '@pacelog/shared';
 import type { ISessionDocument } from '../sessions/session.model.js';
 
@@ -246,3 +247,42 @@ export function buildLoadStatusMessage(
 /** Disclaimer padrão — presente em todas as respostas de carga */
 export const LOAD_DISCLAIMER =
   'Esta é uma comparação descritiva com seu histórico de treinos, não uma avaliação médica ou diagnóstico.';
+
+/**
+ * Resumo da linha de base histórica para sessões de FitDance.
+ */
+export function calculateFitDanceHistoricalBaseline(sessions: ISessionDocument[]): {
+  srpeLoad: number | null;
+  durationMinutes: number | null;
+  kcalPerMinute: number | null;
+  songsCount: number | null;
+  choreographyMastery: number | null;
+} {
+  return {
+    srpeLoad: calculateSportMetricBaseline(sessions, (s) => {
+      const val = (s as any).load?.srpe ?? s.sessionalLoad ?? 0;
+      return val > 0 ? val : null;
+    }),
+    durationMinutes: calculateSportMetricBaseline(sessions, (s) =>
+      s.durationSeconds > 0 ? Math.round(s.durationSeconds / 60) : null
+    ),
+    kcalPerMinute: calculateSportMetricBaseline(sessions, (s) => {
+      const m = (s.metrics as any) ?? {};
+      if (m.kcalPerMinute > 0) return Number(m.kcalPerMinute);
+      const durMin = (s.durationSeconds || 0) / 60;
+      if (m.caloriesBurned > 0 && durMin > 0) {
+        const computed = calculateKcalPerMinute(Number(m.caloriesBurned), durMin);
+        return computed > 0 ? computed : null;
+      }
+      return null;
+    }),
+    songsCount: calculateSportMetricBaseline(sessions, (s) => {
+      const v = Number((s.metrics as any)?.songsCount || 0);
+      return v > 0 ? v : null;
+    }),
+    choreographyMastery: calculateSportMetricBaseline(sessions, (s) => {
+      const v = Number((s.metrics as any)?.choreographyMastery || 0);
+      return v > 0 ? v : null;
+    }),
+  };
+}

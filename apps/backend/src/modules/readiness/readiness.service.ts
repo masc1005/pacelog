@@ -5,6 +5,9 @@ import {
 import { SessionModel } from '../sessions/session.model.js';
 import { ProfileModel } from '../profile/profile.model.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
+import { UserSportModel } from '../settings/userSport.model.js';
+import { InjuryModel } from '../injuries/injury.model.js';
+import { hasFitDanceSensitiveInjury } from '../injuries/fitdance-injury.rules.js';
 import { formatDateInTimeZone, resolveValidTimeZone } from '../progress/streak.service.js';
 import type {
   ReadinessStatus,
@@ -167,6 +170,25 @@ export class DailyReadinessService {
         recentAcuteLoad,
       });
 
+    const [activeInjuries, fitDanceSport] = await Promise.all([
+      InjuryModel.find({
+        userId,
+        status: { $in: ['active', 'recovering'] },
+      })
+        .select('region severity status')
+        .lean()
+        .catch(() => []),
+      UserSportModel.findOne({ userId, sportKey: 'fitdance', isActive: true })
+        .select('_id')
+        .lean()
+        .catch(() => null),
+    ]);
+
+    const finalRecommendation =
+      fitDanceSport && hasFitDanceSensitiveInjury(activeInjuries)
+        ? `${recommendation} Se for fazer FitDance hoje, adapte saltos e agachamentos devido à dor ativa em membros inferiores.`
+        : recommendation;
+
     const updated = await DailyReadinessModel.findOneAndUpdate(
       { userId, dateKey: targetDate },
       {
@@ -181,7 +203,7 @@ export class DailyReadinessService {
           soreRegions: input.soreRegions ?? [],
           readinessScore,
           readinessStatus,
-          recommendation,
+          recommendation: finalRecommendation,
           trainingRecommendation,
           notes: input.notes?.trim() || undefined,
         },

@@ -53,6 +53,8 @@ const SportProgressCard: React.FC<SportProgressCardProps> = ({ sport, onClick })
     }
     if (unit === '%') return `${value.toFixed(0)}%`;
     if (unit === 'AU') return `${value} AU`;
+    if (unit === 'kcal/min') return `${value.toFixed(1)} kcal/min`;
+    if (unit === '/5') return `${value}/5`;
     return `${value} ${unit}`;
   };
 

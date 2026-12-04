@@ -526,10 +526,14 @@ Interpretação:`;
         ? `\n\nATENÇÃO ESPECIAL JIU-JITSU: Trate frequência e volume de rolas/treino como sinais de evolução. Nunca interprete submissões sofridas como fraqueza ou retrocesso — são parte essencial do aprendizado. Não compare gi com no-gi diretamente. NUNCA diga que o atleta está pronto para a próxima faixa ou graduação (isso é decisão exclusiva do professor).`
         : '';
 
+      const fitdanceInstruction = sportName === 'fitdance'
+        ? `\n\nATENÇÃO ESPECIAL FITDANCE: Considere o formato da aula (academy_class, home_video, masterclass_event, choreography_practice). Valorize constância, músicas dançadas (songsCount), densidade metabólica (kcalPerMinute, quando disponível) e domínio de coreografia (choreographyMastery de 1 a 5). Não penalize sessões sem dados de relógio.`
+        : '';
+
       const prompt = `Você é um assistente de treino do aplicativo Pacelog.
         ${sessionRules}
 
-        Você recebeu dados estruturados de duas sessões de ${sportName}. Interprete a evolução ou mudança entre elas.${sportTipsInstruction}${cyclingInstruction}${jiujitsuInstruction}
+        Você recebeu dados estruturados de duas sessões de ${sportName}. Interprete a evolução ou mudança entre elas.${sportTipsInstruction}${cyclingInstruction}${jiujitsuInstruction}${fitdanceInstruction}
 
         SESSÃO ATUAL (${currentData.period}):
         - Duração: ${currentData.durationMinutes} minutos

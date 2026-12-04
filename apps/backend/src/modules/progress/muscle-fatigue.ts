@@ -46,6 +46,24 @@ const REGION_ALIASES: Record<string, string> = {
   abdominais: 'abdomen',
 };
 
+/**
+ * Pesos diferenciados de impacto fisiológico por região em modalidades com
+ * estímulo primário vs. secundário (ex.: FitDance tem impacto primário em
+ * panturrilhas/quadríceps/joelhos/tornozelos e secundário leve em glúteos/posteriores/core/ombros).
+ */
+const SPORT_REGION_FATIGUE_MULTIPLIERS: Record<string, Record<string, number>> = {
+  fitdance: {
+    panturrilhas: 1.15,
+    quadriceps: 1.15,
+    joelhos: 1.15,
+    tornozelos: 1.15,
+    gluteos: 0.55,
+    posteriores: 0.55,
+    abdomen: 0.55,
+    ombros: 0.55,
+  },
+};
+
 export function normalizeFatigueRegion(region: string): string {
   const key = (region || '').trim().toLowerCase();
   return REGION_ALIASES[key] ?? key;
@@ -340,7 +358,9 @@ export function computeMuscleFatigueRegions(params: {
       const normalized = normalizeFatigueRegion(rawRegion);
       if (seenForSession.has(normalized)) continue;
       seenForSession.add(normalized);
-      add(normalized, Math.max(1, srpe / 10) * factor, session.sportKey);
+      const regionMult =
+        SPORT_REGION_FATIGUE_MULTIPLIERS[session.sportKey]?.[normalized] ?? 1;
+      add(normalized, Math.max(1, (srpe / 10) * regionMult) * factor, session.sportKey);
     }
   }
 

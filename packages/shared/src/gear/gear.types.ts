@@ -1,5 +1,6 @@
 export const GEAR_CATEGORIES = [
   'running_shoe',
+  'training_shoe',
   'boxing_gloves',
   'jiujitsu_gi',
   'rashguard',
@@ -13,7 +14,7 @@ export type GearStatus = 'active' | 'retired' | 'archived';
 export type GearUsageUnit = 'km' | 'rounds' | 'sessions';
 
 /** Esporte (SportKey) que alimenta cada categoria. Mantido como string literal para não depender do index. */
-export type GearSportKey = 'running' | 'boxing' | 'jiujitsu' | 'cycling';
+export type GearSportKey = 'running' | 'boxing' | 'jiujitsu' | 'cycling' | 'fitdance';
 
 export interface GearCategoryMeta {
   label: string;
@@ -34,6 +35,14 @@ export const GEAR_CATEGORY_META: Record<GearCategory, GearCategoryMeta> = {
     sportKey: 'running',
     usageUnit: 'km',
     defaultLimit: 800,
+    supportsComponents: false,
+  },
+  training_shoe: {
+    label: 'Tênis de Treino / Dança',
+    singular: 'Tênis de Dança',
+    sportKey: 'fitdance',
+    usageUnit: 'sessions',
+    defaultLimit: 180,
     supportsComponents: false,
   },
   boxing_gloves: {
@@ -204,9 +213,20 @@ export function getGearCategoriesForSession(
       return ['bike'];
     case 'jiujitsu':
       return metrics?.gi === false ? ['rashguard'] : ['jiujitsu_gi'];
+    case 'fitdance':
+      return ['training_shoe', 'running_shoe'];
     default:
       return [];
   }
+}
+
+/** Desgaste equivalente em km de um tênis em aula de FitDance (por passos, ou por tempo ativo). */
+export function estimateFitDanceShoeWearKm(stepsCount?: number, durationSeconds?: number): number {
+  const steps = Number(stepsCount || 0);
+  if (Number.isFinite(steps) && steps > 0) return Math.round(steps * 0.00075 * 100) / 100;
+  const sec = Number(durationSeconds || 0);
+  if (Number.isFinite(sec) && sec > 0) return Math.round((sec / 60) * 0.06 * 100) / 100;
+  return 0;
 }
 
 /** Efeito de uma sessão sobre o desgaste de um equipamento. */
@@ -250,6 +270,13 @@ export function getGearImpact(
       return { gearId, km: 0, sessions: 1, rounds: num(metrics.roundsCount) };
     case 'jiujitsu':
       return { gearId, km: 0, sessions: 1, rounds: 0 };
+    case 'fitdance':
+      return {
+        gearId,
+        km: estimateFitDanceShoeWearKm(num(metrics.stepsCount), num(metrics.durationSeconds)),
+        sessions: 1,
+        rounds: 0,
+      };
     default:
       return null;
   }

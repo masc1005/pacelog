@@ -80,6 +80,7 @@ const SPORT_LABELS_PT: Record<string, string> = {
   futevolei: 'Futevôlei',
   boxing: 'Boxe',
   jiujitsu: 'Jiu-Jitsu',
+  fitdance: 'FitDance',
   strength: 'Musculação',
 };
 
@@ -271,6 +272,12 @@ function extractSportMetricSnippet(sportKey: string, metrics: Record<string, any
     }
     case 'football': {
       return metrics.matchType ? String(metrics.matchType).replace('_', ' ') : '';
+    }
+    case 'fitdance': {
+      const parts: string[] = [];
+      if (metrics.songsCount > 0) parts.push(`${metrics.songsCount} músicas`);
+      if (metrics.caloriesBurned > 0) parts.push(`${Math.round(Number(metrics.caloriesBurned))} kcal`);
+      return parts.join(', ');
     }
     default:
       return '';

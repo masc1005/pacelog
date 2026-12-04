@@ -86,6 +86,9 @@ export function extractSessionVolume(session: SessionDataForGoal): number {
   if (sportKey === 'jiujitsu' && metrics.roundsCount) {
     return Number(metrics.roundsCount);
   }
+  if (sportKey === 'fitdance' && metrics.caloriesBurned) {
+    return Number(metrics.caloriesBurned);
+  }
   return Math.round(durationSeconds / 60);
 }
 
@@ -158,6 +161,9 @@ export function extractSessionMetricValue(
     case 'streak_days':
       return 1;
 
+    case 'calories_kcal':
+      return Number(metrics.caloriesBurned || metrics.calories || 0);
+
     default:
       return 1;
   }
@@ -185,6 +191,8 @@ export function getDefaultUnitForMetric(metricType: GoalMetricType, sportKey?: S
       return 'min/km';
     case 'streak_days':
       return 'dias';
+    case 'calories_kcal':
+      return 'kcal';
     default:
       return 'un';
   }
@@ -203,6 +211,7 @@ export function resolveMetricType(goal: {
   if (goal.type === 'volume') {
     if (goal.sportKey === 'strength') return 'volume_kg';
     if (goal.sportKey === 'boxing' || goal.sportKey === 'jiujitsu') return 'rounds_count';
+    if (goal.sportKey === 'fitdance') return 'duration_minutes';
     return 'distance_km';
   }
   if (goal.type === 'consistency') return 'streak_days';

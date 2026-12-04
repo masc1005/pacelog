@@ -60,6 +60,7 @@ export const SPORT_LABELS: Record<string, string> = {
   swimming: 'Natação',
   cycling: 'Ciclismo',
   jiujitsu: 'Jiu-Jitsu',
+  fitdance: 'FitDance',
 };
 
 /**

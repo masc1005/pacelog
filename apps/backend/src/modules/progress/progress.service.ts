@@ -53,6 +53,7 @@ import {
   compareCycling,
   compareJiuJitsu,
   compareSwimming,
+  compareFitDance,
 } from './comparison/index.js';
 import type { ProgressComparisonDTO, SportProgress } from '@pacelog/shared';
 
@@ -79,6 +80,7 @@ function buildSportLabel(sportKey: SportKey): string {
     swimming: 'Natação',
     cycling: 'Ciclismo',
     jiujitsu: 'Jiu-Jitsu',
+    fitdance: 'FitDance',
   };
   return labels[sportKey] || sportKey;
 }
@@ -350,6 +352,7 @@ export class ProgressService {
       else if (sportKey === 'cycling') compResult = compareCycling(effectiveCurrent as any, effectiveBaseline as any);
       else if (sportKey === 'jiujitsu') compResult = compareJiuJitsu(effectiveCurrent as any, effectiveBaseline as any);
       else if (sportKey === 'swimming') compResult = compareSwimming(effectiveCurrent as any, effectiveBaseline as any);
+      else if (sportKey === 'fitdance') compResult = compareFitDance(effectiveCurrent as any, effectiveBaseline as any);
 
       if (compResult.primaryMetric) {
         sportsList.push({
@@ -1028,6 +1031,10 @@ export class ProgressService {
           item.volume += (session.metrics.totalDistanceMeters || session.metrics.distanceMeters) / 1000;
         } else if (sportKey === 'futevolei' && session.metrics?.setsCount) {
           item.volume += session.metrics.setsCount;
+        } else if (sportKey === 'fitdance') {
+          item.volume += session.metrics?.songsCount
+            ? Number(session.metrics.songsCount)
+            : Math.round((session.durationSeconds || 0) / 60);
         } else if (sportKey === 'football') {
           item.volume += Math.round((session.durationSeconds || 0) / 60);
         }
@@ -1072,6 +1079,21 @@ export class ProgressService {
     } else if (sportKey === 'football') {
       sportSpecificHighlights.totalGoals = sessions.reduce((acc, s) => acc + (s.metrics?.goals || 0), 0);
       sportSpecificHighlights.totalAssists = sessions.reduce((acc, s) => acc + (s.metrics?.assists || 0), 0);
+    } else if (sportKey === 'fitdance') {
+      sportSpecificHighlights.totalCaloriesKcal = Math.round(
+        sessions.reduce((acc, s) => acc + Number(s.metrics?.caloriesBurned || 0), 0)
+      );
+      sportSpecificHighlights.totalSongs = sessions.reduce(
+        (acc, s) => acc + Number(s.metrics?.songsCount || 0),
+        0
+      );
+      const masteries = sessions
+        .map((s) => Number(s.metrics?.choreographyMastery || 0))
+        .filter((v) => v > 0);
+      if (masteries.length > 0) {
+        sportSpecificHighlights.avgChoreographyMastery =
+          Math.round((masteries.reduce((a, b) => a + b, 0) / masteries.length) * 10) / 10;
+      }
     }
 
     const techniqueRepertoire = ['jiujitsu', 'boxing', 'futevolei'].includes(sportKey)
@@ -1244,6 +1266,31 @@ export class ProgressService {
           achievedAt: session.startedAt,
           sessionId,
         });
+      }
+
+      if (sport === 'fitdance') {
+        if (m.caloriesBurned && Number(m.caloriesBurned) > 0) {
+          upsertPr('fitd-kcal', Number(m.caloriesBurned), {
+            id: `pr-fitd-kcal-${sessionId}`,
+            sportKey: 'fitdance',
+            metricLabel: 'Maior Gasto Calórico na Aula',
+            value: `${Math.round(Number(m.caloriesBurned))} kcal`,
+            unit: 'kcal',
+            achievedAt: session.startedAt,
+            sessionId,
+          });
+        }
+        if (m.songsCount && Number(m.songsCount) > 0) {
+          upsertPr('fitd-songs', Number(m.songsCount), {
+            id: `pr-fitd-songs-${sessionId}`,
+            sportKey: 'fitdance',
+            metricLabel: 'Mais Coreografias em Aula',
+            value: `${Number(m.songsCount)} músicas`,
+            unit: 'músicas',
+            achievedAt: session.startedAt,
+            sessionId,
+          });
+        }
       }
     }
 

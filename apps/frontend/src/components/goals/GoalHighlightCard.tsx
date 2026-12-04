@@ -17,6 +17,7 @@ import {
   Bike,
   Shield,
   Plus,
+  Music,
 } from 'lucide-react';
 
 const sportMeta: Record<SportKey, { name: string; color: string; icon: React.ElementType }> = {
@@ -28,6 +29,7 @@ const sportMeta: Record<SportKey, { name: string; color: string; icon: React.Ele
   strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
   swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
   cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
 };
 
 interface GoalHighlightCardProps {

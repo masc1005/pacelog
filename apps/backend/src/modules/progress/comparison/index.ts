@@ -9,3 +9,4 @@ export * from './compare-strength.js';
 export * from './compare-cycling.js';
 export * from './compare-jiujitsu.js';
 export * from './compare-swimming.js';
+export * from './compare-fitdance.js';

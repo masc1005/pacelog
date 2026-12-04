@@ -141,6 +141,32 @@ export class SettingsService {
       await UserSportModel.insertMany(initialSports);
       await invalidateUserRankingCache(userId);
       userSports = await UserSportModel.find({ userId }).sort({ isCustom: 1, createdAt: 1 });
+    } else {
+      // Backfill idempotente de novas modalidades oficiais sem sobrescrever preferências existentes
+      const existingKeys = new Set(userSports.map((s) => s.sportKey));
+      const missingOfficial = OFFICIAL_SPORTS.filter((os) => !existingKeys.has(os.sportKey));
+      if (missingOfficial.length > 0) {
+        await UserSportModel.insertMany(
+          missingOfficial.map((os) => ({
+            userId,
+            sportKey: os.sportKey,
+            isCustom: false,
+            displayName: os.name,
+            icon: os.icon,
+            color: os.color,
+            isActive: false,
+            metricsConfig: os.supportedMetrics.map((m, idx) => ({
+              metricKey: m,
+              label: this.formatMetricLabel(m),
+              visible: true,
+              order: idx,
+              isDefault: true,
+              isMandatory: idx === 0,
+            })),
+          }))
+        );
+        userSports = await UserSportModel.find({ userId }).sort({ isCustom: 1, createdAt: 1 });
+      }
     }
 
     return userSports.map((s) => this.mapSportToDTO(s));
@@ -325,6 +351,16 @@ export class SettingsService {
       gi: 'Com Kimono (Gi)',
       submissionsFor: 'Finalizações Aplicadas',
       submissionsAgainst: 'Finalizações Sofridas',
+      classFormat: 'Formato da Aula',
+      choreographyMastery: 'Domínio de Coreografia (1–5)',
+      caloriesBurned: 'Calorias (kcal)',
+      songsCount: 'Músicas Dançadas',
+      avgHeartRate: 'FC Média (bpm)',
+      maxHeartRate: 'FC Máxima (bpm)',
+      stepsCount: 'Passos na Aula',
+      kcalPerMinute: 'Densidade Metabólica (kcal/min)',
+      avgMinutesPerSong: 'Ritmo por Música (min/música)',
+      intensityIndex: 'Índice de Intensidade',
     };
 
     return labels[key] || key;

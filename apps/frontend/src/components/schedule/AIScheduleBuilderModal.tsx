@@ -16,6 +16,7 @@ import {
   Bike,
   Shield,
   Clock,
+  Music,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button } from '../ui/Button';
@@ -112,6 +113,13 @@ const SPORT_META: Record<
     defaultDuration: 45,
     defaultSessions: 2,
     icon: Waves,
+  },
+  fitdance: {
+    name: 'FitDance',
+    color: '#A78BFA',
+    defaultDuration: 50,
+    defaultSessions: 3,
+    icon: Music,
   },
 };
 

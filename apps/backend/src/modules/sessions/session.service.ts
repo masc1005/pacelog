@@ -2,6 +2,7 @@ import { SessionModel } from './session.model.js';
 import {
   enrichSportMetrics,
 } from './sport.rules.js';
+import { fitDanceMetricsSchema } from './session.schemas.js';
 import { buildSessionLoad } from '../progress/load/load.service.js';
 import type {
   CreateSessionInput,
@@ -39,11 +40,12 @@ export class SessionService {
       Number(rawMetrics?.totalDurationSeconds) ||
       0;
 
-    // 2. Enriquecer métricas de acordo com o esporte (pace de corrida, volume de musculação, rounds de boxe, velocidade de ciclismo)
+    // 2. Enriquecer métricas de acordo com o esporte (pace de corrida, volume de musculação, rounds de boxe, velocidade de ciclismo, densidade de fitdance)
     const enrichedMetrics = enrichSportMetrics(
       input.sportKey,
       input.metrics,
-      prelimDuration || undefined
+      prelimDuration || undefined,
+      input.rpe
     );
     if (!enrichedMetrics.gearId && !enrichedMetrics.shoeId) {
       const sport = await UserSportModel.findOne({
@@ -264,17 +266,26 @@ export class SessionService {
     const existingSession = await this.getSessionById(userId, sessionId);
     const oldMetrics = { ...existingSession.metrics };
 
+    // O schema de update aceita metrics genérico: valida aqui as métricas do FitDance (faixas e FC máx >= média)
+    if (existingSession.sportKey === 'fitdance' && input.metrics) {
+      const parsed = fitDanceMetricsSchema.safeParse({ ...existingSession.metrics, ...input.metrics });
+      if (!parsed.success) {
+        throw new HttpError(400, 'VALIDATION_ERROR', parsed.error.flatten());
+      }
+    }
+
     if (input.startedAt) existingSession.startedAt = input.startedAt;
     if (input.endedAt !== undefined) existingSession.endedAt = input.endedAt;
     if (input.durationSeconds) existingSession.durationSeconds = input.durationSeconds;
     if (input.rpe) existingSession.rpe = input.rpe;
     if (input.notes !== undefined) existingSession.notes = input.notes;
 
-    if (input.metrics) {
+    if (input.metrics || existingSession.sportKey === 'fitdance') {
       existingSession.metrics = enrichSportMetrics(
         existingSession.sportKey,
-        { ...existingSession.metrics, ...input.metrics },
-        existingSession.durationSeconds
+        { ...existingSession.metrics, ...(input.metrics ?? {}) },
+        existingSession.durationSeconds,
+        existingSession.rpe
       );
     }
 

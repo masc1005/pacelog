@@ -30,6 +30,7 @@ import {
   Edit3,
   ListOrdered,
   ChevronRight,
+  Music,
 } from 'lucide-react';
 
 const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
@@ -41,6 +42,7 @@ const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
   strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell },
   swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
   cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
 };
 
 export const GoalDetailsPage: React.FC = () => {

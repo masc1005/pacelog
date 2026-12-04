@@ -11,6 +11,8 @@ import { StrengthRoutineModel, type IStrengthRoutineDocument } from '../strength
 import { SessionModel } from '../sessions/session.model.js';
 import { ActiveStrengthSessionModel } from '../strength/strength-session.model.js';
 import { DailyReadinessModel } from '../readiness/readiness.model.js';
+import { InjuryModel } from '../injuries/injury.model.js';
+import { hasFitDanceSensitiveInjury } from '../injuries/fitdance-injury.rules.js';
 import { SPORT_KEYS, type SportKey } from '@pacelog/shared';
 import type {
   WeeklyScheduleDayPlan,
@@ -40,6 +42,7 @@ const SPORT_NAMES_PT: Record<SportKey, string> = {
   swimming: 'Natação',
   cycling: 'Ciclismo',
   jiujitsu: 'Jiu-Jitsu',
+  fitdance: 'FitDance',
 };
 
 const DEFAULT_DURATION_BY_SPORT: Record<SportKey, number> = {
@@ -51,10 +54,88 @@ const DEFAULT_DURATION_BY_SPORT: Record<SportKey, number> = {
   swimming: 45,
   cycling: 60,
   jiujitsu: 60,
+  fitdance: 50,
 };
 
 const LOWER_HEAVY_SPORTS = new Set<SportKey>(['running', 'football', 'futevolei', 'cycling']);
 const UPPER_HEAVY_SPORTS = new Set<SportKey>(['boxing', 'jiujitsu', 'swimming']);
+/** Cardio / Coordenação de Baixo a Médio Impacto */
+export const CARDIO_COORDINATION_SPORTS = new Set<SportKey>(['fitdance']);
+
+function isHighIntensityFitDanceWorkout(workout: {
+  sportKey: SportKey;
+  title?: string;
+  notes?: string;
+  targetDurationMinutes?: number;
+  targetRpe?: number;
+}): boolean {
+  if (workout.sportKey !== 'fitdance') return false;
+  if ((workout.targetRpe ?? 0) >= 8) return true;
+  if ((workout.targetDurationMinutes ?? 0) >= 75) return true;
+  const text = `${workout.title || ''} ${workout.notes || ''}`.toLowerCase();
+  return /masterclass|aul[aã]o|evento|intens/i.test(text);
+}
+
+export function applyFitDanceScheduleSafeguards(
+  days: WeeklyScheduleDayPlan[],
+  options: {
+    routinesById?: Map<string, any>;
+    activeInjuries?: Array<{ region?: string; severity?: number; status?: string }>;
+    hadRecentMasterclass?: boolean;
+  } = {}
+): WeeklyScheduleDayPlan[] {
+  const needsJumpAdaptation = hasFitDanceSensitiveInjury(options.activeInjuries);
+
+  return days.map((day, idx) => {
+    const prevDay = days[(idx + 6) % 7];
+    const prevHasHighFitDance = Boolean(
+      prevDay?.workouts.some(
+        (w) =>
+          isHighIntensityFitDanceWorkout(w) ||
+          (w.sportKey === 'fitdance' && options.hadRecentMasterclass)
+      )
+    );
+
+    const nextWorkouts = day.workouts.map((w) => {
+      let notes = w.notes || '';
+
+      if (w.sportKey === 'fitdance' && needsJumpAdaptation) {
+        const adaptMsg =
+          'Alerta articular: adapte saltos e agachamentos na aula devido à dor ativa em joelho/tornozelo/panturrilha.';
+        if (!notes.includes('adapte saltos')) {
+          notes = [notes, adaptMsg].filter(Boolean).join(' ');
+        }
+      }
+
+      if (w.sportKey === 'strength' && prevHasHighFitDance) {
+        const routine = w.routineId ? options.routinesById?.get(w.routineId) : undefined;
+        const isLower = routine
+          ? isRoutineLowerBodyFocused(routine)
+          : /perna|leg|inferior|quadr|gl[uú]teo|posterior/i.test(
+              `${w.title || ''} ${w.routineName || ''}`
+            );
+
+        if (isLower) {
+          const interferenceMsg =
+            'Aviso de interferência: treino pesado de pernas após evento/aula intensa de FitDance — ajuste volume ou priorize recuperação articular.';
+          if (!notes.includes('Aviso de interferência')) {
+            notes = [notes, interferenceMsg].filter(Boolean).join(' ');
+          }
+        }
+      }
+
+      return {
+        ...w,
+        ...(notes ? { notes } : {}),
+      };
+    });
+
+    return {
+      ...day,
+      workouts: nextWorkouts,
+    };
+  });
+}
 
 const aiGeneratedScheduleResponseSchema = z.object({
   rationale: z.string().min(10).max(900),
@@ -257,7 +338,7 @@ export class WeeklyScheduleService {
   ): Promise<GeneratedWeeklyScheduleDTO> {
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-    const [routines, recentGeneralSessions, recentStrengthSessions, latestReadiness] =
+    const [routines, recentGeneralSessions, recentStrengthSessions, latestReadiness, activeInjuries] =
       await Promise.all([
         StrengthRoutineModel.find({ userId }).sort({ updatedAt: -1 }).lean().catch(() => []),
         SessionModel.find({
@@ -282,9 +363,24 @@ export class WeeklyScheduleService {
           .sort({ dateKey: -1 })
           .lean()
           .catch(() => null),
+        InjuryModel.find({
+          userId,
+          status: { $in: ['active', 'recovering'] },
+        })
+          .lean()
+          .catch(() => []),
       ]);
 
-    const deterministicPlan = this.buildDeterministicAISchedule(input, routines);
+    const hadRecentMasterclass = recentGeneralSessions.some(
+      (s: any) =>
+        s.sportKey === 'fitdance' &&
+        (s.metrics?.classFormat === 'masterclass_event' || (s.rpe ?? 0) >= 8)
+    );
+
+    const deterministicPlan = this.buildDeterministicAISchedule(input, routines, {
+      activeInjuries,
+      hadRecentMasterclass,
+    });
 
     if (!this.ai) {
       return deterministicPlan;
@@ -364,6 +460,7 @@ ${routinesDesc}
 2. RESPEITE A FREQUÊNCIA SEMANAL (sessionsPerWeek): O número total de sessões de cada modalidade na semana deve corresponder ao solicitado pelo atleta.
 3. CONTROLE DE INTERFERÊNCIA (ATLETA HÍBRIDO):
    - Evite colocar treino de Musculação focado em Pernas/Inferiores no mesmo dia ou na véspera imediata de esportes pesados de membros inferiores (Corrida longa/tiros, Futebol, Futevôlei, Ciclismo intenso), sempre que houver outros dias disponíveis.
+   - Classifique "fitdance" como Cardio / Coordenação de Baixo a Médio Impacto: evite agendar treino pesado de Pernas (Lower) imediatamente após um aulão/masterclass_event de alta intensidade de FitDance sem incluir aviso explícito de interferência nas notas.
    - Espalhe sessões da mesma modalidade ao longo da semana para otimizar a recuperação (evite dias consecutivos da mesma modalidade de alto impacto quando possível).
    - Se o atleta tiver fichas de musculação salvas, alterne-as de forma lógica nos dias de "strength", preenchendo "routineId" e "routineName" exatamente como fornecidos.
 4. Para cada treino planejado, preencha um "title" claro e motivador (ex: "Boxe Técnico & Sparring", "Corrida Base / Ritmo", ou o nome da ficha de musculação) e uma "notes" curta com dica tática de distribuição/recuperação.
@@ -432,11 +529,18 @@ ${routinesDesc}
       const parsedJson = JSON.parse(jsonMatch ? jsonMatch[1].trim() : rawText);
       const validated = aiGeneratedScheduleResponseSchema.parse(parsedJson);
 
-      const enforcedDays = this.enforceConstraintsOnDays(
-        validated.days,
-        input,
-        routinesById,
-        routines
+      const enforcedDays = applyFitDanceScheduleSafeguards(
+        this.enforceConstraintsOnDays(
+          validated.days,
+          input,
+          routinesById,
+          routines
+        ),
+        {
+          routinesById,
+          activeInjuries,
+          hadRecentMasterclass,
+        }
       );
 
       return {
@@ -561,7 +665,11 @@ ${routinesDesc}
    */
   public buildDeterministicAISchedule(
     input: GenerateAIScheduleInput,
-    routines: Array<any> = []
+    routines: Array<any> = [],
+    context: {
+      activeInjuries?: Array<{ region?: string; severity?: number; status?: string }>;
+      hadRecentMasterclass?: boolean;
+    } = {}
   ): GeneratedWeeklyScheduleDTO {
     const days: WeeklyScheduleDayPlan[] = Array.from({ length: 7 }, (_, weekday) => ({
       weekday,
@@ -571,18 +679,29 @@ ${routinesDesc}
 
     const restSet = new Set<number>(input.restWeekdays || []);
 
-    // Separar fichas de musculação entre inferiores e superiores/geral para evitar choque com corrida/futebol
+    // Separar fichas de musculação entre inferiores e superiores/geral para evitar choque com corrida/futebol/fitdance intenso
     const lowerRoutines = routines.filter((r) => isRoutineLowerBodyFocused(r));
     const otherRoutines = routines.filter((r) => !isRoutineLowerBodyFocused(r));
+    const routinesById = new Map<string, any>();
+    for (const r of routines) {
+      routinesById.set(String(r._id ?? r.id), r);
+    }
     let routineCursor = 0;
 
     const pickRoutineForDay = (weekday: number): any | undefined => {
       if (routines.length === 0) return undefined;
 
-      const adjacentDays = [weekday, (weekday + 6) % 7, (weekday + 1) % 7];
-      const hasAdjacentLowerSport = adjacentDays.some((d) =>
-        days[d].workouts.some((w) => LOWER_HEAVY_SPORTS.has(w.sportKey))
-      );
+      const prevDay = (weekday + 6) % 7;
+      const adjacentDays = [weekday, prevDay, (weekday + 1) % 7];
+      const hasAdjacentLowerSport =
+        adjacentDays.some((d) =>
+          days[d].workouts.some((w) => LOWER_HEAVY_SPORTS.has(w.sportKey))
+        ) ||
+        days[prevDay].workouts.some(
+          (w) =>
+            isHighIntensityFitDanceWorkout(w) ||
+            (w.sportKey === 'fitdance' && context.hadRecentMasterclass)
+        );
 
       if (hasAdjacentLowerSport && otherRoutines.length > 0) {
         const picked = otherRoutines[routineCursor % otherRoutines.length];
@@ -697,6 +816,13 @@ ${routinesDesc}
             }
           }
 
+          // FitDance: Cardio / Coordenação de Baixo a Médio Impacto (leve desempate com inferiores pesados)
+          if (CARDIO_COORDINATION_SPORTS.has(act.sportKey)) {
+            if (dayWorkouts.some((w) => LOWER_HEAVY_SPORTS.has(w.sportKey))) {
+              score -= 35;
+            }
+          }
+
           // Evitar empilhar esportes pesados de membros superiores no mesmo dia
           if (UPPER_HEAVY_SPORTS.has(act.sportKey)) {
             if (dayWorkouts.some((w) => UPPER_HEAVY_SPORTS.has(w.sportKey))) {
@@ -738,12 +864,19 @@ ${routinesDesc}
       }
     }
 
-    // Passo 4: Marcar dias sem treino como isRestDay = true
-    const finalDays = days.map((d) => ({
-      weekday: d.weekday,
-      isRestDay: d.workouts.length === 0,
-      workouts: d.workouts,
-    }));
+    // Passo 4: Marcar dias sem treino como isRestDay = true e aplicar salvaguardas de FitDance/lesões
+    const finalDays = applyFitDanceScheduleSafeguards(
+      days.map((d) => ({
+        weekday: d.weekday,
+        isRestDay: d.workouts.length === 0,
+        workouts: d.workouts,
+      })),
+      {
+        routinesById,
+        activeInjuries: context.activeInjuries,
+        hadRecentMasterclass: context.hadRecentMasterclass,
+      }
+    );
 
     const fixedSummaryParts: string[] = [];
     for (const act of input.activities) {

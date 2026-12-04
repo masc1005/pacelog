@@ -19,6 +19,7 @@ const SPORT_COLORS: Record<string, string> = {
   swimming: '#22D3EE',
   cycling: '#34D399',
   jiujitsu: '#FF6B4A',
+  fitdance: '#A78BFA',
 };
 
 interface SportDistributionCardProps {

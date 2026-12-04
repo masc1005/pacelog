@@ -47,7 +47,7 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
     {
       key: 'sport-session',
       title: 'Registrar Sessão Esportiva',
-      description: 'Corrida, Boxe, Jiu-Jitsu, Futebol, Futevôlei, Ciclismo ou Natação',
+      description: 'Corrida, FitDance, Boxe, Jiu-Jitsu, Futebol, Futevôlei, Ciclismo ou Natação',
       icon: Activity,
       highlight: false,
       iconColor: '#F1F5F9',

@@ -58,6 +58,17 @@ describe('getGearImpact', () => {
     });
   });
 
+  it('fitdance: conta 1 treino e estima desgaste em km por passos ou tempo', () => {
+    expect(
+      getGearImpact('fitdance', { gearId: 'fd-shoe', stepsCount: 4000, durationSeconds: 3000 })
+    ).toEqual({
+      gearId: 'fd-shoe',
+      km: 3,
+      sessions: 1,
+      rounds: 0,
+    });
+  });
+
   it('esportes sem equipamento ou sem vínculo retornam null', () => {
     expect(getGearImpact('football', { gearId: 'x' })).toBeNull();
     expect(getGearImpact('running', { distanceMeters: 5000 })).toBeNull();
@@ -142,6 +153,7 @@ describe('getGearCategoriesForSession', () => {
     expect(getGearCategoriesForSession('running')).toEqual(['running_shoe']);
     expect(getGearCategoriesForSession('boxing')).toEqual(['boxing_gloves']);
     expect(getGearCategoriesForSession('cycling')).toEqual(['bike']);
+    expect(getGearCategoriesForSession('fitdance')).toEqual(['training_shoe', 'running_shoe']);
     expect(getGearCategoriesForSession('strength')).toEqual([]);
   });
 

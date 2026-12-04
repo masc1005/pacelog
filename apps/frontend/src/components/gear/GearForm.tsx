@@ -152,7 +152,7 @@ export const GearForm: React.FC<GearFormProps> = ({
             <label className="block font-mono text-[11px] text-[#94A3B8] uppercase tracking-wider mb-2">
               Tipo de Equipamento *
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
               {GEAR_CATEGORIES.map((cat) => {
                 const cMeta = GEAR_VISUAL_META[cat];
                 const Icon = cMeta.icon;
@@ -187,6 +187,8 @@ export const GearForm: React.FC<GearFormProps> = ({
                 ? 'Ex: Venum, Fairtex, Everlast'
                 : category === 'jiujitsu_gi' || category === 'rashguard'
                 ? 'Ex: Koral, Atama, Keiko, Venum'
+                : category === 'training_shoe'
+                ? 'Ex: Nike, Adidas, Fila, Reebok'
                 : 'Ex: Nike, Adidas, Asics'
             }
             value={brand}
@@ -203,6 +205,8 @@ export const GearForm: React.FC<GearFormProps> = ({
                 ? 'Ex: Classic A2 Azul'
                 : category === 'rashguard'
                 ? 'Ex: Manga Longa Preto'
+                : category === 'training_shoe'
+                ? 'Ex: Free Metcon, Dropset, Tênis de Dança'
                 : 'Ex: Pegasus 41, Nimbus 26'
             }
             value={model}
