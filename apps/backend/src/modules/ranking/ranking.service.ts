@@ -36,6 +36,7 @@ import {
 import {
   compareBoxing,
   compareCycling,
+  compareFitDance,
   compareFootball,
   compareFutevolei,
   compareJiuJitsu,
@@ -73,6 +74,7 @@ const SPORT_DISPLAY_NAMES: Record<string, string> = {
   swimming: 'Natação',
   cycling: 'Ciclismo',
   jiujitsu: 'Jiu-Jitsu',
+  fitdance: 'FitDance',
 };
 
 export interface RankingSessionRecord {
@@ -280,6 +282,7 @@ function runSportComparator(
   if (sportKey === 'cycling') return compareCycling(currentSessions as any, baselineSessions as any);
   if (sportKey === 'jiujitsu') return compareJiuJitsu(currentSessions as any, baselineSessions as any);
   if (sportKey === 'swimming') return compareSwimming(currentSessions as any, baselineSessions as any);
+  if (sportKey === 'fitdance') return compareFitDance(currentSessions as any, baselineSessions as any);
   return { primaryMetric: null, secondaryMetrics: [] };
 }
 

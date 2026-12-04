@@ -29,6 +29,7 @@ import {
   ArrowLeft,
   Calendar,
   Sparkles,
+  Music,
 } from 'lucide-react';
 
 const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
@@ -40,6 +41,7 @@ const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
   strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell },
   swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
   cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
 };
 
 // Definição de métricas disponíveis por modalidade
@@ -95,6 +97,12 @@ const METRICS_MAP: Record<string, MetricOption[]> = {
     { value: 'rounds_count', label: 'Sets Jogados', unit: 'sets', placeholder: 'Ex: 12', defaultTarget: 12 },
     { value: 'sessions_count', label: 'Frequência na Areia', unit: 'sessões', placeholder: 'Ex: 3', defaultTarget: 3 },
     { value: 'duration_minutes', label: 'Tempo de Areia', unit: 'min', placeholder: 'Ex: 120', defaultTarget: 120 },
+  ],
+  fitdance: [
+    { value: 'sessions_count', label: 'Frequência de Aulas', unit: 'aulas', placeholder: 'Ex: 3', defaultTarget: 3 },
+    { value: 'duration_minutes', label: 'Tempo Ativo na Aula', unit: 'min', placeholder: 'Ex: 180', defaultTarget: 180 },
+    { value: 'calories_kcal', label: 'Calorias Acumuladas', unit: 'kcal', placeholder: 'Ex: 1200', defaultTarget: 1200 },
+    { value: 'streak_days', label: 'Consistência (Dias)', unit: 'dias', placeholder: 'Ex: 14', defaultTarget: 14 },
   ],
   overall: [
     { value: 'sessions_count', label: 'Frequência Geral', unit: 'sessões', placeholder: 'Ex: 5', defaultTarget: 5 },

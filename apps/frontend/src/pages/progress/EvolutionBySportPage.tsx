@@ -41,6 +41,8 @@ export const EvolutionBySportPage: React.FC = () => {
     if (unit === 'kg' || key === 'totalVolumeKg') return formatWeight(value, 0);
     if (unit === 'km') return formatDistance(value, 1);
     if (unit === 'AU') return `${value} AU`;
+    if (unit === 'kcal/min') return `${value.toFixed(1)} kcal/min`;
+    if (unit === '/5') return `${value}/5`;
     return `${value} ${unit}`;
   };
 
@@ -237,6 +239,16 @@ export const EvolutionBySportPage: React.FC = () => {
             </div>
           )}
 
+          {/* Nota para fitdance */}
+          {sportKey === 'fitdance' && hasComparison && (
+            <div className="flex items-start gap-2 bg-[#1C2738]/50 p-3 rounded-lg">
+              <Info className="h-3.5 w-3.5 text-[#94A3B8] mt-0.5 shrink-0" />
+              <p className="font-mono text-[10px] text-[#94A3B8]">
+                Constância semanal, fluidez nas coreografias e densidade metabólica (kcal/min) indicam evolução aeróbica e coordenativa.
+              </p>
+            </div>
+          )}
+
           {/* Evidências */}
           {v2Data.evidence.length > 0 && (
             <div className="flex flex-col gap-1 border-t border-white/[0.06] pt-3">
@@ -296,7 +308,9 @@ export const EvolutionBySportPage: React.FC = () => {
                     ? 'rolas'
                     : sportKey === 'boxing'
                       ? 'rounds'
-                      : 'unidade'
+                      : sportKey === 'fitdance'
+                        ? 'músicas / min'
+                        : 'unidade'
             }
           </p>
 

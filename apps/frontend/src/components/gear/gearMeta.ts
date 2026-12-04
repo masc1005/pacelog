@@ -19,6 +19,14 @@ export const GEAR_VISUAL_META: Record<GearCategory, GearVisualMeta> = {
     color: '#38BDF8',
     bgColor: 'rgba(56, 189, 248, 0.12)',
   },
+  training_shoe: {
+    category: 'training_shoe',
+    label: GEAR_CATEGORY_META.training_shoe.label,
+    singular: GEAR_CATEGORY_META.training_shoe.singular,
+    icon: Footprints,
+    color: '#A78BFA',
+    bgColor: 'rgba(167, 139, 250, 0.12)',
+  },
   boxing_gloves: {
     category: 'boxing_gloves',
     label: GEAR_CATEGORY_META.boxing_gloves.label,

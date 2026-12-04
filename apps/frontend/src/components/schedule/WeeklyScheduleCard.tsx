@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   Pencil,
   RotateCcw,
+  Music,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
@@ -96,6 +97,7 @@ const SPORT_META: Record<
   swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
   cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
   jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: Shield },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
 };
 
 const SPORT_MUSCLE_IMPACT: Partial<Record<SportKey, string[]>> = {
@@ -107,6 +109,7 @@ const SPORT_MUSCLE_IMPACT: Partial<Record<SportKey, string[]>> = {
   jiujitsu: ['ombros', 'costas', 'antebracos', 'pegada', 'core', 'lombar', 'joelhos'],
   swimming: ['ombros', 'costas', 'peito', 'core'],
   strength: ['ombros', 'peito', 'costas', 'lombar', 'quadriceps', 'posteriores', 'joelhos'],
+  fitdance: ['panturrilhas', 'quadriceps', 'joelhos', 'tornozelos', 'gluteos', 'posteriores', 'core', 'ombros'],
 };
 
 function parseWeekdayParam(raw: string | null): number | null {
@@ -300,7 +303,17 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
 
       for (const inj of activeInjuries) {
         const cleanRegion = inj.region.toLowerCase();
-        if (impacted.length === 0 || impacted.some((r) => cleanRegion.includes(r))) {
+        const isFitDanceJumpSensitive =
+          workout.sportKey === 'fitdance' &&
+          inj.severity >= 5 &&
+          ['joelho', 'knee', 'tornozelo', 'ankle', 'panturrilha', 'calf'].some((k) =>
+            cleanRegion.includes(k)
+          );
+        if (isFitDanceJumpSensitive) {
+          issues.push(
+            `dor em ${inj.region.replaceAll('_', ' ')} (${inj.severity}/10) — adapte saltos e agachamentos na aula`
+          );
+        } else if (impacted.length === 0 || impacted.some((r) => cleanRegion.includes(r))) {
           issues.push(`dor em ${inj.region.replaceAll('_', ' ')} (${inj.severity}/10)`);
         }
       }

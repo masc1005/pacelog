@@ -87,6 +87,32 @@ describe('Sessions Module & Multi-Sport Integration Tests', () => {
       expect(res.body.data.metrics.paceSecondsPerKm).toBe(300);
     });
 
+    it('FitDance: cria com métricas derivadas, aceita edição válida e rejeita FC máx < média na edição', async () => {
+      currentAuthUserId = 'athlete-dancer';
+
+      const created = await request(app).post('/api/sessions').send({
+        sportKey: 'fitdance',
+        rpe: 7,
+        durationSeconds: 3000,
+        startedAt: new Date().toISOString(),
+        metrics: { classFormat: 'academy_class', caloriesBurned: 420, songsCount: 14 },
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.data.metrics.kcalPerMinute).toBe(8.4);
+      const id = created.body.data.id;
+
+      const ok = await request(app)
+        .put(`/api/sessions/${id}`)
+        .send({ metrics: { avgHeartRate: 140, maxHeartRate: 175 } });
+      expect(ok.status).toBe(200);
+      expect(ok.body.data.metrics.intensityIndex).toBeDefined();
+
+      const bad = await request(app)
+        .put(`/api/sessions/${id}`)
+        .send({ metrics: { avgHeartRate: 170, maxHeartRate: 130 } });
+      expect(bad.status).toBe(400);
+    });
+
     it('POST /api/sessions deve registrar sessão de Musculação com volume total calculado', async () => {
       currentAuthUserId = 'athlete-lifter';
 

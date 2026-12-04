@@ -414,4 +414,46 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
     expect(details.nextTierPlan.estimatedWeeksAtCurrentPace).toBeGreaterThanOrEqual(1);
     expect(details.nextTierPlan.actionableSteps.length).toBeGreaterThanOrEqual(3);
   });
+
+  it('exibe FitDance em bySport apenas quando habilitado e concede bônus de evolução ao superar a linha de base', () => {
+    const sessions: RankingSessionRecord[] = [];
+    for (let w = 0; w < 8; w++) {
+      for (const offset of [0, 2, 4]) {
+        const daysAgo = w * 7 + offset;
+        const isRecent = w < 4;
+        sessions.push({
+          id: `fd-${daysAgo}`,
+          sportKey: 'fitdance',
+          startedAt: new Date(BASE_REF.getTime() - daysAgo * MS_PER_DAY),
+          durationSeconds: isRecent ? 3300 : 2700,
+          rpe: 7,
+          metrics: {
+            classFormat: 'academy_class',
+            caloriesBurned: isRecent ? 495 : 315, // 9.0 vs 7.0 kcal/min
+            songsCount: isRecent ? 16 : 11,
+            choreographyMastery: isRecent ? 5 : 3,
+          },
+        });
+      }
+    }
+
+    const disabledSummary = computeRankingSummaryFromData({
+      sessions,
+      userSports: [{ sportKey: 'fitdance', displayName: 'FitDance', isActive: false }],
+      referenceDate: BASE_REF,
+    });
+    expect(disabledSummary.bySport.map((s) => s.sportSlug)).not.toContain('fitdance');
+    expect(disabledSummary.overall.points).toBeGreaterThan(0);
+
+    const enabledSummary = computeRankingSummaryFromData({
+      sessions,
+      userSports: [{ sportKey: 'fitdance', displayName: 'FitDance', isActive: true }],
+      referenceDate: BASE_REF,
+    });
+    const fdRank = enabledSummary.bySport.find((s) => s.sportSlug === 'fitdance');
+    expect(fdRank).toBeDefined();
+    expect(fdRank!.sessionsCount).toBe(sessions.length);
+    expect(enabledSummary.overall.breakdown.progressionPoints).toBeGreaterThanOrEqual(35);
+    expect(fdRank!.trend).toBe('up');
+  });
 });

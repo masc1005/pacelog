@@ -182,4 +182,59 @@ describe('Muscle & Joint Fatigue Map (72h)', () => {
     expect(byRegion.get('tornozelos')!.sources).toContain('dor reportada');
     expect(byRegion.get('cotovelos')!.sources).toContain('dor reportada');
   });
+
+  it('reduz a recuperação de Panturrilhas, Quadríceps, Joelhos e Tornozelos proporcionalmente ao sRPE em FitDance, com impacto primário maior que secundário', () => {
+    const moderateRegions = computeMuscleFatigueRegions({
+      strengthSessions: [],
+      generalSessions: [
+        {
+          sportKey: 'fitdance',
+          startedAt: hoursAgoMs(4),
+          durationSeconds: 2700,
+          rpe: 5,
+          sessionalLoad: 225,
+        },
+      ],
+      readinessEntries: [],
+      exerciseDefinitions: [],
+      nowMs: NOW_MS,
+    });
+
+    const intenseRegions = computeMuscleFatigueRegions({
+      strengthSessions: [],
+      generalSessions: [
+        {
+          sportKey: 'fitdance',
+          startedAt: hoursAgoMs(4),
+          durationSeconds: 3600,
+          rpe: 9,
+          sessionalLoad: 540,
+        },
+      ],
+      readinessEntries: [],
+      exerciseDefinitions: [],
+      nowMs: NOW_MS,
+    });
+
+    const modMap = new Map(moderateRegions.map((r) => [r.region, r]));
+    const intMap = new Map(intenseRegions.map((r) => [r.region, r]));
+
+    for (const primary of ['panturrilhas', 'quadriceps', 'joelhos', 'tornozelos']) {
+      expect(intMap.get(primary)!.sources).toContain('fitdance');
+      expect(intMap.get(primary)!.recoveryPercent).toBeLessThan(
+        modMap.get(primary)!.recoveryPercent
+      );
+      expect(intMap.get(primary)!.fatigueScore).toBeGreaterThan(
+        intMap.get('ombros')!.fatigueScore
+      );
+      expect(intMap.get(primary)!.fatigueScore).toBeGreaterThan(
+        intMap.get('gluteos')!.fatigueScore
+      );
+    }
+
+    for (const secondary of ['gluteos', 'posteriores', 'abdomen', 'ombros']) {
+      expect(intMap.get(secondary)!.sources).toContain('fitdance');
+      expect(intMap.get(secondary)!.fatigueScore).toBeGreaterThan(0);
+    }
+  });
 });

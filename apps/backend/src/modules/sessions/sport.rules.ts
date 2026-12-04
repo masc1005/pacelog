@@ -1,9 +1,13 @@
-import type {
-  SportKey,
-  RunningMetrics,
-  LegacyStrengthMetrics,
-  BoxingMetrics,
-  SwimmingMetrics,
+import {
+  calculateKcalPerMinute,
+  calculateAvgMinutesPerSong,
+  calculateFitDanceIntensityIndex,
+  type SportKey,
+  type RunningMetrics,
+  type LegacyStrengthMetrics,
+  type BoxingMetrics,
+  type SwimmingMetrics,
+  type FitDanceMetrics,
 } from '@pacelog/shared';
 import { enrichSwimmingMetrics } from './swimming.rules.js';
 
@@ -15,6 +19,7 @@ export const SPORT_MUSCLE_IMPACT: Record<string, string[]> = {
   boxing: ['ombros', 'costas', 'peito', 'triceps', 'antebracos', 'pegada', 'core', 'cotovelos', 'punhos'],
   jiujitsu: ['ombros', 'costas', 'lombar', 'antebracos', 'pegada', 'core', 'quadris', 'joelhos', 'cotovelos', 'punhos'],
   swimming: ['ombros', 'costas', 'peito', 'triceps', 'core', 'cotovelos'],
+  fitdance: ['panturrilhas', 'quadriceps', 'joelhos', 'tornozelos', 'gluteos', 'posteriores', 'core', 'ombros'],
 };
 
 /**
@@ -202,9 +207,85 @@ export function enrichJiuJitsuMetrics(metrics: any, durationSeconds?: number): a
 }
 
 /**
+ * Enriquecimento de métricas de FitDance:
+ * - Garante classFormat padrão ('academy_class') e durationSeconds
+ * - Calcula kcalPerMinute, avgMinutesPerSong e intensityIndex
+ */
+export function enrichFitDanceMetrics(
+  metrics: Partial<FitDanceMetrics> & Record<string, any>,
+  durationSeconds?: number,
+  rpe?: number
+): FitDanceMetrics {
+  const durationSec = durationSeconds || Number(metrics.durationSeconds) || 0;
+  const durationMinutes = durationSec > 0 ? durationSec / 60 : 0;
+  const classFormat = metrics.classFormat || 'academy_class';
+
+  const caloriesBurned =
+    metrics.caloriesBurned != null && Number(metrics.caloriesBurned) > 0
+      ? Number(metrics.caloriesBurned)
+      : undefined;
+  const songsCount =
+    metrics.songsCount != null && Number(metrics.songsCount) > 0
+      ? Math.round(Number(metrics.songsCount))
+      : undefined;
+  const avgHeartRate =
+    metrics.avgHeartRate != null && Number(metrics.avgHeartRate) > 0
+      ? Math.round(Number(metrics.avgHeartRate))
+      : metrics.averageHeartRate != null && Number(metrics.averageHeartRate) > 0
+        ? Math.round(Number(metrics.averageHeartRate))
+        : undefined;
+  const maxHeartRate =
+    metrics.maxHeartRate != null && Number(metrics.maxHeartRate) > 0
+      ? Math.round(Number(metrics.maxHeartRate))
+      : undefined;
+  const stepsCount =
+    metrics.stepsCount != null && Number(metrics.stepsCount) > 0
+      ? Math.round(Number(metrics.stepsCount))
+      : undefined;
+  const choreographyMastery =
+    metrics.choreographyMastery != null &&
+    Number(metrics.choreographyMastery) >= 1 &&
+    Number(metrics.choreographyMastery) <= 5
+      ? (Math.round(Number(metrics.choreographyMastery)) as FitDanceMetrics['choreographyMastery'])
+      : undefined;
+
+  const kcalPerMinute =
+    caloriesBurned && durationMinutes > 0
+      ? calculateKcalPerMinute(caloriesBurned, durationMinutes)
+      : undefined;
+
+  const avgMinutesPerSong =
+    songsCount && durationMinutes > 0
+      ? calculateAvgMinutesPerSong(durationMinutes, songsCount)
+      : undefined;
+
+  const intensityIndex = calculateFitDanceIntensityIndex(rpe, avgHeartRate) ?? undefined;
+
+  return {
+    ...metrics,
+    classFormat,
+    ...(durationSec > 0 ? { durationSeconds: durationSec } : {}),
+    ...(caloriesBurned !== undefined ? { caloriesBurned } : {}),
+    ...(songsCount !== undefined ? { songsCount } : {}),
+    ...(avgHeartRate !== undefined ? { avgHeartRate, averageHeartRate: avgHeartRate } : {}),
+    ...(maxHeartRate !== undefined ? { maxHeartRate } : {}),
+    ...(stepsCount !== undefined ? { stepsCount } : {}),
+    ...(choreographyMastery !== undefined ? { choreographyMastery } : {}),
+    ...(kcalPerMinute && kcalPerMinute > 0 ? { kcalPerMinute } : {}),
+    ...(avgMinutesPerSong && avgMinutesPerSong > 0 ? { avgMinutesPerSong } : {}),
+    ...(intensityIndex ? { intensityIndex } : {}),
+  };
+}
+
+/**
  * Despacha o enriquecimento de métricas de acordo com a modalidade.
  */
-export function enrichSportMetrics(sportKey: SportKey, metrics: any, durationSeconds?: number): any {
+export function enrichSportMetrics(
+  sportKey: SportKey,
+  metrics: any,
+  durationSeconds?: number,
+  rpe?: number
+): any {
   if (!metrics) return {};
 
   switch (sportKey) {
@@ -226,6 +307,8 @@ export function enrichSportMetrics(sportKey: SportKey, metrics: any, durationSec
       return enrichCyclingMetrics(metrics, durationSeconds);
     case 'jiujitsu':
       return enrichJiuJitsuMetrics(metrics, durationSeconds);
+    case 'fitdance':
+      return enrichFitDanceMetrics(metrics, durationSeconds, rpe);
     case 'football':
     case 'futevolei':
     default:
@@ -309,6 +392,57 @@ export function computePrimaryMetric(
       const rounds = metrics.roundsCount ?? 0;
       if (rounds <= 0) return null;
       return { key: 'roundsCount', label: 'Rolas por sessão', value: rounds, unit: 'rolas', direction: 'higher_is_better', comparability: 'same_sport' };
+    }
+
+    case 'fitdance': {
+      const durationMin = (durationSeconds || metrics.durationSeconds || 0) / 60;
+      const kcalPerMin =
+        metrics.kcalPerMinute > 0
+          ? Number(metrics.kcalPerMinute)
+          : metrics.caloriesBurned > 0 && durationMin > 0
+            ? calculateKcalPerMinute(Number(metrics.caloriesBurned), durationMin)
+            : 0;
+      if (kcalPerMin > 0) {
+        return {
+          key: 'kcalPerMinute',
+          label: 'Densidade calórica',
+          value: kcalPerMin,
+          unit: 'kcal/min',
+          direction: 'higher_is_better',
+          comparability: 'same_metric',
+        };
+      }
+      if (metrics.songsCount > 0) {
+        return {
+          key: 'songsCount',
+          label: 'Músicas dançadas',
+          value: Number(metrics.songsCount),
+          unit: 'músicas',
+          direction: 'higher_is_better',
+          comparability: 'same_sport',
+        };
+      }
+      if (metrics.choreographyMastery > 0) {
+        return {
+          key: 'choreographyMastery',
+          label: 'Domínio de coreografia',
+          value: Number(metrics.choreographyMastery),
+          unit: '/5',
+          direction: 'higher_is_better',
+          comparability: 'same_sport',
+        };
+      }
+      if (durationMin > 0) {
+        return {
+          key: 'durationMinutes',
+          label: 'Duração da aula',
+          value: Math.round(durationMin),
+          unit: 'min',
+          direction: 'higher_is_better',
+          comparability: 'same_sport',
+        };
+      }
+      return null;
     }
 
     default:

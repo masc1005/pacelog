@@ -92,7 +92,9 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
                 Métricas — {sport.displayName}
               </h3>
               <span className="text-[11px] text-[#94A3B8]">
-                Defina os campos visíveis no wizard de telemetria.
+                {sport.sportKey === 'fitdance'
+                  ? 'Defina os campos rápidos e dados opcionais do relógio visíveis no registro.'
+                  : 'Defina os campos visíveis no wizard de telemetria.'}
               </span>
             </div>
           </div>

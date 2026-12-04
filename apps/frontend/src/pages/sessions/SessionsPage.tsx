@@ -5,7 +5,13 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { apiClient } from '../../lib/api';
-import { SPORT_KEYS, type SessionDTO, type SportKey } from '@pacelog/shared';
+import {
+  SPORT_KEYS,
+  FITDANCE_CLASS_FORMAT_LABELS,
+  type SessionDTO,
+  type SportKey,
+  type FitDanceClassFormat,
+} from '@pacelog/shared';
 import {
   Activity,
   Zap,
@@ -16,6 +22,7 @@ import {
   Waves,
   Bike,
   Shield,
+  Music,
   X,
   History,
   Calendar,
@@ -53,6 +60,7 @@ const sportMeta: Record<
   strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
   swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
   cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
 };
 
 function startOfWeek(date: Date, weekStart: 'monday' | 'sunday' = 'monday'): Date {
@@ -135,6 +143,18 @@ function getPrimaryMetricLabel(
     }
     case 'futevolei': {
       return session.metrics?.setsCount ? `${session.metrics.setsCount} sets` : load;
+    }
+    case 'fitdance': {
+      if (session.metrics?.caloriesBurned) {
+        return `${Math.round(Number(session.metrics.caloriesBurned))} kcal`;
+      }
+      if (session.metrics?.songsCount) {
+        return `${session.metrics.songsCount} músicas`;
+      }
+      if (session.metrics?.choreographyMastery) {
+        return `Domínio ${session.metrics.choreographyMastery}/5`;
+      }
+      return load;
     }
     default: {
       if (session.metrics?.distanceKm || session.metrics?.distanceMeters) {
@@ -237,11 +257,20 @@ export const SessionsPage: React.FC = () => {
       const meta = resolveSportMeta(session.sportKey);
       const dateStr = new Date(session.startedAt).toLocaleDateString('pt-BR');
       const notes = (session.notes || '').toLowerCase();
+      const formatLabel =
+        session.sportKey === 'fitdance'
+          ? (
+              FITDANCE_CLASS_FORMAT_LABELS[
+                (session.metrics?.classFormat || 'academy_class') as FitDanceClassFormat
+              ] || ''
+            ).toLowerCase()
+          : '';
       return (
         meta.name.toLowerCase().includes(query) ||
         session.sportKey.toLowerCase().includes(query) ||
         dateStr.includes(query) ||
-        notes.includes(query)
+        notes.includes(query) ||
+        formatLabel.includes(query)
       );
     });
   }, [sessions, selectedSport, searchQuery, userSports]);
@@ -525,9 +554,24 @@ export const SessionsPage: React.FC = () => {
                             </div>
                             <div className="flex flex-col min-w-0">
                               <span className="font-sans text-sm font-semibold text-[#F1F5F9] truncate leading-tight">
-                                {meta.name}
+                                {session.sportKey === 'fitdance'
+                                  ? session.metrics?.title ||
+                                    FITDANCE_CLASS_FORMAT_LABELS[
+                                      (session.metrics?.classFormat ||
+                                        'academy_class') as FitDanceClassFormat
+                                    ] ||
+                                    meta.name
+                                  : meta.name}
                               </span>
                               <div className="flex items-center gap-2 mt-0.5">
+                                {session.sportKey === 'fitdance' && (
+                                  <>
+                                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#A78BFA] font-semibold">
+                                      FITDANCE
+                                    </span>
+                                    <span className="text-[#334155]">•</span>
+                                  </>
+                                )}
                                 <span className="font-mono text-[11px] text-[#64748B]">
                                   {dateLabel}
                                 </span>
@@ -540,7 +584,11 @@ export const SessionsPage: React.FC = () => {
                                   className="inline-flex items-center gap-1 font-mono text-[11px] text-[#94A3B8] hover:text-[#C8FF47] transition-colors cursor-pointer"
                                 >
                                   <Clock className="h-2.5 w-2.5" />
-                                  <span>{durationStr}</span>
+                                  <span>
+                                    {session.sportKey === 'fitdance'
+                                      ? `${Math.max(1, Math.round(session.durationSeconds / 60))} min`
+                                      : durationStr}
+                                  </span>
                                   <Pencil className="h-2.5 w-2.5 opacity-70" />
                                 </button>
                               </div>

@@ -3,7 +3,7 @@ import { Card } from '../ui/Card';
 import { useSettings } from '../../hooks/useSettings';
 import { AddCustomSportModal } from './AddCustomSportModal';
 import { SportMetricsConfigModal } from './SportMetricsConfigModal';
-import { Plus, Sliders, Activity, Flame, Sun, Zap, Dumbbell, Waves, Bike, Shield, Trophy } from 'lucide-react';
+import { Plus, Sliders, Activity, Flame, Sun, Zap, Dumbbell, Waves, Bike, Shield, Trophy, Music } from 'lucide-react';
 import type { UserSportDTO } from '@pacelog/shared';
 import { gearApi } from '../../services/gear.api';
 import type { Gear } from '@pacelog/shared';
@@ -18,6 +18,7 @@ const ICON_MAP: Record<string, any> = {
   Bike,
   Shield,
   Trophy,
+  Music,
 };
 
 export const SportsConfigSection: React.FC = () => {
@@ -35,6 +36,7 @@ export const SportsConfigSection: React.FC = () => {
     cycling: ['bike'],
     boxing: ['boxing_gloves'],
     jiujitsu: ['jiujitsu_gi', 'rashguard'],
+    fitdance: ['training_shoe', 'running_shoe'],
   };
 
   const handleToggleSport = async (sport: UserSportDTO) => {

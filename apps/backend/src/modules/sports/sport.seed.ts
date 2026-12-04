@@ -121,6 +121,28 @@ export const OFFICIAL_SPORTS = [
     active: true,
     order: 8,
   },
+  {
+    sportKey: 'fitdance',
+    name: 'FitDance',
+    category: 'individual',
+    icon: 'Music',
+    color: '#A78BFA',
+    supportedMetrics: [
+      'classFormat',
+      'choreographyMastery',
+      'caloriesBurned',
+      'songsCount',
+      'avgHeartRate',
+      'maxHeartRate',
+      'stepsCount',
+      'kcalPerMinute',
+      'avgMinutesPerSong',
+      'intensityIndex',
+    ],
+    description: 'Aulas de dança-cardio na academia, em casa, aulões especiais e ensaios de coreografia.',
+    active: true,
+    order: 9,
+  },
 ];
 
 export async function seedSports(): Promise<void> {

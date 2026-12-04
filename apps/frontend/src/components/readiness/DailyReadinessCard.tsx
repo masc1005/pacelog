@@ -428,7 +428,7 @@ interface DailyReadinessCardProps {
 }
 
 export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact = false }) => {
-  const { formatWeight } = useSettings();
+  const { formatWeight, userSports } = useSettings();
   const { injuries } = useInjuries();
   const [todayEntry, setTodayEntry] = useState<DailyReadinessDTO | null>(null);
   const [history, setHistory] = useState<DailyReadinessDTO[]>([]);
@@ -471,6 +471,20 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
     () => injuries.filter((item) => item.status === 'active' || item.status === 'recovering'),
     [injuries]
   );
+
+  const showFitDanceJumpAdaptationHint = useMemo(() => {
+    const isFitDanceEnabled = userSports.some(
+      (s) => s.sportKey === 'fitdance' && s.isActive
+    );
+    if (!isFitDanceEnabled) return false;
+    return activeInjuries.some((inj) => {
+      if (inj.severity < 5) return false;
+      const r = inj.region.toLowerCase();
+      return ['joelho', 'knee', 'tornozelo', 'ankle', 'panturrilha', 'calf'].some((k) =>
+        r.includes(k)
+      );
+    });
+  }, [activeInjuries, userSports]);
 
   if (isLoading) {
     return (
@@ -550,7 +564,11 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
             <button
               type="button"
               onClick={() => setShowInjuryModal(true)}
-              title="Dor ou lesão ativa registrada"
+              title={
+                showFitDanceJumpAdaptationHint
+                  ? 'Dor ativa: adapte saltos e agachamentos nas aulas de FitDance'
+                  : 'Dor ou lesão ativa registrada'
+              }
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#FF6B4A]/14 hover:bg-[#FF6B4A]/22 text-[#FF6B4A] transition-colors shrink-0 cursor-pointer"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B4A] animate-pulse shrink-0" />
@@ -688,6 +706,12 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
                   <p className="font-sans text-xs text-[#CBD5E1] leading-relaxed">
                     {todayEntry.recommendation}
                   </p>
+                  {showFitDanceJumpAdaptationHint &&
+                    !todayEntry.recommendation.includes('adapte saltos') && (
+                      <p className="font-mono text-[11px] text-[#F59E0B] mt-1">
+                        • FitDance: adapte saltos e agachamentos na aula devido à dor ativa em joelho/tornozelo/panturrilha.
+                      </p>
+                    )}
                 </div>
               </div>
 

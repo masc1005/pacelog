@@ -36,12 +36,20 @@ export type StrengthPerformanceSnapshot = {
   totalReps: number;
 };
 
+export type FitDancePerformanceSnapshot = {
+  kcalPerMinute: number | null;          // higher_is_better (quando smartwatch disponível)
+  songsCount: number | null;             // higher_is_better
+  choreographyMastery: number | null;    // 1..5, higher_is_better
+  durationMinutes: number;
+};
+
 export type SportPerformanceSnapshot =
   | { sportKey: 'running'; data: RunningPerformanceSnapshot }
   | { sportKey: 'football'; data: FootballPerformanceSnapshot }
   | { sportKey: 'futevolei'; data: FutevoleiPerformanceSnapshot }
   | { sportKey: 'boxing'; data: BoxingPerformanceSnapshot }
-  | { sportKey: 'strength'; data: StrengthPerformanceSnapshot };
+  | { sportKey: 'strength'; data: StrengthPerformanceSnapshot }
+  | { sportKey: 'fitdance'; data: FitDancePerformanceSnapshot };
 
 /**
  * Snapshot consolidado do desempenho de uma sessão em uma métrica primária.

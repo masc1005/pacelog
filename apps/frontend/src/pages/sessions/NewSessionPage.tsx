@@ -4,9 +4,22 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
-import { SPORT_KEYS, type SportKey, type SessionDTO } from '@pacelog/shared';
+import {
+  SPORT_KEYS,
+  FITDANCE_CLASS_FORMATS,
+  FITDANCE_CLASS_FORMAT_LABELS,
+  FITDANCE_CHOREOGRAPHY_MASTERY_LEVELS,
+  FITDANCE_MASTERY_LABELS,
+  calculateKcalPerMinute,
+  calculateAvgMinutesPerSong,
+  calculateFitDanceIntensityIndex,
+  type SportKey,
+  type SessionDTO,
+  type FitDanceClassFormat,
+  type FitDanceChoreographyMastery,
+} from '@pacelog/shared';
 import { apiClient, ApiError } from '../../lib/api';
-import { Activity, Zap, Sun, Flame, CheckCircle, ChevronRight, ChevronLeft, ChevronDown, Waves, Bike, Shield } from 'lucide-react';
+import { Activity, Zap, Sun, Flame, CheckCircle, ChevronRight, ChevronLeft, ChevronDown, Waves, Bike, Shield, Music, Watch } from 'lucide-react';
 import { GearPicker } from '../../components/gear/GearPicker';
 import { TechniqueSelector } from '../../components/sessions/TechniqueSelector';
 import { toLocalInputDateTime } from '../../lib/utils';
@@ -30,6 +43,7 @@ const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
   jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield },
   swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
   cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
 };
 
 export const NewSessionPage: React.FC = () => {
@@ -55,6 +69,7 @@ export const NewSessionPage: React.FC = () => {
 
   // Dynamic metrics state
   const [metrics, setMetrics] = useState<Record<string, any>>({});
+  const [showFitDanceWatchExtras, setShowFitDanceWatchExtras] = useState(false);
   const currentSportConfig = userSports.find((sport) => sport.sportKey === sportKey);
   const defaultGearId = currentSportConfig?.defaultGearId;
 
@@ -99,6 +114,11 @@ export const NewSessionPage: React.FC = () => {
       if (stateKey === 'jiujitsu') setMetrics({ trainingType: 'technique', gi: true, roundsCount: 5, beltRank: 'white', beltDegree: 0 });
       if (stateKey === 'football') setMetrics({ matchResult: 'win' });
       if (stateKey === 'futevolei') setMetrics({ setsCount: 3, setsWon: 2, setsLost: 1 });
+      if (stateKey === 'fitdance') {
+        setDurationMinutes(50);
+        setRpe(7);
+        setMetrics({ classFormat: 'academy_class' });
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateKey, navigate]);
@@ -116,6 +136,9 @@ export const NewSessionPage: React.FC = () => {
       if (sportKey === 'jiujitsu' && !metrics.trainingType) setMetrics({ trainingType: 'technique', gi: true, roundsCount: 5, beltRank: 'white', beltDegree: 0 });
       if (sportKey === 'football' && !metrics.matchResult) setMetrics({ matchResult: 'win' });
       if (sportKey === 'futevolei' && !metrics.setsCount) setMetrics({ setsCount: 3, setsWon: 2, setsLost: 1 });
+      if (sportKey === 'fitdance' && !metrics.classFormat) {
+        setMetrics({ ...metrics, classFormat: 'academy_class' });
+      }
       
       setStep(2);
     } else if (step === 2) {
@@ -149,6 +172,54 @@ export const NewSessionPage: React.FC = () => {
         if (durationMinutes > 0) {
           finalMetrics.averageSpeedKmh = Math.round((finalMetrics.distanceKm / (durationMinutes / 60)) * 10) / 10;
           finalMetrics.paceSecondsPerKm = Math.round((durationMinutes * 60) / finalMetrics.distanceKm);
+        }
+      }
+
+      if (sportKey === 'fitdance') {
+        finalMetrics.classFormat = finalMetrics.classFormat || 'academy_class';
+        const cleanPositiveNumber = (val: unknown): number | undefined => {
+          if (val === '' || val === null || val === undefined) return undefined;
+          const n = Number(val);
+          return Number.isFinite(n) && n > 0 ? n : undefined;
+        };
+
+        const songs = cleanPositiveNumber(finalMetrics.songsCount);
+        const kcal = cleanPositiveNumber(finalMetrics.caloriesBurned);
+        const avgHr = cleanPositiveNumber(finalMetrics.avgHeartRate ?? finalMetrics.averageHeartRate);
+        const maxHr = cleanPositiveNumber(finalMetrics.maxHeartRate);
+        const steps = cleanPositiveNumber(finalMetrics.stepsCount);
+        const mastery = cleanPositiveNumber(finalMetrics.choreographyMastery);
+
+        if (avgHr !== undefined && maxHr !== undefined && maxHr < avgHr) {
+          addToast('A FC máxima não pode ser menor que a FC média.', 'error');
+          setIsSubmitting(false);
+          return;
+        }
+
+        delete finalMetrics.songsCount;
+        delete finalMetrics.caloriesBurned;
+        delete finalMetrics.avgHeartRate;
+        delete finalMetrics.averageHeartRate;
+        delete finalMetrics.maxHeartRate;
+        delete finalMetrics.stepsCount;
+        delete finalMetrics.choreographyMastery;
+
+        if (songs !== undefined) finalMetrics.songsCount = Math.round(songs);
+        if (kcal !== undefined) finalMetrics.caloriesBurned = Math.round(kcal);
+        if (avgHr !== undefined) finalMetrics.avgHeartRate = Math.round(avgHr);
+        if (maxHr !== undefined) finalMetrics.maxHeartRate = Math.round(maxHr);
+        if (steps !== undefined) finalMetrics.stepsCount = Math.round(steps);
+        if (mastery !== undefined) finalMetrics.choreographyMastery = Math.round(mastery);
+
+        if (kcal !== undefined && durationMinutes > 0) {
+          finalMetrics.kcalPerMinute = calculateKcalPerMinute(kcal, durationMinutes);
+        }
+        if (songs !== undefined && durationMinutes > 0) {
+          finalMetrics.avgMinutesPerSong = calculateAvgMinutesPerSong(durationMinutes, songs);
+        }
+        const intensity = calculateFitDanceIntensityIndex(rpe, avgHr);
+        if (intensity) {
+          finalMetrics.intensityIndex = intensity;
         }
       }
 
@@ -860,6 +931,286 @@ export const NewSessionPage: React.FC = () => {
               </div>
             )}
 
+            {sportKey === 'fitdance' && (
+              <div className="flex flex-col gap-5">
+                {/* 1. Duração + RPE rápidos visíveis de cara */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-2">
+                    <Input
+                      label="Duração da Aula (min)"
+                      type="number"
+                      min={1}
+                      max={360}
+                      value={durationMinutes || ''}
+                      onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {[30, 45, 50, 60, 90].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setDurationMinutes(preset)}
+                          className={`px-2.5 py-1 rounded font-mono text-[11px] transition-colors cursor-pointer ${
+                            durationMinutes === preset
+                              ? 'bg-[#C8FF47] text-[#070B11] font-bold'
+                              : 'bg-[#0E1520] border border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9]'
+                          }`}
+                        >
+                          {preset}m
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2 p-3 rounded bg-[#0E1520] border border-white/[0.06]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
+                        Esforço (RPE)
+                      </span>
+                      <span className="font-mono text-xs font-bold text-[#C8FF47]">
+                        RPE {rpe}/10 • {Math.round(durationMinutes * rpe)} AU
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1">
+                      {[4, 5, 6, 7, 8, 9, 10, 1, 2, 3].sort((a, b) => a - b).map((lvl) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => setRpe(lvl)}
+                          className={`py-1.5 rounded font-mono text-xs font-bold transition-colors cursor-pointer ${
+                            rpe === lvl
+                              ? 'bg-[#C8FF47] text-[#070B11]'
+                              : 'bg-[#0D1C2D] text-[#94A3B8] hover:text-[#F1F5F9]'
+                          }`}
+                        >
+                          {lvl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Formato da Aula (4 pílulas rápidas) */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
+                    Formato da Aula
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {FITDANCE_CLASS_FORMATS.map((fmt: FitDanceClassFormat) => {
+                      const active = (metrics.classFormat || 'academy_class') === fmt;
+                      return (
+                        <button
+                          key={fmt}
+                          type="button"
+                          onClick={() => setMetrics({ ...metrics, classFormat: fmt })}
+                          className={`px-3 py-2.5 rounded-lg border font-sans text-xs font-semibold transition-all text-center cursor-pointer ${
+                            active
+                              ? 'bg-[#A78BFA]/20 border-[#A78BFA] text-[#F1F5F9]'
+                              : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8] hover:border-white/[0.15] hover:text-[#F1F5F9]'
+                          }`}
+                        >
+                          {FITDANCE_CLASS_FORMAT_LABELS[fmt]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Domínio de Coreografia (1 a 5) */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] uppercase font-mono tracking-widest text-[#94A3B8]">
+                      Domínio de Coreografia (opcional)
+                    </label>
+                    {metrics.choreographyMastery ? (
+                      <span className="font-mono text-[11px] text-[#A78BFA]">
+                        {metrics.choreographyMastery}/5 •{' '}
+                        {
+                          FITDANCE_MASTERY_LABELS[
+                            metrics.choreographyMastery as FitDanceChoreographyMastery
+                          ]
+                        }
+                      </span>
+                    ) : (
+                      <span className="font-mono text-[10px] text-[#64748B]">
+                        1 = Aprendendo • 5 = Cravou tudo
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {FITDANCE_CHOREOGRAPHY_MASTERY_LEVELS.map((lvl) => {
+                      const active = Number(metrics.choreographyMastery) === lvl;
+                      return (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() =>
+                            setMetrics({
+                              ...metrics,
+                              choreographyMastery: active ? undefined : lvl,
+                            })
+                          }
+                          className={`py-2 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#A78BFA]/20 border-[#A78BFA] text-[#F1F5F9]'
+                              : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9]'
+                          }`}
+                        >
+                          {lvl}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Equipamento (Tênis de Treino/Dança) */}
+                <GearPicker
+                  categories={['training_shoe', 'running_shoe']}
+                  defaultGearId={defaultGearId}
+                  value={metrics.gearId}
+                  onChange={(gearId) => setMetrics({ ...metrics, gearId })}
+                  label="Tênis de Treino / Dança (opcional)"
+                />
+
+                {/* 4. Seção recolhível: Dados do Relógio / Extras (opcional) */}
+                <div className="border border-white/[0.06] rounded-xl bg-[#0E1520] overflow-hidden">
+                  <button
+                    type="button"
+                    aria-expanded={showFitDanceWatchExtras}
+                    onClick={() => setShowFitDanceWatchExtras((prev) => !prev)}
+                    className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[#151E2C] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Watch className="h-4 w-4 text-[#A78BFA]" />
+                      <span className="font-mono text-xs font-semibold text-[#F1F5F9] uppercase tracking-wider">
+                        Dados do Relógio / Extras (opcional)
+                      </span>
+                    </div>
+                    <ChevronDown
+                      className={`h-4 w-4 text-[#94A3B8] transition-transform ${
+                        showFitDanceWatchExtras ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {showFitDanceWatchExtras && (
+                    <div className="p-4 pt-2 border-t border-white/[0.06] flex flex-col gap-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <Input
+                          label="Calorias (kcal)"
+                          type="number"
+                          min={30}
+                          max={2500}
+                          placeholder="Ex: 420"
+                          value={metrics.caloriesBurned ?? ''}
+                          onChange={(e) =>
+                            setMetrics({
+                              ...metrics,
+                              caloriesBurned:
+                                e.target.value === '' ? undefined : Number(e.target.value),
+                            })
+                          }
+                        />
+                        <Input
+                          label="Músicas dançadas"
+                          type="number"
+                          min={1}
+                          max={60}
+                          placeholder="Ex: 14"
+                          value={metrics.songsCount ?? ''}
+                          onChange={(e) =>
+                            setMetrics({
+                              ...metrics,
+                              songsCount:
+                                e.target.value === '' ? undefined : Number(e.target.value),
+                            })
+                          }
+                        />
+                        <Input
+                          label="Passos"
+                          type="number"
+                          min={100}
+                          max={30000}
+                          placeholder="Ex: 5200"
+                          value={metrics.stepsCount ?? ''}
+                          onChange={(e) =>
+                            setMetrics({
+                              ...metrics,
+                              stepsCount:
+                                e.target.value === '' ? undefined : Number(e.target.value),
+                            })
+                          }
+                        />
+                        <Input
+                          label="FC Média (bpm)"
+                          type="number"
+                          min={60}
+                          max={220}
+                          placeholder="Ex: 142"
+                          value={metrics.avgHeartRate ?? ''}
+                          onChange={(e) =>
+                            setMetrics({
+                              ...metrics,
+                              avgHeartRate:
+                                e.target.value === '' ? undefined : Number(e.target.value),
+                            })
+                          }
+                        />
+                        <Input
+                          label="FC Máx (bpm)"
+                          type="number"
+                          min={80}
+                          max={230}
+                          placeholder="Ex: 176"
+                          value={metrics.maxHeartRate ?? ''}
+                          onChange={(e) =>
+                            setMetrics({
+                              ...metrics,
+                              maxHeartRate:
+                                e.target.value === '' ? undefined : Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
+
+                      {(metrics.caloriesBurned > 0 || metrics.songsCount > 0 || metrics.avgHeartRate > 0) && (
+                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.06]">
+                          <div className="flex flex-col">
+                            <span className="font-mono text-[9px] uppercase text-[#64748B]">
+                              Densidade
+                            </span>
+                            <span className="font-mono text-xs font-bold text-[#F1F5F9]">
+                              {metrics.caloriesBurned > 0 && durationMinutes > 0
+                                ? `${calculateKcalPerMinute(metrics.caloriesBurned, durationMinutes)} kcal/min`
+                                : '—'}
+                            </span>
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="font-mono text-[9px] uppercase text-[#64748B]">
+                              Ritmo / Música
+                            </span>
+                            <span className="font-mono text-xs font-bold text-[#F1F5F9]">
+                              {metrics.songsCount > 0 && durationMinutes > 0
+                                ? `${calculateAvgMinutesPerSong(durationMinutes, metrics.songsCount)} min`
+                                : '—'}
+                            </span>
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="font-mono text-[9px] uppercase text-[#64748B]">
+                              Intensidade
+                            </span>
+                            <span className="font-mono text-xs font-bold text-[#A78BFA]">
+                              {calculateFitDanceIntensityIndex(rpe, metrics.avgHeartRate) ?? '—'}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Modalidade Customizada */}
             {!isKnownBuiltIn && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -916,14 +1267,35 @@ export const NewSessionPage: React.FC = () => {
         </Button>
         
         {step < 3 ? (
-          <Button
-            variant="tactile"
-            onClick={handleNext}
-            disabled={step === 1 && !sportKey}
-            rightIcon={<ChevronRight className="h-4 w-4" />}
-          >
-            Continuar
-          </Button>
+          <div className="flex items-center gap-2">
+            {step === 2 && sportKey === 'fitdance' && (
+              <Button
+                variant="secondary"
+                onClick={handleNext}
+                rightIcon={<ChevronRight className="h-4 w-4" />}
+              >
+                Notas
+              </Button>
+            )}
+            <Button
+              variant="tactile"
+              onClick={step === 2 && sportKey === 'fitdance' ? handleSubmit : handleNext}
+              isLoading={step === 2 && sportKey === 'fitdance' ? isSubmitting : false}
+              disabled={step === 1 && !sportKey}
+              rightIcon={
+                step === 2 && sportKey === 'fitdance' ? undefined : (
+                  <ChevronRight className="h-4 w-4" />
+                )
+              }
+              leftIcon={
+                step === 2 && sportKey === 'fitdance' ? (
+                  <CheckCircle className="h-4 w-4" />
+                ) : undefined
+              }
+            >
+              {step === 2 && sportKey === 'fitdance' ? 'Registrar Aula' : 'Continuar'}
+            </Button>
+          </div>
         ) : (
           <Button variant="tactile" onClick={handleSubmit} isLoading={isSubmitting} leftIcon={<CheckCircle className="h-4 w-4" />}>
             Confirmar Telemetria

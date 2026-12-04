@@ -6,9 +6,19 @@ import { Button } from '../../components/ui/Button';
 import { apiClient } from '../../lib/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useSettings } from '../../hooks/useSettings';
-import type { SessionDTO, SportKey } from '@pacelog/shared';
+import {
+  FITDANCE_CLASS_FORMAT_LABELS,
+  FITDANCE_MASTERY_LABELS,
+  calculateKcalPerMinute,
+  calculateAvgMinutesPerSong,
+  calculateFitDanceIntensityIndex,
+  type SessionDTO,
+  type SportKey,
+  type FitDanceClassFormat,
+  type FitDanceChoreographyMastery,
+} from '@pacelog/shared';
 import { formatDuration } from '../../lib/utils';
-import { Activity, Zap, Sun, Dumbbell, Flame, Pencil, Trash2, ArrowLeft, Sparkles, RefreshCw, Waves, Bike, Shield, BookOpen } from 'lucide-react';
+import { Activity, Zap, Sun, Dumbbell, Flame, Pencil, Trash2, ArrowLeft, Sparkles, RefreshCw, Waves, Bike, Shield, BookOpen, Music } from 'lucide-react';
 import type { AIInsightDTO } from '@pacelog/shared';
 
 const sportMeta: Record<SportKey, { name: string; color: string; icon: any; badge: 'cyan'|'amber'|'crimson'|'purple'|'green'|'blue' }> = {
@@ -20,6 +30,7 @@ const sportMeta: Record<SportKey, { name: string; color: string; icon: any; badg
   strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell, badge: 'purple' },
   swimming: { name: 'Natação', color: '#38BDF8', icon: Waves, badge: 'blue' },
   cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike, badge: 'green' },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music, badge: 'purple' },
 };
 
 export const SessionDetailPage: React.FC = () => {
@@ -609,6 +620,98 @@ export const SessionDetailPage: React.FC = () => {
                 </div>
               )}
             </>}
+            {session.sportKey === 'fitdance' && (() => {
+              const durationMin = Math.max(1, Math.round(session.durationSeconds / 60));
+              const formatKey = (session.metrics.classFormat || 'academy_class') as FitDanceClassFormat;
+              const formatLabel = FITDANCE_CLASS_FORMAT_LABELS[formatKey] || formatKey;
+              const kcalPerMin =
+                session.metrics.kcalPerMinute ??
+                (session.metrics.caloriesBurned
+                  ? calculateKcalPerMinute(Number(session.metrics.caloriesBurned), durationMin)
+                  : 0);
+              const avgMinPerSong =
+                session.metrics.avgMinutesPerSong ??
+                (session.metrics.songsCount
+                  ? calculateAvgMinutesPerSong(durationMin, Number(session.metrics.songsCount))
+                  : 0);
+              const intensityLabel =
+                session.metrics.intensityIndex ??
+                calculateFitDanceIntensityIndex(session.rpe, heartRate);
+
+              return (
+                <>
+                  <div className="flex flex-col gap-1 border-l-2 border-[#A78BFA] pl-3">
+                    <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Formato da Aula</span>
+                    <span className="font-sans text-base font-bold text-[#F1F5F9]">{formatLabel}</span>
+                  </div>
+                  {intensityLabel && (
+                    <div className="flex flex-col gap-1 border-l-2 border-[#A78BFA] pl-3">
+                      <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Intensidade</span>
+                      <span className="font-sans text-base font-bold text-[#A78BFA]">{intensityLabel}</span>
+                    </div>
+                  )}
+                  {session.metrics.caloriesBurned != null && (
+                    <div className="flex flex-col gap-1 border-l-2 border-[#A78BFA] pl-3">
+                      <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Gasto Calórico</span>
+                      <span className="font-sans text-xl font-bold text-[#F1F5F9]">
+                        {Math.round(Number(session.metrics.caloriesBurned))} kcal
+                      </span>
+                    </div>
+                  )}
+                  {kcalPerMin > 0 && (
+                    <div className="flex flex-col gap-1 border-l-2 border-[#A78BFA] pl-3">
+                      <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Densidade Metabólica</span>
+                      <span className="font-sans text-xl font-bold text-[#A78BFA]">{kcalPerMin} kcal/min</span>
+                    </div>
+                  )}
+                  {session.metrics.songsCount != null && (
+                    <div className="flex flex-col gap-1 border-l-2 border-[#A78BFA] pl-3">
+                      <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Coreografias / Músicas</span>
+                      <span className="font-sans text-xl font-bold text-[#F1F5F9]">
+                        {session.metrics.songsCount}
+                        {avgMinPerSong > 0 ? (
+                          <span className="font-mono text-xs text-[#94A3B8] ml-1.5">
+                            ({avgMinPerSong} min/música)
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                  )}
+                  {session.metrics.choreographyMastery != null && (
+                    <div className="flex flex-col gap-1 border-l-2 border-[#A78BFA] pl-3">
+                      <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Domínio Coreográfico</span>
+                      <span className="font-sans text-base font-bold text-[#A78BFA]">
+                        {session.metrics.choreographyMastery}/5 •{' '}
+                        {FITDANCE_MASTERY_LABELS[
+                          session.metrics.choreographyMastery as FitDanceChoreographyMastery
+                        ] || ''}
+                      </span>
+                    </div>
+                  )}
+                  {heartRate != null && (
+                    <div className="flex flex-col gap-1 border-l-2 border-[#A78BFA] pl-3">
+                      <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Frequência Cardíaca</span>
+                      <span className="font-sans text-xl font-bold text-[#F1F5F9]">
+                        {heartRate} bpm
+                        {session.metrics.maxHeartRate ? (
+                          <span className="font-mono text-xs text-[#94A3B8] ml-1.5">
+                            (máx {session.metrics.maxHeartRate})
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                  )}
+                  {session.metrics.stepsCount != null && (
+                    <div className="flex flex-col gap-1 border-l-2 border-[#A78BFA] pl-3">
+                      <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Passos</span>
+                      <span className="font-sans text-xl font-bold text-[#F1F5F9]">
+                        {Number(session.metrics.stepsCount).toLocaleString('pt-BR')}
+                      </span>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </Card>
       )}

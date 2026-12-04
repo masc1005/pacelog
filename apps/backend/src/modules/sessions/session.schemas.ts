@@ -210,6 +210,49 @@ export const jiuJitsuMetricsSchema = z.object({
 });
 
 // ==========================================
+// FITDANCE SCHEMAS
+// ==========================================
+
+export const fitDanceClassFormatSchema = z.enum([
+  'academy_class',
+  'home_video',
+  'masterclass_event',
+  'choreography_practice',
+]);
+
+export const fitDanceMetricsSchema = z
+  .object({
+    classFormat: fitDanceClassFormatSchema.default('academy_class'),
+    durationSeconds: z.number().positive('Duração deve ser positiva').optional(),
+    songsCount: z.number().int().min(1).max(60).optional(),
+    caloriesBurned: z.number().min(30).max(2500).optional(),
+    avgHeartRate: z.number().int().min(60).max(220).optional(),
+    averageHeartRate: z.number().int().min(60).max(220).optional(),
+    maxHeartRate: z.number().int().min(80).max(230).optional(),
+    stepsCount: z.number().int().min(100).max(30000).optional(),
+    choreographyMastery: z.number().int().min(1).max(5).optional(),
+    kcalPerMinute: z.number().nonnegative().optional(),
+    avgMinutesPerSong: z.number().nonnegative().optional(),
+    intensityIndex: z.enum(['Leve', 'Moderada', 'Intensa']).optional(),
+    gearId: z.string().nullable().optional(),
+    title: z.string().max(120).optional(),
+    notes: z.string().max(500).optional(),
+  })
+  .refine(
+    (data) => {
+      const avgHr = data.avgHeartRate ?? data.averageHeartRate;
+      if (avgHr !== undefined && data.maxHeartRate !== undefined) {
+        return data.maxHeartRate >= avgHr;
+      }
+      return true;
+    },
+    {
+      message: 'A frequência cardíaca máxima não pode ser menor que a média',
+      path: ['maxHeartRate'],
+    }
+  );
+
+// ==========================================
 // SCHEMAS DE CRIAÇÃO DISCRIMINADA DE SESSÃO
 // ==========================================
 
@@ -270,6 +313,12 @@ export const createJiuJitsuSessionSchema = z.object({
   metrics: jiuJitsuMetricsSchema,
 });
 
+export const createFitDanceSessionSchema = z.object({
+  sportKey: z.literal('fitdance'),
+  ...baseSessionFields,
+  metrics: fitDanceMetricsSchema.default({ classFormat: 'academy_class' }),
+});
+
 export const createSessionSchema = z.discriminatedUnion('sportKey', [
   createRunningSessionSchema,
   createFootballSessionSchema,
@@ -279,6 +328,7 @@ export const createSessionSchema = z.discriminatedUnion('sportKey', [
   createSwimmingSessionSchema,
   createCyclingSessionSchema,
   createJiuJitsuSessionSchema,
+  createFitDanceSessionSchema,
 ]);
 
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;

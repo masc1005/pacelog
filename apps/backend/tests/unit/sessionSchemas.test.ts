@@ -123,6 +123,59 @@ describe('Session Schemas Zod Validation Unit Tests', () => {
       expect(result.success).toBe(true);
     });
 
+    it('deve validar com sucesso sessão mínima e sessão completa de FitDance (fitdance)', () => {
+      const minimal = createSessionSchema.safeParse({
+        sportKey: 'fitdance',
+        durationSeconds: 2700,
+        rpe: 6,
+        metrics: {
+          classFormat: 'academy_class',
+        },
+      });
+      expect(minimal.success).toBe(true);
+
+      const complete = createSessionSchema.safeParse({
+        sportKey: 'fitdance',
+        durationSeconds: 3600,
+        rpe: 8,
+        metrics: {
+          classFormat: 'masterclass_event',
+          songsCount: 16,
+          caloriesBurned: 520,
+          avgHeartRate: 145,
+          maxHeartRate: 179,
+          stepsCount: 5800,
+          choreographyMastery: 4,
+        },
+      });
+      expect(complete.success).toBe(true);
+    });
+
+    it('deve rejeitar FitDance com maxHeartRate menor que avgHeartRate ou valores negativos', () => {
+      const invalidHr = createSessionSchema.safeParse({
+        sportKey: 'fitdance',
+        durationSeconds: 3000,
+        rpe: 7,
+        metrics: {
+          classFormat: 'academy_class',
+          avgHeartRate: 160,
+          maxHeartRate: 130,
+        },
+      });
+      expect(invalidHr.success).toBe(false);
+
+      const negativeSteps = createSessionSchema.safeParse({
+        sportKey: 'fitdance',
+        durationSeconds: 3000,
+        rpe: 7,
+        metrics: {
+          classFormat: 'academy_class',
+          stepsCount: -500,
+        },
+      });
+      expect(negativeSteps.success).toBe(false);
+    });
+
     it('deve rejeitar esporte inválido', () => {
       const payload = {
         sportKey: 'swimming', // Esporte não pertencente aos 5 oficiais
