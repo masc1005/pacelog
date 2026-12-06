@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BIOLOGICAL_SEX_VALUES } from '../physique/physique.schemas.js';
 import { INJURY_CATEGORIES, INJURY_REGIONS, INJURY_SIDES } from '../injuries/injury.types.js';
+import { ATHLETIC_DOMAINS } from '../ranking/domains.catalog.js';
 
 const ONBOARDING_SPORT_KEYS = [
   'running',
@@ -87,6 +88,7 @@ export const completeOnboardingPayloadSchema = z.object({
   sportExperienceLevels: z
     .record(z.enum(ONBOARDING_SPORT_KEYS), z.enum(SPORT_EXPERIENCE_LEVELS))
     .optional(),
+  convergenceFocusDomains: z.array(z.enum(ATHLETIC_DOMAINS)).max(2).optional(),
   initialInjuries: z.array(onboardingInitialInjurySchema).max(6).optional(),
 });
 

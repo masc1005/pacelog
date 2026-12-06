@@ -28,8 +28,10 @@ export * from './physique/physique.types.js';
 export * from './physique/physique.schemas.js';
 
 // ==========================================
-// MÓDULO DE RANKEAMENTO & ARQUÉTIPOS (RANKING)
+// MÓDULO DE RANKEAMENTO, DOMÍNIOS & CONVERGÊNCIA
 // ==========================================
+export * from './ranking/domains.catalog.js';
+export * from './ranking/convergence.catalog.js';
 export * from './ranking/ranking.types.js';
 export * from './ranking/ranking.schemas.js';
 export * from './ranking/ranking-tiers.js';
@@ -37,6 +39,7 @@ export * from './ranking/talent-tree.types.js';
 export * from './ranking/talent-tree.catalog.js';
 export * from './ranking/talent-tree.schemas.js';
 export * from './onboarding/onboarding.schemas.js';
+import { ATHLETIC_DOMAINS, type AthleticDomainId } from './ranking/domains.catalog.js';
 
 // ==========================================
 // MÓDULO DE MÉTRICAS V2 (CARGA E PROGRESSO)
@@ -324,16 +327,6 @@ export interface GoalDTO extends BaseEntity {
 // MÓDULO DE TELEMETRIA & EVOLUÇÃO (PROGRESS)
 // ==========================================
 
-/**
- * Status descritivo de variabilidade de carga (ACWR).
- * Vocabulário sem linguagem médica ou diagnóstica.
- *
- * @deprecated Os valores de status abaixo substituem os anteriores:
- *   'optimal'       → 'baseline'
- *   'under-training'→ 'below_baseline'
- *   'over-reaching' → 'elevated_vs_baseline'
- *   'danger_zone'   → 'high_variation'
- */
 export type AcwrStatus =
   | 'baseline'              // dentro do padrão histórico
   | 'below_baseline'        // abaixo da média recente
@@ -499,6 +492,7 @@ export interface SportMetricConfig {
 export interface UserSportDTO extends BaseEntity {
   userId: string;
   sportKey: string;
+  domain?: AthleticDomainId;
   isCustom: boolean;
   displayName: string;
   icon: string;
@@ -551,6 +545,7 @@ export const updateSettingsSchema = z.object({
 
 export const createCustomSportSchema = z.object({
   displayName: z.string().min(2, 'Nome do esporte deve ter no mínimo 2 caracteres').max(50),
+  domain: z.enum(ATHLETIC_DOMAINS).default('agility'),
   icon: z.string().default('Activity'),
   color: z.string().regex(/^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$/, 'Cor deve ser hexadecimal válido').default('#D4F684'),
   metricsConfig: z.array(
@@ -567,6 +562,7 @@ export const createCustomSportSchema = z.object({
 
 export const updateSportMetricsSchema = z.object({
   isActive: z.boolean().optional(),
+  domain: z.enum(ATHLETIC_DOMAINS).optional(),
   defaultGearId: z.string().nullable().optional(),
   metricsConfig: z.array(
     z.object({
