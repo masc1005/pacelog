@@ -5,6 +5,7 @@ import {
   BuildPreviewCard,
   buildInitialClientTalentTree,
 } from './components/BuildPreviewCard';
+import { ConvergencePreviewCard } from './components/ConvergencePreviewCard';
 import { OnboardingPage } from '../../pages/onboarding/OnboardingPage';
 import { TalentTreeView } from '../ranking/components/TalentTreeView';
 
@@ -82,6 +83,23 @@ describe('Onboarding Guiado & Build Preview Dinâmico', () => {
     expect(html).toContain('Gás de 12º Round');
     expect(html).toContain('Motor Híbrido');
     expect(html).toContain('Sinergia Total');
+  });
+
+  it('mostra rota e focos de convergência ao vivo no onboarding', () => {
+    const automatic = renderToStaticMarkup(
+      <ConvergencePreviewCard selectedSports={['boxing', 'strength', 'running', 'football']} />
+    );
+    expect(automatic).toContain('Trilha do Avatar');
+    expect(automatic).toContain('Nv. 1 / 60');
+    expect(automatic).toContain('Força');
+
+    const focused = renderToStaticMarkup(
+      <ConvergencePreviewCard
+        selectedSports={['boxing', 'strength', 'running', 'football']}
+        manualFocusDomains={['strength', 'combat']}
+      />
+    );
+    expect(focused).toContain('Caminho do Taijutsu');
   });
 
   it('renderiza o Passo 1 do OnboardingPage com progresso 01/05 e campos biométricos', () => {
