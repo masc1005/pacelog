@@ -16,7 +16,14 @@ import {
   Trophy,
   Music,
 } from 'lucide-react';
-import type { UserSportDTO, Gear } from '@pacelog/shared';
+import {
+  ATHLETIC_DOMAINS,
+  ATHLETIC_DOMAIN_META,
+  resolveSportDomain,
+  type AthleticDomainId,
+  type UserSportDTO,
+  type Gear,
+} from '@pacelog/shared';
 import { gearApi } from '../../services/gear.api';
 import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
 
@@ -60,6 +67,14 @@ export const SportsConfigSection: React.FC = () => {
     }
   };
 
+  const handleUpdateDomain = async (sport: UserSportDTO, domain: AthleticDomainId) => {
+    try {
+      await updateSport(sport.sportKey, { domain });
+    } catch {
+      // toast disparado pelo context
+    }
+  };
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -84,6 +99,7 @@ export const SportsConfigSection: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {userSports.map((sport) => {
           const IconComponent = ICON_MAP[sport.icon] || Activity;
+          const domain = resolveSportDomain(sport.sportKey, sport.domain, sport.displayName);
           const compatibleGearCategories = gearCategoryBySport[sport.sportKey] ?? [];
           const compatibleGear =
             compatibleGearCategories.length > 0
@@ -120,10 +136,31 @@ export const SportsConfigSection: React.FC = () => {
                       )}
                     </div>
                     <span className="font-mono text-[11px] text-[#94A3B8] truncate">
+                      {ATHLETIC_DOMAIN_META[domain].shortName} ·{' '}
                       {sport.metricsConfig?.filter((m) => m.visible).length || 0} métricas ativas
                     </span>
                   </div>
                 </div>
+
+                {sport.isCustom && (
+                  <select
+                    value={domain}
+                    onChange={(event) => {
+                      const selectedDomain = ATHLETIC_DOMAINS.find(
+                        (domain) => domain === event.target.value
+                      );
+                      if (selectedDomain) void handleUpdateDomain(sport, selectedDomain);
+                    }}
+                    className="w-full min-w-0 bg-[#0E1520] border border-white/[0.06] rounded-xl px-3 py-2 text-xs font-sans text-[#CBD5E1]"
+                    aria-label={`Domínio atlético de ${sport.displayName}`}
+                  >
+                    {ATHLETIC_DOMAINS.map((domain) => (
+                      <option key={domain} value={domain}>
+                        {ATHLETIC_DOMAIN_META[domain].name}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
                 <div className="flex items-center gap-2 shrink-0">
                   <button
