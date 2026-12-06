@@ -43,8 +43,8 @@ export async function completeOnboarding(req: Request, res: Response, next: Next
     if (!req.userId) {
       throw new HttpError(401, 'UNAUTHORIZED');
     }
-    const profile = await profileService.completeOnboarding(req.userId, req.body);
-    res.status(200).json({ profile });
+    const { profile, talentTree } = await profileService.completeOnboarding(req.userId, req.body);
+    res.status(200).json({ profile, talentTree });
   } catch (error) {
     next(error);
   }

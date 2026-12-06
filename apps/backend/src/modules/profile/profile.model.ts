@@ -1,5 +1,11 @@
 import { Schema, model, Document } from 'mongoose';
-import { SPORT_KEYS, type SportKey } from '@pacelog/shared';
+import {
+  PRIMARY_GOALS,
+  SPORT_KEYS,
+  type PrimaryAthleteGoal,
+  type SportExperienceLevel,
+  type SportKey,
+} from '@pacelog/shared';
 
 export interface IProfile extends Document {
   userId: string;
@@ -19,6 +25,8 @@ export interface IProfile extends Document {
   aiInsightsEnabled: boolean;
   activeSports: SportKey[];
   primarySportKey?: SportKey;
+  primaryGoal?: PrimaryAthleteGoal;
+  sportExperienceLevels?: Partial<Record<SportKey, SportExperienceLevel>>;
   onboardingCompletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -106,6 +114,14 @@ const profileSchema = new Schema<IProfile>(
       type: String,
       enum: SPORT_KEYS,
       default: 'running',
+    },
+    primaryGoal: {
+      type: String,
+      enum: PRIMARY_GOALS,
+    },
+    sportExperienceLevels: {
+      type: Schema.Types.Mixed,
+      default: {},
     },
     onboardingCompletedAt: {
       type: Date,

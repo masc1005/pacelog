@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { RankingDetailsSchema, RankingSummarySchema } from '@pacelog/shared';
+import { RankingDetailsSchema, RankingSummarySchema, TalentTreeSchema } from '@pacelog/shared';
 import { app } from '../../src/app.js';
 import { auth } from '../../src/config/auth.js';
 import { cache } from '../../src/config/cache.js';
@@ -13,6 +13,7 @@ import {
   buildUserRankingCacheKey,
   buildUserRankingDetailsCacheKey,
 } from '../../src/modules/ranking/ranking.service.js';
+import { buildUserTalentTreeCacheKey } from '../../src/modules/ranking/talent-tree.service.js';
 
 describe('Ranking API (/api/ranking & /api/ranking/details)', () => {
   let mongoServer: MongoMemoryServer;
@@ -277,5 +278,34 @@ describe('Ranking API (/api/ranking & /api/ranking/details)', () => {
     const updatedDetailsRes = await request(app).get('/api/ranking/details');
     expect(updatedDetailsRes.status).toBe(200);
     expect(updatedDetailsRes.body.summary.points).toBeGreaterThan(detailsRes.body.summary.points);
+  });
+
+  it('GET /api/ranking/talent-tree retorna Árvore de Talentos válida, cacheia em user:${userId}:ranking:tree e recalcula a Build ao alternar esporte', async () => {
+    await UserSportModel.insertMany([
+      { userId, sportKey: 'boxing', displayName: 'Boxe', isActive: true },
+      { userId, sportKey: 'strength', displayName: 'Musculação', isActive: true },
+      { userId, sportKey: 'running', displayName: 'Corrida', isActive: true },
+    ]);
+
+    const res = await request(app).get('/api/ranking/talent-tree');
+    expect(res.status).toBe(200);
+    expect(TalentTreeSchema.safeParse(res.body).success).toBe(true);
+    expect(res.body.build.name).toBe('Combate Híbrido');
+    expect(res.body.activeBranches).toHaveLength(3);
+    expect(res.body.synergyNodes).toHaveLength(3);
+    expect(res.body.capstoneNode?.title).toBe('Sinergia Total');
+    expect(await cache.get(buildUserTalentTreeCacheKey(userId))).not.toBeNull();
+
+    // Desativar Boxe invalida o cache e muda a Build para Atleta Híbrido
+    const toggleRes = await request(app)
+      .patch('/api/settings/sports/boxing')
+      .send({ isActive: false });
+    expect(toggleRes.status).toBe(200);
+    expect(await cache.get(buildUserTalentTreeCacheKey(userId))).toBeNull();
+
+    const updatedTree = await request(app).get('/api/ranking/talent-tree');
+    expect(updatedTree.status).toBe(200);
+    expect(updatedTree.body.build.name).toBe('Atleta Híbrido');
+    expect(updatedTree.body.activeBranches).toHaveLength(2);
   });
 });
