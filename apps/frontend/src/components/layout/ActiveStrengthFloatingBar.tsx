@@ -38,7 +38,7 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
   return (
     <>
       <div
-        className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-8 md:w-96 z-40 bg-[#0D1C2D]/95 backdrop-blur-md border border-[#9B7BFF]/40 shadow-[0_8px_30px_rgba(168,85,247,0.25)] rounded-xl p-3 flex items-center justify-between transition-all animate-in slide-in-from-bottom-5"
+        className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-8 md:w-96 z-40 bg-[#151E2C]/95 backdrop-blur-md border border-[#9B7BFF]/40 shadow-[0_8px_30px_rgba(168,85,247,0.25)] rounded-xl p-3 flex items-center justify-between transition-all animate-in slide-in-from-bottom-5"
         role="complementary"
         aria-label="Sessão de musculação em andamento"
       >
@@ -51,7 +51,7 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
             <span
               className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${
                 isPaused ? 'bg-[#FFB800]' : 'bg-[#C8FF47]'
-              } ring-2 ring-[#0D1C2D] animate-ping`}
+              } ring-2 ring-[#151E2C] animate-ping`}
             />
           </div>
 
@@ -103,7 +103,7 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-[#0D1C2D] border border-white/[0.06] p-6 rounded-lg max-w-sm w-full flex flex-col gap-4 shadow-2xl">
+          <div className="bg-[#151E2C] border border-white/[0.06] p-6 rounded-lg max-w-sm w-full flex flex-col gap-4 shadow-2xl">
             <div className="flex flex-col gap-1.5">
               <h3 className="font-sans text-lg font-bold text-[#F1F5F9] ">
                 Descartar Treino?

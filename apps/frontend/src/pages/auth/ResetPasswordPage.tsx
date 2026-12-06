@@ -61,7 +61,7 @@ export const ResetPasswordPage: React.FC = () => {
         <Card className="p-6 bg-[#0E1520] border-white/[0.06] w-full">
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             {error && (
-              <div className="bg-[#2B0D0D] border border-[#FF6B4A]/30 rounded-[2px] p-3 text-[#FF6B4A] font-mono text-xs">{error}</div>
+              <div className="bg-[#FF6B4A]/10 border border-[#FF6B4A]/30 rounded-[2px] p-3 text-[#FF6B4A] font-mono text-xs">{error}</div>
             )}
             <Input
               label="Nova senha"

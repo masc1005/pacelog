@@ -3,8 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { Lock, Mail, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, AlertCircle, ShieldCheck, Activity } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const { signIn } = useAuth();
@@ -23,7 +22,7 @@ export const LoginPage: React.FC = () => {
     setError(null);
 
     if (!email.trim() || !password) {
-      setError('Por favor, informe seu e-mail e chave de acesso.');
+      setError('Por favor, informe seu e-mail e senha.');
       return;
     }
 
@@ -43,48 +42,39 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col justify-center items-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
-      {/* Ambient Path Line from Stitch */}
+    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col justify-center items-center p-4 sm:p-6 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
       <div className="path-line pointer-events-none" />
 
       <main className="w-full max-w-md relative z-10 flex flex-col gap-6">
-        {/* Header Section from Stitch */}
         <header className="flex flex-col items-center text-center gap-3">
-          <div className="font-mono text-sm tracking-[0.25em] text-[#C8FF47] uppercase font-bold">
-            PACELOG
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0E1520] border border-white/[0.06]">
+            <Activity className="h-3.5 w-3.5 text-[#C8FF47]" />
+            <span className="font-mono text-[11px] tracking-[0.2em] text-[#F1F5F9] uppercase font-bold">
+              PACELOG
+            </span>
           </div>
-          <div className="space-y-2">
-            <p className="font-mono text-[11px] text-[#CBD5E1] uppercase tracking-widest">
-              registre o esforço. enxergue a evolução.
-            </p>
-            <h1 className="font-sans text-4xl sm:text-5xl font-bold text-[#F1F5F9] leading-tight lowercase">
-              volte para o seu ritmo
+          <div className="space-y-1.5">
+            <h1 className="font-sans text-2xl sm:text-3xl font-bold text-[#F1F5F9] tracking-tight">
+              Volte para o seu ritmo
             </h1>
-            <p className="font-sans text-xs text-[#94A3B8] lowercase">
-              seus treinos, suas marcas, sua história.
+            <p className="font-sans text-xs sm:text-sm text-[#94A3B8]">
+              Registre seus treinos, acompanhe sua evolução e suba na sua árvore de talentos.
             </p>
           </div>
         </header>
 
-        {/* Form Module with Corner Ticks & Tags matching Stitch */}
-        <Card
-          variant="module"
-          cornerTagTopLeft="SESSÃO_001"
-          cornerTagBottomRight="AUTH:SECURE"
-          className="p-6 sm:p-8 bg-[#0E1520]"
-        >
+        <div className="rounded-2xl bg-[#0E1520] border border-white/[0.06] p-5 sm:p-7">
           {error && (
-            <div className="mb-6 p-3 rounded-[2px] bg-[#FF6B4A]/10 border border-[#FF6B4A]/30 text-[#FF6B4A] text-xs font-mono flex items-start gap-2.5 animate-fadeIn">
+            <div className="mb-5 p-3 rounded-xl bg-[#FF6B4A]/10 border border-[#FF6B4A]/25 text-[#FF6B4A] text-xs font-sans flex items-start gap-2.5">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-5 py-2">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <Input
               id="login-email"
-              label="Email de acesso"
-              errorCode={error ? '[ERR:01]' : undefined}
+              label="E-mail"
               type="email"
               placeholder="atleta@pacelog.app"
               autoComplete="email"
@@ -97,7 +87,7 @@ export const LoginPage: React.FC = () => {
 
             <Input
               id="login-password"
-              label="Chave de segurança"
+              label="Senha"
               isPassword
               placeholder="••••••••"
               autoComplete="current-password"
@@ -108,50 +98,51 @@ export const LoginPage: React.FC = () => {
               required
             />
 
-            <div className="flex items-center justify-between text-xs font-mono pt-1">
+            <div className="flex items-center justify-between text-xs pt-0.5">
               <label className="flex items-center gap-2 text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   defaultChecked
-                  className="rounded-[2px] bg-[#0D1C2D] border-white/[0.06] text-[#C8FF47] focus:ring-[#C8FF47] h-3.5 w-3.5"
+                  className="rounded bg-[#151E2C] border-white/10 text-[#C8FF47] focus:ring-[#C8FF47] h-4 w-4"
                 />
-                <span className="text-[11px]">Lembrar credenciais</span>
+                <span>Manter conectado</span>
               </label>
 
-              <span className="text-[11px] text-[#4D5767] hover:text-[#94A3B8] transition-colors cursor-not-allowed">
-                Esqueceu a chave?
-              </span>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] transition-colors"
+              >
+                Esqueceu a senha?
+              </Link>
             </div>
 
             <Button
               type="submit"
-              variant="tactile"
+              variant="primary"
               size="lg"
               isLoading={isLoading}
-              className="w-full mt-3 font-sans "
+              className="w-full mt-2"
             >
-              AUTENTICAR SESSÃO
+              Entrar
             </Button>
           </form>
-        </Card>
+        </div>
 
-        {/* Footer Link to Register matching Stitch */}
-        <footer className="text-center pt-2">
-          <Link
-            to="/register"
-            className="font-mono text-xs text-[#94A3B8] hover:text-[#C8FF47] transition-colors uppercase tracking-widest inline-flex items-center gap-1.5"
-          >
-            ainda não começou?{' '}
-            <span className="text-[#C8FF47] border-b border-[#C8FF47]/40 pb-0.5 font-bold">
-              criar registro
-            </span>
-          </Link>
+        <footer className="text-center">
+          <p className="text-xs text-[#94A3B8]">
+            Ainda não tem conta?{' '}
+            <Link
+              to="/register"
+              className="text-[#C8FF47] hover:underline font-semibold"
+            >
+              Criar conta gratuita
+            </Link>
+          </p>
         </footer>
 
-        {/* Security badge footer */}
-        <div className="flex items-center justify-center gap-2 mt-4 text-[10px] font-mono text-[#94A3B8]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#C8FF47]" />
-          <span>Isolamento multi-tenant & conformidade estrita LGPD</span>
+        <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#64748B]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#34D399] shrink-0" />
+          <span>Dados isolados por atleta e protegidos com criptografia</span>
         </div>
       </main>
     </div>

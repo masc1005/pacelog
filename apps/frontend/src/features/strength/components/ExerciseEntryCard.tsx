@@ -39,7 +39,7 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
   const lastCompletedSet = exercise.sets.filter((s) => s.status === 'completed').at(-1);
 
   return (
-    <div className="flex flex-col bg-[#0D1C2D] border border-white/[0.06] rounded-[4px] overflow-hidden" id={`exercise-${exercise.id}`}>
+    <div className="flex flex-col bg-[#151E2C] border border-white/[0.06] rounded-[4px] overflow-hidden" id={`exercise-${exercise.id}`}>
       <div className="flex items-center justify-between p-4 bg-[#0E1520] border-b border-white/[0.06]">
         <div className="flex items-center gap-2">
           <h3 className="font-sans font-bold text-[#F1F5F9] text-base">{exercise.exerciseNameSnapshot}</h3>
@@ -103,7 +103,7 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
         ))}
       </div>
 
-      <div className="p-2 border-t border-white/[0.06]/50 bg-[#0D1C2D] flex flex-col gap-1.5">
+      <div className="p-2 border-t border-white/[0.06]/50 bg-[#151E2C] flex flex-col gap-1.5">
         <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"

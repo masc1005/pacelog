@@ -47,7 +47,7 @@ export const GearUsageSummary: React.FC<GearUsageSummaryProps> = ({
 
   return (
     <Card
-      className="p-4 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3 cursor-pointer hover:border-[#454839] transition-colors"
+      className="p-4 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3 cursor-pointer hover:border-[#454839] transition-colors"
       onClick={() => navigate('/gear')}
     >
       <div className="flex justify-between items-center">

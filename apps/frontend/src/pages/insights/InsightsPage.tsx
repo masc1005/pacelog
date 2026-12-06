@@ -126,7 +126,7 @@ export const InsightsPage: React.FC = () => {
                 </div>
               </div>
               
-              <Card className="flex-1 p-5 bg-[#0D1C2D] border-white/[0.06] hover:border-[#454839] transition-colors flex flex-col gap-3">
+              <Card className="flex-1 p-5 bg-[#151E2C] border-white/[0.06] hover:border-[#454839] transition-colors flex flex-col gap-3">
                 <div className="flex items-start justify-between">
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2 flex-wrap">

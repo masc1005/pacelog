@@ -132,7 +132,7 @@ export const OnboardingPage: React.FC = () => {
             </p>
             <div className="grid grid-cols-3 gap-3 w-full mt-2">
               {['Registro Científico', 'ACWR Fisiológico', 'Coach com IA'].map(feat => (
-                <Card key={feat} className="p-3 text-center border-white/[0.06] bg-[#0D1C2D]">
+                <Card key={feat} className="p-3 text-center border-white/[0.06] bg-[#151E2C]">
                   <span className="font-mono text-[9px] text-[#CBD5E1] uppercase tracking-wider">{feat}</span>
                 </Card>
               ))}
@@ -162,7 +162,7 @@ export const OnboardingPage: React.FC = () => {
                     className={`flex items-center gap-4 p-4 rounded-[2px] cursor-pointer transition-all border ${
                       isSelected
                         ? 'bg-[#0E1520] border-[#C8FF47] shadow-[0_0_12px_rgba(212,246,132,0.1)]'
-                        : 'bg-[#0D1C2D] border-white/[0.06] hover:border-[#454839]'
+                        : 'bg-[#151E2C] border-white/[0.06] hover:border-[#454839]'
                     }`}
                   >
                     <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#0E1520]">
@@ -193,7 +193,7 @@ export const OnboardingPage: React.FC = () => {
               <h2 className="font-sans text-2xl font-bold text-[#F1F5F9] ">Meta & Biometria</h2>
               <p className="font-mono text-xs text-[#94A3B8] mt-1 uppercase tracking-widest">Defina seu marco semanal e perfil fisiológico (opcional)</p>
             </div>
-            <Card className="p-6 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
+            <Card className="p-6 bg-[#151E2C] border-white/[0.06] flex flex-col gap-4">
               <div className="flex items-center gap-2 mb-1">
                 <Target className="h-4 w-4 text-[#C8FF47]" />
                 <span className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">Exemplo: "4 treinos por semana"</span>

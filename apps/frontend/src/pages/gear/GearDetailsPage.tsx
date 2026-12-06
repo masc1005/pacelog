@@ -245,7 +245,7 @@ export const GearDetailsPage: React.FC = () => {
                     return (
                       <Card
                         key={comp.id}
-                        className="p-3 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-2"
+                        className="p-3 bg-[#151E2C] border-white/[0.06] flex flex-col gap-2"
                       >
                         <div className="flex justify-between items-start">
                           <div className="flex flex-col">

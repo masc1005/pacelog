@@ -30,7 +30,7 @@ export const PendingSyncBadge: React.FC<PendingSyncBadgeProps> = ({ onClose }) =
 
   return (
     <div
-      className="absolute right-0 top-full mt-2 w-80 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px] shadow-2xl z-50 overflow-hidden"
+      className="absolute right-0 top-full mt-2 w-80 bg-[#151E2C] border border-white/[0.06] rounded-[4px] shadow-2xl z-50 overflow-hidden"
       role="dialog"
       aria-label="Pendências de sincronização"
     >

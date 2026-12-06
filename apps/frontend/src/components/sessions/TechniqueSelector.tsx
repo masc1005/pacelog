@@ -153,7 +153,7 @@ export const TechniqueSelector: React.FC<TechniqueSelectorProps> = ({
               className={`px-2.5 py-1 rounded-[3px] font-mono text-[11px] border transition-all cursor-pointer select-none ${
                 isSelected
                   ? 'text-[#0E1520] font-bold shadow-sm'
-                  : 'bg-[#0D1C2D] text-[#CBD5E1] border-white/[0.06] hover:border-[#454839] hover:text-[#F1F5F9]'
+                  : 'bg-[#151E2C] text-[#CBD5E1] border-white/[0.06] hover:border-[#454839] hover:text-[#F1F5F9]'
               }`}
               style={
                 isSelected
@@ -201,13 +201,13 @@ export const TechniqueSelector: React.FC<TechniqueSelectorProps> = ({
           onChange={(e) => setCustomInput(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Adicionar fundamento específico (ex: Berimbolo, Esquiva Lateral)..."
-          className="flex-1 bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded-[3px] px-3 py-2 outline-none"
+          className="flex-1 bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded-[3px] px-3 py-2 outline-none"
         />
         <button
           type="button"
           onClick={handleAddCustom}
           disabled={!customInput.trim()}
-          className="inline-flex items-center gap-1 px-3 py-2 bg-[#0D1C2D] border border-white/[0.06] hover:border-[#C8FF47] text-[#F1F5F9] disabled:opacity-40 font-mono text-xs uppercase font-bold rounded-[3px] transition-colors"
+          className="inline-flex items-center gap-1 px-3 py-2 bg-[#151E2C] border border-white/[0.06] hover:border-[#C8FF47] text-[#F1F5F9] disabled:opacity-40 font-mono text-xs uppercase font-bold rounded-[3px] transition-colors"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>Adicionar</span>

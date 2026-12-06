@@ -95,7 +95,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
             placeholder="Nome da Ficha (ex: Ficha A - Superiores)"
             value={routineName}
             onChange={(e) => setRoutineName(e.target.value)}
-            className="flex-1 bg-[#0D1C2D] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2 outline-none"
+            className="flex-1 bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2 outline-none"
             autoFocus
           />
           <div className="flex gap-2">
@@ -118,7 +118,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="flex flex-col p-4 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px] col-span-2 sm:col-span-1">
+        <div className="flex flex-col p-4 bg-[#151E2C] border border-white/[0.06] rounded-[4px] col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between mb-1">
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">Duração</span>
             <span className="font-mono text-[10px] text-[#9B7BFF]">
@@ -240,7 +240,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col p-4 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px]">
+    <div className="flex flex-col p-4 bg-[#151E2C] border border-white/[0.06] rounded-[4px]">
       <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] mb-1">{label}</span>
       <span className="font-sans text-lg font-bold text-[#F1F5F9]">{value}</span>
     </div>

@@ -24,7 +24,7 @@ export const AccountSettingsSection: React.FC = () => {
       </div>
 
       {/* Cartão de Perfil da Conta */}
-      <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-xl bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#C8FF47] font-sans text-lg font-bold">
             {user?.name ? user.name.slice(0, 2).toUpperCase() : <User className="w-6 h-6" />}
@@ -50,7 +50,7 @@ export const AccountSettingsSection: React.FC = () => {
       {/* Ações de Segurança */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Alterar E-mail */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col justify-between gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#5CA9E6]/15 border border-[#5CA9E6]/30 flex items-center justify-center text-[#5CA9E6]">
               <Mail className="w-4 h-4" />
@@ -72,7 +72,7 @@ export const AccountSettingsSection: React.FC = () => {
         </Card>
 
         {/* Alterar Senha */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col justify-between gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#FFB800]/15 border border-[#FFB800]/30 flex items-center justify-center text-[#FFB800]">
               <KeyRound className="w-4 h-4" />
@@ -95,13 +95,13 @@ export const AccountSettingsSection: React.FC = () => {
       </div>
 
       {/* Zona de Perigo - Exclusão */}
-      <Card className="p-5 bg-[#0D1C2D] border border-[#FF3366]/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-5 bg-[#151E2C] border border-[#FF6B4A]/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-[#FF3366]/15 border border-[#FF3366]/30 flex items-center justify-center text-[#FF3366] shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[#FF6B4A]/15 border border-[#FF6B4A]/30 flex items-center justify-center text-[#FF6B4A] shrink-0">
             <ShieldAlert className="w-5 h-5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-sans text-sm font-bold text-[#FF3366] ">
+            <span className="font-sans text-sm font-bold text-[#FF6B4A] ">
               Excluir Conta e Histórico
             </span>
             <span className="text-xs text-[#94A3B8]">
@@ -113,7 +113,7 @@ export const AccountSettingsSection: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowDeleteModal(true)}
-          className="py-2.5 px-4 bg-[#FF3366]/10 hover:bg-[#FF3366]/20 border border-[#FF3366]/40 text-[#FF3366] font-mono text-xs uppercase font-bold tracking-wider rounded-lg transition-colors shrink-0"
+          className="py-2.5 px-4 bg-[#FF6B4A]/10 hover:bg-[#FF6B4A]/20 border border-[#FF6B4A]/40 text-[#FF6B4A] font-mono text-xs uppercase font-bold tracking-wider rounded-lg transition-colors shrink-0"
         >
           Excluir Conta
         </button>

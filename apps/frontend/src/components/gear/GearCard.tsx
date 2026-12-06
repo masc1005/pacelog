@@ -39,7 +39,7 @@ export const GearCard: React.FC<GearCardProps> = ({ gear, onEdit, onClick }) => 
 
   return (
     <Card
-      className={`p-4 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3 ${
+      className={`p-4 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3 ${
         onClick ? 'cursor-pointer hover:border-[#454839] transition-colors' : ''
       }`}
       onClick={() => onClick && onClick(gear)}

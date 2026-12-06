@@ -34,7 +34,7 @@ export const DeleteGoalModal: React.FC<DeleteGoalModalProps> = ({ goal, onClose,
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200"
     >
-      <Card className="max-w-md w-full p-6 bg-[#0D1C2D] border-red-500/30 shadow-2xl flex flex-col gap-4">
+      <Card className="max-w-md w-full p-6 bg-[#151E2C] border-red-500/30 shadow-2xl flex flex-col gap-4">
         <div className="flex items-center gap-3 text-red-400">
           <div className="p-2 bg-red-500/10 rounded-[4px] border border-red-500/20">
             <AlertTriangle className="w-6 h-6" />

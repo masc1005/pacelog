@@ -328,7 +328,7 @@ export const EditSessionPage: React.FC = () => {
       {/* STEP 1: Foundation */}
       {step === 1 && (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4">
-          <Card className="p-6 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-5">
+          <Card className="p-6 bg-[#151E2C] border-white/[0.06] flex flex-col gap-5">
             <div className="flex flex-col gap-2">
               <label htmlFor="select-edit-sport-key" className="block font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
                 Modalidade
@@ -344,7 +344,7 @@ export const EditSessionPage: React.FC = () => {
                   className="w-full pl-11 pr-10 py-3 bg-[#0E1520] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none transition-colors appearance-none cursor-pointer hover:border-[#454839]"
                 >
                   {SPORT_KEYS.map((key) => (
-                    <option key={key} value={key} className="bg-[#0D1C2D] text-[#F1F5F9] py-2">
+                    <option key={key} value={key} className="bg-[#151E2C] text-[#F1F5F9] py-2">
                       {sportMeta[key].name}
                     </option>
                   ))}
@@ -382,7 +382,7 @@ export const EditSessionPage: React.FC = () => {
       {/* STEP 2: Dynamic Metrics */}
       {step === 2 && (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4">
-          <Card className="p-6 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
+          <Card className="p-6 bg-[#151E2C] border-white/[0.06] flex flex-col gap-4">
             <div className="flex items-center gap-2 mb-2">
               {React.createElement(sportMeta[sportKey as SportKey].icon, { className: "h-5 w-5", style: { color: sportMeta[sportKey as SportKey].color } })}
               <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
@@ -520,7 +520,7 @@ export const EditSessionPage: React.FC = () => {
                     Tipo de Pedal
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#151E2C] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.cyclingType || 'road'}
                     onChange={e => setMetrics({...metrics, cyclingType: e.target.value})}
                   >
@@ -599,7 +599,7 @@ export const EditSessionPage: React.FC = () => {
                     Tipo de Treino
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#151E2C] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.trainingType || 'technique'}
                     onChange={e => setMetrics({...metrics, trainingType: e.target.value})}
                   >
@@ -616,7 +616,7 @@ export const EditSessionPage: React.FC = () => {
                     Estilo / Vestimenta
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#151E2C] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.gi === false ? 'no_gi' : 'gi'}
                     onChange={e => setMetrics({...metrics, gi: e.target.value === 'gi', gearId: null})}
                   >
@@ -671,7 +671,7 @@ export const EditSessionPage: React.FC = () => {
                     Faixa
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#151E2C] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.beltRank || 'white'}
                     onChange={e => setMetrics({...metrics, beltRank: e.target.value})}
                   >
@@ -688,7 +688,7 @@ export const EditSessionPage: React.FC = () => {
                     Grau na Faixa
                   </label>
                   <select
-                    className="input-precision py-2 text-sm bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
+                    className="input-precision py-2 text-sm bg-[#151E2C] border border-white/[0.06] text-[#F1F5F9] rounded px-3"
                     value={metrics.beltDegree ?? 0}
                     onChange={e => setMetrics({...metrics, beltDegree: Number(e.target.value)})}
                   >
@@ -1174,7 +1174,7 @@ export const EditSessionPage: React.FC = () => {
       {/* STEP 3: RPE and Notes */}
       {step === 3 && (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4">
-          <Card className="p-6 bg-[#0D1C2D] border-white/[0.06]">
+          <Card className="p-6 bg-[#151E2C] border-white/[0.06]">
             <RpeSelector
               rpe={rpe}
               onChangeRpe={setRpe}

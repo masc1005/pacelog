@@ -45,7 +45,7 @@ export const GoalCelebrateModal: React.FC<GoalCelebrateModalProps> = ({ goal, on
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-300"
     >
-      <Card className="max-w-md w-full p-6 bg-[#0D1C2D] border-[#C8FF47]/40 shadow-[0_0_50px_rgba(212,246,132,0.15)] flex flex-col items-center text-center gap-5 relative animate-in zoom-in-95 duration-300">
+      <Card className="max-w-md w-full p-6 bg-[#151E2C] border-[#C8FF47]/40 shadow-[0_0_50px_rgba(212,246,132,0.15)] flex flex-col items-center text-center gap-5 relative animate-in zoom-in-95 duration-300">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-[#94A3B8] hover:text-[#F1F5F9] transition-colors p-1"

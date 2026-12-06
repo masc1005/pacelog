@@ -605,7 +605,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 placeholder="Ex: 82.5"
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
-                className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
+                className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
               />
             </div>
 
@@ -636,7 +636,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 placeholder="Ex: 178"
                 value={heightCm}
                 onChange={(e) => setHeightCm(e.target.value)}
-                className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
+                className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
               />
             </div>
 
@@ -662,7 +662,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 required
                 value={biologicalSex}
                 onChange={(e) => setBiologicalSex(e.target.value as BiologicalSex | '')}
-                className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded px-2.5 py-2 outline-none"
+                className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded px-2.5 py-2 outline-none"
               >
                 <option value="">Selecione…</option>
                 <option value="male">Masculino</option>
@@ -699,7 +699,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                   setAge(e.target.value);
                   setBirthDate('');
                 }}
-                className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
+                className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-2 outline-none"
               />
             </div>
           </div>
@@ -809,10 +809,10 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                       <img
                         src={photo.previewUrl}
                         alt={label}
-                        className="w-16 h-20 object-cover rounded border border-[#C8FF47]/40 shrink-0 bg-[#0D1C2D]"
+                        className="w-16 h-20 object-cover rounded border border-[#C8FF47]/40 shrink-0 bg-[#151E2C]"
                       />
                     ) : (
-                      <div className="w-16 h-20 rounded border border-white/[0.06] bg-[#0D1C2D] flex flex-col items-center justify-center shrink-0">
+                      <div className="w-16 h-20 rounded border border-white/[0.06] bg-[#151E2C] flex flex-col items-center justify-center shrink-0">
                         <span className="font-mono text-[10px] text-[#94A3B8] font-bold">
                           0{index + 1}
                         </span>
@@ -857,7 +857,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                           </span>
                         )}
 
-                        <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#0D1C2D] border border-white/[0.06] hover:border-[#9B7BFF] text-[#F1F5F9] font-mono text-[10px] uppercase cursor-pointer transition-colors shrink-0">
+                        <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#151E2C] border border-white/[0.06] hover:border-[#9B7BFF] text-[#F1F5F9] font-mono text-[10px] uppercase cursor-pointer transition-colors shrink-0">
                           <Camera className="h-3 w-3 text-[#9B7BFF]" />
                           <span>
                             {isCompressing
@@ -1109,7 +1109,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                     <p className="text-xs text-[#CBD5E1] leading-relaxed">
                       {pb.muscularAnalysis}
                     </p>
-                    <div className="p-2 rounded bg-[#0D1C2D] border border-[#5CA9E6]/30 text-[11px] text-[#F1F5F9] leading-snug">
+                    <div className="p-2 rounded bg-[#151E2C] border border-[#5CA9E6]/30 text-[11px] text-[#F1F5F9] leading-snug">
                       <strong className="font-mono text-[9px] uppercase text-[#5CA9E6] mr-1.5">
                         Dica Técnica:
                       </strong>

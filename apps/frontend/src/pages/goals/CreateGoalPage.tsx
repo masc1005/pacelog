@@ -284,7 +284,7 @@ export const CreateGoalPage: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* 1. Seleção de Modalidade / Escopo */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
           <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider font-bold">
             1. Modalidade Esportiva
           </label>
@@ -329,7 +329,7 @@ export const CreateGoalPage: React.FC = () => {
         </Card>
 
         {/* 2. Seleção de Métrica Compatível */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
           <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider font-bold">
             2. Métrica de Desempenho
           </label>
@@ -363,7 +363,7 @@ export const CreateGoalPage: React.FC = () => {
         </Card>
 
         {/* 3. Valor Alvo e Período */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-4">
           <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider font-bold">
             3. Alvo e Janela Temporal
           </label>
@@ -451,7 +451,7 @@ export const CreateGoalPage: React.FC = () => {
         </Card>
 
         {/* 4. Resumo e Personalização */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-4">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#C8FF47]" />
             <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-wider font-bold">

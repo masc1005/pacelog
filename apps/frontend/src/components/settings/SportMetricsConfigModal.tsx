@@ -74,7 +74,7 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-[#0D1C2D] border border-white/[0.06] p-6 rounded-xl max-w-lg w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)] max-h-[85vh]">
+      <div className="bg-[#151E2C] border border-white/[0.06] p-6 rounded-xl max-w-lg w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)] max-h-[85vh]">
         <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2.5">
             <div
@@ -115,7 +115,7 @@ export const SportMetricsConfigModal: React.FC<SportMetricsConfigModalProps> = (
               className={`p-3 rounded-lg border flex items-center justify-between gap-3 transition-colors ${
                 metric.visible
                   ? 'bg-[#0E1520] border-white/[0.06]'
-                  : 'bg-[#0D1C2D]/50 border-white/[0.06]/50 opacity-60'
+                  : 'bg-[#151E2C]/50 border-white/[0.06]/50 opacity-60'
               }`}
             >
               <div className="flex items-center gap-3">
