@@ -14,7 +14,7 @@ export const EmptyGoals: React.FC<EmptyGoalsProps> = ({ variant, onResetFilters 
 
   if (variant === 'no-results') {
     return (
-      <Card className="p-12 flex flex-col items-center justify-center gap-3 border-dashed border-white/[0.06] bg-[#0D1C2D]/50 text-center">
+      <Card className="p-12 flex flex-col items-center justify-center gap-3 border-dashed border-white/[0.06] bg-[#151E2C]/50 text-center">
         <div className="w-12 h-12 rounded-full bg-[#0E1520] flex items-center justify-center text-[#94A3B8] border border-white/[0.06]">
           <FilterX className="w-6 h-6" />
         </div>
@@ -36,7 +36,7 @@ export const EmptyGoals: React.FC<EmptyGoalsProps> = ({ variant, onResetFilters 
   }
 
   return (
-    <Card className="p-12 flex flex-col items-center justify-center gap-4 border-dashed border-white/[0.06] bg-[#0D1C2D]/50 text-center">
+    <Card className="p-12 flex flex-col items-center justify-center gap-4 border-dashed border-white/[0.06] bg-[#151E2C]/50 text-center">
       <div className="w-14 h-14 rounded-full bg-[#C8FF47]/10 border border-[#C8FF47]/30 flex items-center justify-center text-[#C8FF47]">
         <Target className="w-7 h-7" />
       </div>

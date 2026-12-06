@@ -22,7 +22,7 @@ const PRESET_COLORS = [
   '#00F0FF',
   '#39FF14',
   '#FFB800',
-  '#FF3366',
+  '#FF6B4A',
   '#9B7BFF',
   '#38BDF8',
   '#10B981',
@@ -62,7 +62,7 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-[#0D1C2D] border border-white/[0.06] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
+      <div className="bg-[#151E2C] border border-white/[0.06] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
         <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2.5">
             <div

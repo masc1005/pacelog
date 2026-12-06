@@ -144,7 +144,7 @@ export const GearForm: React.FC<GearFormProps> = ({
   };
 
   return (
-    <Card className="p-6 bg-[#0D1C2D] border-white/[0.06]">
+    <Card className="p-6 bg-[#151E2C] border-white/[0.06]">
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* Seleção de Categoria (apenas na criação) */}
         {!initialData && (
@@ -336,7 +336,7 @@ export const GearForm: React.FC<GearFormProps> = ({
               {components.map((comp, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 bg-[#0D1C2D] border border-white/[0.06] rounded"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 bg-[#151E2C] border border-white/[0.06] rounded"
                 >
                   <div className="sm:col-span-5">
                     <input

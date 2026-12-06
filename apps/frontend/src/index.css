@@ -62,16 +62,15 @@
   font-variation-settings: 'FILL' 1;
 }
 
-/* Ambient Path Line */
+/* Subtle Ambient Glow (replaces diagonal line cutting across headings) */
 .path-line {
   position: absolute;
-  top: 20%;
-  left: -10%;
-  width: 120%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent 0%, #c8ff47 20%, #c8ff47 80%, transparent 100%);
-  opacity: 0.25;
-  transform: rotate(-5deg);
+  top: -120px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, 100vw);
+  height: 240px;
+  background: radial-gradient(ellipse at center, rgba(200, 255, 71, 0.08) 0%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -186,36 +185,38 @@ select option:checked {
   color: #ffffff;
 }
 
-/* Precision Inputs */
-.input-precision,
-.tactile-input {
-  background: #151e2c;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-  padding: 8px 12px;
-  color: #f1f5f9;
-  font-family: var(--font-mono);
-  transition: border-color 0.2s, background-color 0.2s;
-}
+/* Precision Inputs inside @layer components so Tailwind padding utilities (pl-10, pr-10) win */
+@layer components {
+  .input-precision,
+  .tactile-input {
+    background: #151e2c;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 10px 14px;
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+    transition: border-color 0.2s, background-color 0.2s;
+  }
 
-select.input-precision {
-  background-color: #151e2c;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-  padding: 8px 12px;
-}
+  select.input-precision {
+    background-color: #151e2c;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
 
-.input-precision:focus,
-.tactile-input:focus {
-  outline: none;
-  box-shadow: none;
-  border-color: rgba(200, 255, 71, 0.55);
-  background-color: #1c2738;
-}
+  .input-precision:focus,
+  .tactile-input:focus {
+    outline: none;
+    box-shadow: none;
+    border-color: rgba(200, 255, 71, 0.55);
+    background-color: #1c2738;
+  }
 
-.input-precision.error,
-.tactile-input.error {
-  border-color: #ff6b4a;
+  .input-precision.error,
+  .tactile-input.error {
+    border-color: #ff6b4a;
+  }
 }
 
 /* Single Primary CTA (#C8FF47) */

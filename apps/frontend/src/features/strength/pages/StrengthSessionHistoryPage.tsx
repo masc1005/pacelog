@@ -57,7 +57,7 @@ export const StrengthSessionHistoryPage: React.FC = () => {
           {sessions.map((session) => (
             <button
               key={session.id}
-              className="flex flex-col text-left p-4 bg-[#0D1C2D] border border-white/[0.06] hover:border-[#38BDF8] rounded-[4px] transition-colors group"
+              className="flex flex-col text-left p-4 bg-[#151E2C] border border-white/[0.06] hover:border-[#38BDF8] rounded-[4px] transition-colors group"
               onClick={() => navigate(`/strength/sessions/${session.id}`)}
             >
               <div className="flex items-center justify-between w-full mb-3">

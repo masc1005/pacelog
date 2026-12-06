@@ -423,7 +423,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               type="datetime-local"
               value={finishStartedAt}
               onChange={(e) => setFinishStartedAt(e.target.value)}
-              className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-mono text-xs rounded px-2.5 py-2 outline-none"
+              className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-mono text-xs rounded px-2.5 py-2 outline-none"
             />
           </div>
 
@@ -449,7 +449,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
                 onChange={(e) =>
                   setFinishDurationMinutes(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))
                 }
-                className="w-24 bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-1.5 outline-none"
+                className="w-24 bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm font-bold rounded px-2.5 py-1.5 outline-none"
               />
               <span className="font-mono text-xs text-[#94A3B8]">minutos</span>
             </div>

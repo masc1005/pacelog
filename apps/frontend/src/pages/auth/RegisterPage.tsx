@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { User, Mail, Lock, AlertCircle, ShieldCheck } from 'lucide-react';
+import { User, Mail, Lock, AlertCircle, ShieldCheck, ArrowLeft } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {
   const { signUp } = useAuth();
@@ -27,12 +26,12 @@ export const RegisterPage: React.FC = () => {
     }
 
     if (!email.trim() || !password) {
-      setError('Preencha e-mail e chave de acesso.');
+      setError('Preencha e-mail e senha.');
       return;
     }
 
     if (password.length < 8) {
-      setError('A chave de acesso deve conter ao menos 8 caracteres.');
+      setError('A senha deve conter ao menos 8 caracteres.');
       return;
     }
 
@@ -47,7 +46,7 @@ export const RegisterPage: React.FC = () => {
       if (res.error) {
         setError(res.error);
       } else {
-        navigate('/', { replace: true });
+        navigate('/onboarding', { replace: true });
       }
     } catch {
       setError('Erro de conexão ao criar sua conta. Verifique sua rede e tente novamente.');
@@ -57,57 +56,45 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col justify-center items-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
-      {/* Ambient Path Line from Stitch */}
+    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col justify-center items-center p-4 sm:p-6 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] relative overflow-hidden font-sans">
       <div className="path-line pointer-events-none" />
 
-      <main className="w-full max-w-md relative z-10 flex flex-col gap-6">
-        {/* Header Navigation & Step indicator from Stitch */}
-        <header className="flex items-center justify-between z-10 w-full mb-2">
+      <main className="w-full max-w-md relative z-10 flex flex-col gap-5">
+        <header className="flex items-center justify-between w-full">
           <Link
             to="/login"
-            className="text-[#F1F5F9] hover:text-[#C8FF47] transition-colors flex items-center gap-1 text-xs font-mono"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] transition-colors"
           >
-            ← Voltar
+            <ArrowLeft className="h-4 w-4" />
+            Entrar
           </Link>
-          <div className="font-mono text-[11px] text-[#CBD5E1] flex items-center gap-2">
-            <span className="w-1.5 h-1.5 bg-[#C8FF47] rounded-full animate-pulse"></span>
-            COMEÇO / 01
-          </div>
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#94A3B8]">
+            PACELOG · NOVO ATLETA
+          </span>
         </header>
 
-        {/* Title Section matching Stitch Criar Registro */}
-        <section className="text-center sm:text-left">
-          <span className="font-mono text-[11px] text-[#94A3B8] uppercase mb-1 block tracking-widest">
-            REGISTRO_NOVO
-          </span>
-          <h1 className="font-sans text-4xl sm:text-5xl font-bold text-[#F1F5F9] leading-tight lowercase">
-            comece a<br />deixar rastros
+        <section className="space-y-1">
+          <h1 className="font-sans text-2xl sm:text-3xl font-bold text-[#F1F5F9] tracking-tight">
+            Crie sua conta de atleta
           </h1>
-          <p className="font-sans text-xs text-[#CBD5E1] mt-2 lowercase">
-            crie sua conta de atleta e centralize seus 5 esportes.
+          <p className="font-sans text-xs sm:text-sm text-[#94A3B8]">
+            Em seguida vamos calibrar seus esportes e montar sua Árvore de Talentos.
           </p>
         </section>
 
-        {/* Form Module with Corner Ticks */}
-        <Card
-          variant="module"
-          cornerTagTopLeft="NOVO_ATLETA"
-          cornerTagBottomRight="SYNC:ON"
-          className="p-6 sm:p-8 bg-[#0E1520]"
-        >
+        <div className="rounded-2xl bg-[#0E1520] border border-white/[0.06] p-5 sm:p-7">
           {error && (
-            <div className="mb-6 p-3 rounded-[2px] bg-[#FF6B4A]/10 border border-[#FF6B4A]/30 text-[#FF6B4A] text-xs font-mono flex items-start gap-2.5 animate-fadeIn">
+            <div className="mb-5 p-3 rounded-xl bg-[#FF6B4A]/10 border border-[#FF6B4A]/25 text-[#FF6B4A] text-xs font-sans flex items-start gap-2.5">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-5 py-2">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <Input
               id="register-name"
-              label="Nome do Atleta"
-              placeholder="Ex: Leoni Mascarenhas"
+              label="Nome ou apelido"
+              placeholder="Ex: Leoni"
               autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -118,7 +105,7 @@ export const RegisterPage: React.FC = () => {
 
             <Input
               id="register-email"
-              label="Email de Acesso"
+              label="E-mail"
               type="email"
               placeholder="atleta@pacelog.app"
               autoComplete="email"
@@ -131,7 +118,7 @@ export const RegisterPage: React.FC = () => {
 
             <Input
               id="register-password"
-              label="Chave de Segurança (Min. 8 dígitos)"
+              label="Senha (mín. 8 caracteres)"
               isPassword
               placeholder="••••••••"
               autoComplete="new-password"
@@ -144,7 +131,7 @@ export const RegisterPage: React.FC = () => {
 
             <Input
               id="register-confirm-password"
-              label="Confirmar Chave de Segurança"
+              label="Confirmar senha"
               isPassword
               placeholder="••••••••"
               autoComplete="new-password"
@@ -157,33 +144,28 @@ export const RegisterPage: React.FC = () => {
 
             <Button
               type="submit"
-              variant="tactile"
+              variant="primary"
               size="lg"
               isLoading={isLoading}
-              className="w-full mt-3 font-sans "
+              className="w-full mt-2"
             >
-              CRIAR CONTA & ENTRAR
+              Criar conta e calibrar perfil
             </Button>
           </form>
-        </Card>
+        </div>
 
-        {/* Footer Link to Login matching Stitch */}
-        <footer className="text-center pt-2">
-          <Link
-            to="/login"
-            className="font-mono text-xs text-[#94A3B8] hover:text-[#C8FF47] transition-colors uppercase tracking-widest inline-flex items-center gap-1.5"
-          >
-            já tem registro?{' '}
-            <span className="text-[#C8FF47] border-b border-[#C8FF47]/40 pb-0.5 font-bold">
-              autenticar sessão
-            </span>
-          </Link>
+        <footer className="text-center">
+          <p className="text-xs text-[#94A3B8]">
+            Já tem conta?{' '}
+            <Link to="/login" className="text-[#C8FF47] hover:underline font-semibold">
+              Fazer login
+            </Link>
+          </p>
         </footer>
 
-        {/* Security badge footer */}
-        <div className="flex items-center justify-center gap-2 mt-4 text-[10px] font-mono text-[#94A3B8]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#C8FF47]" />
-          <span>Isolamento multi-tenant & conformidade estrita LGPD</span>
+        <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#64748B]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#34D399] shrink-0" />
+          <span>Conformidade LGPD e dados isolados por atleta</span>
         </div>
       </main>
     </div>

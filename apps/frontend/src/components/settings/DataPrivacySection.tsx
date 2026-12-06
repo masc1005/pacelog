@@ -25,7 +25,7 @@ export const DataPrivacySection: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Exportar Dados */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col justify-between gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-[#38BDF8]/15 border border-[#38BDF8]/30 flex items-center justify-center text-[#38BDF8]">
               <Download className="w-5 h-5" />
@@ -49,7 +49,7 @@ export const DataPrivacySection: React.FC = () => {
         </Card>
 
         {/* Importar / Restaurar Backup */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col justify-between gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-[#C8FF47]/15 border border-[#C8FF47]/30 flex items-center justify-center text-[#C8FF47]">
               <UploadCloud className="w-5 h-5" />
@@ -75,7 +75,7 @@ export const DataPrivacySection: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Limpar Armazenamento Local */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col justify-between gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-[#FFB800]/15 border border-[#FFB800]/30 flex items-center justify-center text-[#FFB800]">
               <HardDrive className="w-5 h-5" />
@@ -99,13 +99,13 @@ export const DataPrivacySection: React.FC = () => {
         </Card>
 
         {/* Excluir Conta e Dados */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col justify-between gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#FF3366]/15 border border-[#FF3366]/30 flex items-center justify-center text-[#FF3366]">
+            <div className="w-10 h-10 rounded-lg bg-[#FF6B4A]/15 border border-[#FF6B4A]/30 flex items-center justify-center text-[#FF6B4A]">
               <Trash2 className="w-5 h-5" />
             </div>
             <div className="flex flex-col">
-              <span className="font-sans text-sm font-bold text-[#FF3366] ">
+              <span className="font-sans text-sm font-bold text-[#FF6B4A] ">
                 Excluir Todos os Dados
               </span>
               <span className="text-xs text-[#94A3B8]">
@@ -116,7 +116,7 @@ export const DataPrivacySection: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowDeleteAccountModal(true)}
-            className="w-full py-2 px-3 bg-[#FF3366]/10 hover:bg-[#FF3366]/20 border border-[#FF3366]/30 text-[#FF3366] font-mono text-xs uppercase font-bold tracking-wider rounded-lg transition-colors"
+            className="w-full py-2 px-3 bg-[#FF6B4A]/10 hover:bg-[#FF6B4A]/20 border border-[#FF6B4A]/30 text-[#FF6B4A] font-mono text-xs uppercase font-bold tracking-wider rounded-lg transition-colors"
           >
             Excluir Conta
           </button>

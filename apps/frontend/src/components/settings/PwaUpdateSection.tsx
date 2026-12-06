@@ -63,7 +63,7 @@ export const PwaUpdateSection: React.FC = () => {
         </Card>
       )}
 
-      <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
+      <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-[#C8FF47]/15 border border-[#C8FF47]/30 flex items-center justify-center text-[#C8FF47]">

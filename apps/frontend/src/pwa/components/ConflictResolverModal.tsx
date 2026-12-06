@@ -36,7 +36,7 @@ export const ConflictResolverModal: React.FC = () => {
       aria-labelledby="conflict-title"
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
     >
-      <div className="w-full max-w-md bg-[#0D1C2D] border border-yellow-500/30 rounded-[4px] shadow-2xl flex flex-col gap-0 overflow-hidden">
+      <div className="w-full max-w-md bg-[#151E2C] border border-yellow-500/30 rounded-[4px] shadow-2xl flex flex-col gap-0 overflow-hidden">
         {/* Header */}
         <div className="flex items-start gap-3 px-5 py-4 border-b border-white/[0.06]">
           <AlertTriangle className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" aria-hidden="true" />

@@ -62,7 +62,7 @@ export const EditGoalModal: React.FC<EditGoalModalProps> = ({ goal, onClose, onS
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200"
     >
-      <Card className="max-w-lg w-full p-6 bg-[#0D1C2D] border-white/[0.06] shadow-2xl flex flex-col gap-5 relative">
+      <Card className="max-w-lg w-full p-6 bg-[#151E2C] border-white/[0.06] shadow-2xl flex flex-col gap-5 relative">
         <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2">
             <Edit3 className="w-5 h-5 text-[#5CA9E6]" />

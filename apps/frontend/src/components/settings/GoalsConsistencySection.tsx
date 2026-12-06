@@ -24,7 +24,7 @@ export const GoalsConsistencySection: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Meta Semanal de Volume */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-[#F1F5F9]">
               <Target className="w-4 h-4 text-[#C8FF47]" />
@@ -60,7 +60,7 @@ export const GoalsConsistencySection: React.FC = () => {
         </Card>
 
         {/* Tolerância da Sequência (Streak Grace Days) */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-[#F1F5F9]">
               <Flame className="w-4 h-4 text-[#FF6B35]" />
@@ -95,7 +95,7 @@ export const GoalsConsistencySection: React.FC = () => {
       </div>
 
       {/* Resumo Semanal (Weekly Digest) */}
-      <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex items-center justify-between gap-4">
+      <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#38BDF8]">
             <Newspaper className="w-5 h-5" />

@@ -61,7 +61,7 @@ export const ForgotPasswordPage: React.FC = () => {
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-5">
               {error && (
-                <div className="bg-[#2B0D0D] border border-[#FF6B4A]/30 rounded-[2px] p-3 text-[#FF6B4A] font-mono text-xs">
+                <div className="bg-[#FF6B4A]/10 border border-[#FF6B4A]/30 rounded-[2px] p-3 text-[#FF6B4A] font-mono text-xs">
                   {error}
                 </div>
               )}

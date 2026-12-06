@@ -97,7 +97,7 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
 
   return (
     <div
-      className="flex flex-col bg-[#0D1C2D] border border-white/[0.06] rounded-xl w-full max-w-lg max-h-[82vh] shadow-[0_0_50px_rgba(0,0,0,0.6)] overflow-hidden"
+      className="flex flex-col bg-[#151E2C] border border-white/[0.06] rounded-xl w-full max-w-lg max-h-[82vh] shadow-[0_0_50px_rgba(0,0,0,0.6)] overflow-hidden"
       role="dialog"
       aria-label="Adicionar exercício"
       aria-modal="true"
@@ -151,7 +151,7 @@ export const ExerciseSearch: React.FC<ExerciseSearchProps> = ({
 
       {/* Filtros por grupo muscular */}
       <div
-        className="flex items-center gap-1.5 px-4 py-3 overflow-x-auto border-b border-white/[0.06] bg-[#0D1C2D] scrollbar-none"
+        className="flex items-center gap-1.5 px-4 py-3 overflow-x-auto border-b border-white/[0.06] bg-[#151E2C] scrollbar-none"
         role="group"
         aria-label="Filtrar por grupo muscular"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}

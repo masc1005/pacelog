@@ -35,7 +35,7 @@ export const UnitSettingsSection: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Unidade de Distância */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
           <div className="flex items-center gap-2 text-[#F1F5F9]">
             <Ruler className="w-4 h-4 text-[#38BDF8]" />
             <span className="font-mono text-xs uppercase font-bold tracking-wider">
@@ -62,7 +62,7 @@ export const UnitSettingsSection: React.FC = () => {
         </Card>
 
         {/* Unidade de Peso */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
           <div className="flex items-center gap-2 text-[#F1F5F9]">
             <Scale className="w-4 h-4 text-[#9B7BFF]" />
             <span className="font-mono text-xs uppercase font-bold tracking-wider">
@@ -89,7 +89,7 @@ export const UnitSettingsSection: React.FC = () => {
         </Card>
 
         {/* Formato de Hora */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
           <div className="flex items-center gap-2 text-[#F1F5F9]">
             <Clock className="w-4 h-4 text-[#C8FF47]" />
             <span className="font-mono text-xs uppercase font-bold tracking-wider">
@@ -116,7 +116,7 @@ export const UnitSettingsSection: React.FC = () => {
         </Card>
 
         {/* Fuso Horário */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
           <div className="flex items-center gap-2 text-[#F1F5F9]">
             <Globe className="w-4 h-4 text-[#FFB800]" />
             <span className="font-mono text-xs uppercase font-bold tracking-wider">
@@ -147,25 +147,25 @@ export const UnitSettingsSection: React.FC = () => {
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-          <div className="flex flex-col bg-[#0D1C2D] p-3 rounded border border-white/[0.06]">
+          <div className="flex flex-col bg-[#151E2C] p-3 rounded border border-white/[0.06]">
             <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Distância</span>
             <span className="font-sans text-base font-bold text-[#38BDF8]">
               {formatDistance(10)}
             </span>
           </div>
-          <div className="flex flex-col bg-[#0D1C2D] p-3 rounded border border-white/[0.06]">
+          <div className="flex flex-col bg-[#151E2C] p-3 rounded border border-white/[0.06]">
             <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Velocidade</span>
             <span className="font-sans text-base font-bold text-[#10B981]">
               {formatSpeed(24.5)}
             </span>
           </div>
-          <div className="flex flex-col bg-[#0D1C2D] p-3 rounded border border-white/[0.06]">
+          <div className="flex flex-col bg-[#151E2C] p-3 rounded border border-white/[0.06]">
             <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Carga Total</span>
             <span className="font-sans text-base font-bold text-[#9B7BFF]">
               {formatWeight(80)}
             </span>
           </div>
-          <div className="flex flex-col bg-[#0D1C2D] p-3 rounded border border-white/[0.06]">
+          <div className="flex flex-col bg-[#151E2C] p-3 rounded border border-white/[0.06]">
             <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Horário</span>
             <span className="font-sans text-base font-bold text-[#C8FF47]">
               {settings.timeFormat === '12h' ? '08:30 PM' : '20:30'}

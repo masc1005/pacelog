@@ -171,7 +171,7 @@ export const SessionDetailPage: React.FC = () => {
       </div>
 
       {/* Hero section */}
-      <Card variant="watch" className="p-6 bg-[#0D1C2D] border-white/[0.06] flex items-center gap-5">
+      <Card variant="watch" className="p-6 bg-[#151E2C] border-white/[0.06] flex items-center gap-5">
         <div className="w-16 h-16 rounded-[2px] bg-[#0E1520] border border-white/[0.06] flex items-center justify-center">
           <Icon className="h-8 w-8" style={{ color: meta.color }} />
         </div>
@@ -202,7 +202,7 @@ export const SessionDetailPage: React.FC = () => {
       </div>
 
       {/* AI Coach Insight */}
-      <Card className="p-5 border-white/[0.06] bg-gradient-to-br from-[#0D1C2D] to-[#0A1624] relative overflow-hidden">
+      <Card className="p-5 border-white/[0.06] bg-gradient-to-br from-[#151E2C] to-[#0A1624] relative overflow-hidden">
         <div className="absolute top-0 right-0 p-4 opacity-10">
           <Sparkles className="h-24 w-24 text-[#9B7BFF]" />
         </div>
@@ -263,7 +263,7 @@ export const SessionDetailPage: React.FC = () => {
 
       {/* Sport Specific Metrics */}
       {session.metrics && Object.keys(session.metrics).length > 0 && (
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06]">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06]">
           <h2 className="font-mono text-[10px] text-[#CBD5E1] uppercase tracking-widest mb-4">Dados de Campo</h2>
           <div className="grid grid-cols-2 gap-3">
             {session.sportKey === 'running' && <>
@@ -718,7 +718,7 @@ export const SessionDetailPage: React.FC = () => {
 
       {/* Notes */}
       {session.notes && (
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06]">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06]">
           <h2 className="font-mono text-[10px] text-[#CBD5E1] uppercase tracking-widest mb-3">Notas Táticas</h2>
           <p className="text-sm text-[#CBD5E1] leading-relaxed">{session.notes}</p>
         </Card>

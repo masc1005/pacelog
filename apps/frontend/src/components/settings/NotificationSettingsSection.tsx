@@ -59,7 +59,7 @@ export const NotificationSettingsSection: React.FC = () => {
       </div>
 
       {/* Permissão do Navegador */}
-      <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex items-center justify-between gap-4">
+      <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#C8FF47]">
             {browserPermission === 'granted' ? (
@@ -94,7 +94,7 @@ export const NotificationSettingsSection: React.FC = () => {
       {/* Toggles de Notificação */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Toggle Geral */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex items-center justify-between gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#38BDF8]">
               <Bell className="w-4 h-4" />
@@ -125,7 +125,7 @@ export const NotificationSettingsSection: React.FC = () => {
         </Card>
 
         {/* Toggle de Conquistas e PRs */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex items-center justify-between gap-4">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#FFB800]">
               <Trophy className="w-4 h-4" />
@@ -182,7 +182,7 @@ export const NotificationSettingsSection: React.FC = () => {
         </div>
 
         {settings.trainingReminders.length === 0 ? (
-          <Card className="p-6 bg-[#0D1C2D] border border-dashed border-white/[0.06] flex flex-col items-center justify-center gap-1 text-center">
+          <Card className="p-6 bg-[#151E2C] border border-dashed border-white/[0.06] flex flex-col items-center justify-center gap-1 text-center">
             <span className="font-mono text-xs text-[#94A3B8] uppercase">
               Nenhum lembrete configurado
             </span>
@@ -195,7 +195,7 @@ export const NotificationSettingsSection: React.FC = () => {
             {settings.trainingReminders.map((rem) => (
               <Card
                 key={rem.id}
-                className="p-4 bg-[#0D1C2D] border-white/[0.06] flex items-center justify-between gap-3"
+                className="p-4 bg-[#151E2C] border-white/[0.06] flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3">
                   <div className="px-2.5 h-10 rounded-lg bg-[#0E1520] border border-white/[0.06] flex flex-col items-center justify-center font-mono shrink-0">

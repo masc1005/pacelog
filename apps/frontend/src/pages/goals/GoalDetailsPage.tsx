@@ -235,7 +235,7 @@ export const GoalDetailsPage: React.FC = () => {
 
       {/* Grid de Métricas Principais */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card className="p-4 bg-[#0D1C2D] border-white/[0.06] flex flex-col items-center text-center gap-1">
+        <Card className="p-4 bg-[#151E2C] border-white/[0.06] flex flex-col items-center text-center gap-1">
           <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-wider">
             Atual
           </span>
@@ -247,7 +247,7 @@ export const GoalDetailsPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="p-4 bg-[#0D1C2D] border-white/[0.06] flex flex-col items-center text-center gap-1">
+        <Card className="p-4 bg-[#151E2C] border-white/[0.06] flex flex-col items-center text-center gap-1">
           <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-wider">
             Alvo
           </span>
@@ -259,7 +259,7 @@ export const GoalDetailsPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="p-4 bg-[#0D1C2D] border-white/[0.06] flex flex-col items-center text-center gap-1">
+        <Card className="p-4 bg-[#151E2C] border-white/[0.06] flex flex-col items-center text-center gap-1">
           <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-wider">
             Falta
           </span>
@@ -271,7 +271,7 @@ export const GoalDetailsPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="p-4 bg-[#0D1C2D] border-white/[0.06] flex flex-col items-center text-center gap-1">
+        <Card className="p-4 bg-[#151E2C] border-white/[0.06] flex flex-col items-center text-center gap-1">
           <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-wider">
             Janela
           </span>
@@ -285,7 +285,7 @@ export const GoalDetailsPage: React.FC = () => {
       {goal.deadline && (
         <Card className="p-4 bg-[#0E1520] border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-[#0D1C2D] rounded-[4px] border border-white/[0.06] text-[#38BDF8]">
+            <div className="p-2 bg-[#151E2C] rounded-[4px] border border-white/[0.06] text-[#38BDF8]">
               <Calendar className="w-5 h-5" />
             </div>
             <div className="flex flex-col">
@@ -304,7 +304,7 @@ export const GoalDetailsPage: React.FC = () => {
           </div>
 
           {goal.requiredPacePerWeek && !isCompleted && (
-            <div className="flex items-center gap-2 bg-[#0D1C2D] px-3.5 py-2 rounded-[4px] border border-[#38BDF8]/30">
+            <div className="flex items-center gap-2 bg-[#151E2C] px-3.5 py-2 rounded-[4px] border border-[#38BDF8]/30">
               <TrendingUp className="w-4 h-4 text-[#38BDF8]" />
               <div className="flex flex-col">
                 <span className="font-mono text-[9px] text-[#94A3B8] uppercase">
@@ -331,7 +331,7 @@ export const GoalDetailsPage: React.FC = () => {
         </div>
 
         {(!goal.contributingSessions || goal.contributingSessions.length === 0) ? (
-          <Card className="p-6 bg-[#0D1C2D]/50 border-dashed border-white/[0.06] text-center">
+          <Card className="p-6 bg-[#151E2C]/50 border-dashed border-white/[0.06] text-center">
             <p className="font-mono text-xs text-[#94A3B8]">
               Nenhum treino registrado nesta janela pontuou para esta meta ainda.
             </p>
@@ -348,7 +348,7 @@ export const GoalDetailsPage: React.FC = () => {
               return (
                 <div
                   key={session.id || idx}
-                  className="p-3 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px] flex items-center justify-between hover:border-[#454839] transition-colors"
+                  className="p-3 bg-[#151E2C] border border-white/[0.06] rounded-[4px] flex items-center justify-between hover:border-[#454839] transition-colors"
                 >
                   <div className="flex items-center gap-3">
                     <div

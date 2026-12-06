@@ -147,7 +147,7 @@ export const EvolutionBySportPage: React.FC = () => {
           Nunca compara métricas entre esportes diferentes.
       ========================================== */}
       {v2Data && (
-        <Card className="p-6 border-white/[0.06] bg-[#0D1C2D] flex flex-col gap-4">
+        <Card className="p-6 border-white/[0.06] bg-[#151E2C] flex flex-col gap-4">
           <div className="flex items-start justify-between">
             <div>
               <p className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest">
@@ -266,20 +266,20 @@ export const EvolutionBySportPage: React.FC = () => {
       {/* KPI Cards legados */}
       {data && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#0D1C2D]">
+          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#151E2C]">
             <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-widest">Sessões Totais</span>
             <span className="font-sans text-2xl font-bold text-[#F1F5F9]">{data.totalSessions}</span>
           </Card>
-          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#0D1C2D]">
+          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#151E2C]">
             <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-widest">Tempo Total</span>
             <span className="font-sans text-2xl font-bold text-[#F1F5F9]">{formatDuration(data.totalDurationSeconds)}</span>
           </Card>
-          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#0D1C2D]">
+          <Card className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#151E2C]">
             <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-widest">Carga Total (6 sem)</span>
             <span className="font-sans text-2xl font-bold text-[#F1F5F9]">{data.totalSessionalLoad} AU</span>
           </Card>
           {Object.entries(data.sportSpecificHighlights).slice(0, 1).map(([key, value]) => (
-            <Card key={key} className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#0D1C2D]">
+            <Card key={key} className="p-4 border-white/[0.06] flex flex-col gap-1 bg-[#151E2C]">
               <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-widest">
                 {key.replace(/([A-Z])/g, ' $1').trim()}
               </span>
@@ -347,7 +347,7 @@ export const EvolutionBySportPage: React.FC = () => {
           (Jiu-Jitsu, Boxe, Futevôlei)
       ========================================== */}
       {sportKey && ['jiujitsu', 'boxing', 'futevolei'].includes(sportKey) && (
-        <Card className="p-6 border-white/[0.06] bg-[#0D1C2D] flex flex-col gap-5">
+        <Card className="p-6 border-white/[0.06] bg-[#151E2C] flex flex-col gap-5">
           <div className="flex items-start justify-between flex-wrap gap-3 border-b border-white/[0.06] pb-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-[3px] bg-[#0E1520] border border-white/[0.06] flex items-center justify-center">
@@ -415,7 +415,7 @@ export const EvolutionBySportPage: React.FC = () => {
                               : `há ${tech.daysSinceLastPractice}d`}
                           </span>
                         </div>
-                        <div className="w-full h-1.5 bg-[#0D1C2D] rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-[#151E2C] rounded-full overflow-hidden">
                           <div
                             className="h-full bg-[#C8FF47] rounded-full transition-all"
                             style={{ width: `${pct}%` }}
@@ -437,7 +437,7 @@ export const EvolutionBySportPage: React.FC = () => {
                 </div>
 
                 {data.techniqueRepertoire.neglected.length === 0 ? (
-                  <div className="flex flex-col justify-center flex-1 p-3 bg-[#0D1C2D] border border-white/[0.06] rounded-[3px]">
+                  <div className="flex flex-col justify-center flex-1 p-3 bg-[#151E2C] border border-white/[0.06] rounded-[3px]">
                     <p className="font-mono text-xs text-[#C8FF47]">
                       Repertório em dia!
                     </p>
@@ -450,7 +450,7 @@ export const EvolutionBySportPage: React.FC = () => {
                     {data.techniqueRepertoire.neglected.slice(0, 6).map((tech) => (
                       <div
                         key={tech.name}
-                        className="flex items-center justify-between p-2.5 bg-[#0D1C2D] border border-[#FFB800]/30 rounded-[3px]"
+                        className="flex items-center justify-between p-2.5 bg-[#151E2C] border border-[#FFB800]/30 rounded-[3px]"
                       >
                         <div className="flex flex-col">
                           <span className="font-sans text-xs font-medium text-[#F1F5F9]">

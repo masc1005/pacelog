@@ -261,7 +261,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
         </div>
       </header>
 
-      <section className="flex flex-col p-4 bg-[#0D1C2D] border border-white/[0.06] rounded-[4px]">
+      <section className="flex flex-col p-4 bg-[#151E2C] border border-white/[0.06] rounded-[4px]">
         {!isEditingDate ? (
           <div className="flex items-center justify-between gap-2 mb-2">
             <p className="font-mono text-sm text-[#C8FF47]">{date}</p>
@@ -288,7 +288,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                 type="datetime-local"
                 value={editStartedAt}
                 onChange={(e) => setEditStartedAt(e.target.value)}
-                className="flex-1 bg-[#0D1C2D] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm rounded-[4px] px-3 py-2 outline-none"
+                className="flex-1 bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm rounded-[4px] px-3 py-2 outline-none"
               />
               <div className="flex gap-2">
                 <Button
@@ -337,7 +337,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                 max={1440}
                 value={editDurationMinutes}
                 onChange={(e) => setEditDurationMinutes(Number(e.target.value))}
-                className="w-16 bg-[#0D1C2D] border border-white/[0.06] text-[#F1F5F9] font-mono text-xs rounded px-1.5 py-0.5 outline-none focus:border-[#C8FF47]"
+                className="w-16 bg-[#151E2C] border border-white/[0.06] text-[#F1F5F9] font-mono text-xs rounded px-1.5 py-0.5 outline-none focus:border-[#C8FF47]"
                 autoFocus
               />
               <span className="text-[#94A3B8] text-[10px]">min</span>
@@ -464,7 +464,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   placeholder="Ex: Ficha A - Peito e Tríceps"
                   value={routineName}
                   onChange={(e) => setRoutineName(e.target.value)}
-                  className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
+                  className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
                   autoFocus
                 />
               </div>
@@ -478,7 +478,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   placeholder="Ex: Foco em hipertrofia e progressão de carga"
                   value={routineDescription}
                   onChange={(e) => setRoutineDescription(e.target.value)}
-                  className="w-full bg-[#0D1C2D] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
+                  className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
                 />
               </div>
               <div className="flex gap-3 pt-2">

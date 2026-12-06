@@ -69,7 +69,7 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-[#0D1C2D] border border-white/[0.06] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
+      <div className="bg-[#151E2C] border border-white/[0.06] p-6 rounded-xl max-w-md w-full flex flex-col gap-5 shadow-[0_0_50px_rgba(0,0,0,0.6)]">
         <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#C8FF47]/15 border border-[#C8FF47]/30 flex items-center justify-center text-[#C8FF47]">
@@ -182,7 +182,7 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
                       onClick={() => setMode('replace')}
                       className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-all ${
                         mode === 'replace'
-                          ? 'bg-[#0E1520] border-[#FF3366] text-[#FF3366]'
+                          ? 'bg-[#0E1520] border-[#FF6B4A] text-[#FF6B4A]'
                           : 'bg-[#0E1520] border-white/[0.06] text-[#94A3B8]'
                       }`}
                     >
@@ -195,7 +195,7 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({ onClose })
                 </div>
 
                 {mode === 'replace' && (
-                  <div className="p-3 bg-[#FF3366]/10 border border-[#FF3366]/30 rounded-lg flex items-center gap-2 text-xs text-[#FF3366]">
+                  <div className="p-3 bg-[#FF6B4A]/10 border border-[#FF6B4A]/30 rounded-lg flex items-center gap-2 text-xs text-[#FF6B4A]">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>Atenção: Os dados atuais serão substituídos pelo arquivo.</span>
                   </div>

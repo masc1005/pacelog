@@ -42,7 +42,7 @@ export const AppearanceSettingsSection: React.FC = () => {
                 className={`p-4 flex flex-col gap-2 cursor-pointer transition-all ${
                   isSelected
                     ? 'bg-[#0E1520] border-[#C8FF47] shadow-[0_0_20px_rgba(212,246,132,0.15)]'
-                    : 'bg-[#0D1C2D] border-white/[0.06] hover:border-[#454839]'
+                    : 'bg-[#151E2C] border-white/[0.06] hover:border-[#454839]'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -67,7 +67,7 @@ export const AppearanceSettingsSection: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Idioma */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
           <div className="flex items-center gap-2 text-[#F1F5F9]">
             <Languages className="w-4 h-4 text-[#5CA9E6]" />
             <span className="font-mono text-xs uppercase font-bold tracking-wider">
@@ -94,7 +94,7 @@ export const AppearanceSettingsSection: React.FC = () => {
         </Card>
 
         {/* Primeiro Dia da Semana */}
-        <Card className="p-5 bg-[#0D1C2D] border-white/[0.06] flex flex-col gap-3">
+        <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
           <div className="flex items-center gap-2 text-[#F1F5F9]">
             <Calendar className="w-4 h-4 text-[#FFB800]" />
             <span className="font-mono text-xs uppercase font-bold tracking-wider">

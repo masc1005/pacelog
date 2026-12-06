@@ -17,7 +17,7 @@ export function getRpeColor(val: number): string {
   if (val <= 4) return '#39FF14';
   if (val <= 6) return '#FFB800';
   if (val <= 8) return '#FF6B35';
-  return '#FF3366';
+  return '#FF6B4A';
 }
 
 interface RpeSelectorProps {
