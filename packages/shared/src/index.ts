@@ -33,6 +33,10 @@ export * from './physique/physique.schemas.js';
 export * from './ranking/ranking.types.js';
 export * from './ranking/ranking.schemas.js';
 export * from './ranking/ranking-tiers.js';
+export * from './ranking/talent-tree.types.js';
+export * from './ranking/talent-tree.catalog.js';
+export * from './ranking/talent-tree.schemas.js';
+export * from './onboarding/onboarding.schemas.js';
 
 // ==========================================
 // MÓDULO DE MÉTRICAS V2 (CARGA E PROGRESSO)
