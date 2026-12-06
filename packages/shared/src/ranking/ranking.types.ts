@@ -15,6 +15,7 @@ export const RANKING_PILLAR_KEYS = [
   'consistency',
   'load',
   'progression',
+  'talents',
 ] as const;
 export type RankingPillarKey = (typeof RANKING_PILLAR_KEYS)[number];
 
@@ -22,6 +23,7 @@ export const RANKING_TIMELINE_EVENT_TYPES = [
   'session',
   'consistency_bonus',
   'progression_bonus',
+  'talent_unlocked',
   'tier_unlocked',
 ] as const;
 export type RankingTimelineEventType = (typeof RANKING_TIMELINE_EVENT_TYPES)[number];
@@ -41,6 +43,7 @@ export interface RankingPointsBreakdown {
   consistencyPoints: number;
   volumePoints: number;
   progressionPoints: number;
+  talentPoints?: number;
 }
 
 export interface OverallRankingDTO {

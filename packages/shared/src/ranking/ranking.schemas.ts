@@ -21,6 +21,7 @@ export const RankingPointsBreakdownSchema = z.object({
   consistencyPoints: z.number().nonnegative(),
   volumePoints: z.number().nonnegative(),
   progressionPoints: z.number().nonnegative(),
+  talentPoints: z.number().nonnegative().optional(),
 });
 
 export const OverallRankingSchema = z.object({
@@ -131,7 +132,7 @@ export const RankingNextTierPlanSchema = z.object({
 
 export const RankingDetailsSchema = z.object({
   summary: RankingDetailsSummarySchema,
-  pillarsBreakdown: z.array(RankingPillarBreakdownItemSchema).length(4),
+  pillarsBreakdown: z.array(RankingPillarBreakdownItemSchema).min(4).max(5),
   highlights: RankingHighlightsSchema,
   sportContributions: z.array(RankingSportContributionSchema),
   recentPointsTimeline: z.array(RankingTimelineEventSchema).max(20),
