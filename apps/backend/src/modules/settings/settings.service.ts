@@ -4,11 +4,13 @@ import { OFFICIAL_SPORTS } from '../sports/sport.seed.js';
 import { randomUUID } from 'crypto';
 import { HttpError } from '../../utils/httpError.js';
 import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
-import type {
-  UserSettingsDTO,
-  TrainingReminder,
-  UserSportDTO,
-  SportMetricConfig,
+import {
+  resolveSportDomain,
+  type AthleticDomainId,
+  type UserSettingsDTO,
+  type TrainingReminder,
+  type UserSportDTO,
+  type SportMetricConfig,
 } from '@pacelog/shared';
 
 export class SettingsService {
@@ -115,14 +117,13 @@ export class SettingsService {
    * Retorna todos os esportes do usuário (oficiais e personalizados)
    */
   async getUserSports(userId: string): Promise<UserSportDTO[]> {
-    // 1. Busca esportes já salvos para este usuário
     let userSports = await UserSportModel.find({ userId }).sort({ isCustom: 1, createdAt: 1 });
 
-    // 2. Se for o primeiro acesso, popula com os esportes oficiais
     if (userSports.length === 0) {
       const initialSports = OFFICIAL_SPORTS.map((os) => ({
         userId,
         sportKey: os.sportKey,
+        domain: resolveSportDomain(os.sportKey, undefined, os.name),
         isCustom: false,
         displayName: os.name,
         icon: os.icon,
@@ -134,7 +135,7 @@ export class SettingsService {
           visible: true,
           order: idx,
           isDefault: true,
-          isMandatory: idx === 0, // A primeira métrica do esporte é mandatória
+          isMandatory: idx === 0,
         })),
       }));
 
@@ -142,7 +143,6 @@ export class SettingsService {
       await invalidateUserRankingCache(userId);
       userSports = await UserSportModel.find({ userId }).sort({ isCustom: 1, createdAt: 1 });
     } else {
-      // Backfill idempotente de novas modalidades oficiais sem sobrescrever preferências existentes
       const existingKeys = new Set(userSports.map((s) => s.sportKey));
       const missingOfficial = OFFICIAL_SPORTS.filter((os) => !existingKeys.has(os.sportKey));
       if (missingOfficial.length > 0) {
@@ -150,6 +150,7 @@ export class SettingsService {
           missingOfficial.map((os) => ({
             userId,
             sportKey: os.sportKey,
+            domain: resolveSportDomain(os.sportKey, undefined, os.name),
             isCustom: false,
             displayName: os.name,
             icon: os.icon,
@@ -173,19 +174,21 @@ export class SettingsService {
   }
 
   /**
-   * Cria um novo esporte customizado
+   * Cria um novo esporte customizado mapeado a um dos 4 Domínios Atléticos
    */
   async createCustomSport(
     userId: string,
     input: {
       displayName: string;
+      domain?: AthleticDomainId;
       icon?: string;
       color?: string;
       metricsConfig?: SportMetricConfig[];
     }
   ): Promise<UserSportDTO> {
     const sportKey = `custom_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    
+    const resolvedDomain = resolveSportDomain(sportKey, input.domain, input.displayName);
+
     const defaultMetrics: SportMetricConfig[] = input.metricsConfig || [
       { metricKey: 'durationMinutes', label: 'Duração (minutos)', visible: true, order: 0, isDefault: true, isMandatory: true },
       { metricKey: 'rpe', label: 'RPE (Esforço)', visible: true, order: 1, isDefault: true, isMandatory: true },
@@ -195,10 +198,11 @@ export class SettingsService {
     const newSport = await UserSportModel.create({
       userId,
       sportKey,
+      domain: resolvedDomain,
       isCustom: true,
       displayName: input.displayName,
       icon: input.icon || 'Activity',
-      color: input.color || '#D4F684',
+      color: input.color || '#C8FF47',
       isActive: true,
       metricsConfig: defaultMetrics,
     });
@@ -209,15 +213,21 @@ export class SettingsService {
   }
 
   /**
-   * Atualiza status ativo/inativo ou métricas de um esporte
+   * Atualiza status ativo/inativo, domínio ou métricas de um esporte
    */
   async updateSport(
     userId: string,
     sportKey: string,
-    input: { isActive?: boolean; defaultGearId?: string | null; metricsConfig?: SportMetricConfig[] }
+    input: {
+      isActive?: boolean;
+      domain?: AthleticDomainId;
+      defaultGearId?: string | null;
+      metricsConfig?: SportMetricConfig[];
+    }
   ): Promise<UserSportDTO> {
     const updateObj: Record<string, any> = {};
     if (input.isActive !== undefined) updateObj.isActive = input.isActive;
+    if (input.domain !== undefined) updateObj.domain = input.domain;
     if (input.metricsConfig !== undefined) updateObj.metricsConfig = input.metricsConfig;
     if (input.defaultGearId !== undefined) updateObj.defaultGearId = input.defaultGearId;
 
@@ -231,7 +241,7 @@ export class SettingsService {
       throw new HttpError(404, 'SPORT_NOT_FOUND', { sportKey });
     }
 
-    if (input.isActive !== undefined) {
+    if (input.isActive !== undefined || input.domain !== undefined) {
       await invalidateUserRankingCache(userId);
     }
 
@@ -302,6 +312,7 @@ export class SettingsService {
       id: sport._id.toString(),
       userId: sport.userId,
       sportKey: sport.sportKey,
+      domain: resolveSportDomain(sport.sportKey, sport.domain, sport.displayName),
       isCustom: sport.isCustom,
       displayName: sport.displayName,
       icon: sport.icon,

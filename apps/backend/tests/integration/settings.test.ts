@@ -142,6 +142,7 @@ describe('Settings & Preferences Module Integration Tests', () => {
         .post('/api/settings/sports/custom')
         .send({
           displayName: 'Beach Tennis',
+          domain: 'agility',
           icon: 'Sun',
           color: '#FFB800',
         });
@@ -149,7 +150,14 @@ describe('Settings & Preferences Module Integration Tests', () => {
       expect(res.status).toBe(201);
       expect(res.body.displayName).toBe('Beach Tennis');
       expect(res.body.isCustom).toBe(true);
+      expect(res.body.domain).toBe('agility');
       expect(res.body.metricsConfig.length).toBe(3);
+
+      const domainRes = await request(app)
+        .patch(`/api/settings/sports/${res.body.sportKey}`)
+        .send({ domain: 'combat' });
+      expect(domainRes.status).toBe(200);
+      expect(domainRes.body.domain).toBe('combat');
     });
 
     it('PATCH e POST restore de métricas de esporte', async () => {

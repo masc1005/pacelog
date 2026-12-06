@@ -1,7 +1,13 @@
 import { Schema, model, Document } from 'mongoose';
-import type { UserSportDTO, SportMetricConfig } from '@pacelog/shared';
+import {
+  ATHLETIC_DOMAINS,
+  type AthleticDomainId,
+  type SportMetricConfig,
+  type UserSportDTO,
+} from '@pacelog/shared';
 
 export interface IUserSport extends Document, Omit<UserSportDTO, 'id' | 'createdAt' | 'updatedAt'> {
+  domain?: AthleticDomainId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,6 +28,7 @@ const userSportSchema = new Schema<IUserSport>(
   {
     userId: { type: String, required: true, index: true },
     sportKey: { type: String, required: true },
+    domain: { type: String, enum: ATHLETIC_DOMAINS },
     isCustom: { type: Boolean, default: false },
     displayName: { type: String, required: true },
     icon: { type: String, default: 'Activity' },

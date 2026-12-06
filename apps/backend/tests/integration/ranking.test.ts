@@ -9,6 +9,7 @@ import { cache } from '../../src/config/cache.js';
 import { SessionModel } from '../../src/modules/sessions/session.model.js';
 import { ActiveStrengthSessionModel } from '../../src/modules/strength/strength-session.model.js';
 import { UserSportModel } from '../../src/modules/settings/userSport.model.js';
+import { ProfileModel } from '../../src/modules/profile/profile.model.js';
 import {
   buildUserRankingCacheKey,
   buildUserRankingDetailsCacheKey,
@@ -36,6 +37,7 @@ describe('Ranking API (/api/ranking & /api/ranking/details)', () => {
       SessionModel.deleteMany({}),
       ActiveStrengthSessionModel.deleteMany({}),
       UserSportModel.deleteMany({}),
+      ProfileModel.deleteMany({}),
     ]);
     await Promise.all([
       cache.del(buildUserRankingCacheKey('usr_rank_main')),
@@ -307,5 +309,35 @@ describe('Ranking API (/api/ranking & /api/ranking/details)', () => {
     expect(updatedTree.status).toBe(200);
     expect(updatedTree.body.build.name).toBe('Atleta Híbrido');
     expect(updatedTree.body.activeBranches).toHaveLength(2);
+  });
+
+  it('PATCH /api/ranking/preferences salva foco manual e retorna a rota recalculada', async () => {
+    await UserSportModel.insertMany([
+      { userId, sportKey: 'strength', displayName: 'Musculação', isActive: true },
+      { userId, sportKey: 'boxing', displayName: 'Boxe', isActive: true },
+    ]);
+
+    const automatic = await request(app).get('/api/ranking');
+    expect(automatic.status).toBe(200);
+    expect(automatic.body.convergence.buildMode).toBe('hybrid');
+
+    const lockedTitleRes = await request(app)
+      .patch('/api/ranking/preferences')
+      .send({ equippedSynergyTitleId: 'syn_demonio_arena' });
+    expect(lockedTitleRes.status).toBe(400);
+    expect(lockedTitleRes.body.error).toBe('SYNERGY_TITLE_LOCKED');
+
+    const updateRes = await request(app)
+      .patch('/api/ranking/preferences')
+      .send({ convergenceFocusDomains: ['strength'] });
+
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.convergence.isManualFocus).toBe(true);
+    expect(updateRes.body.convergence.buildMode).toBe('specialist');
+    expect(updateRes.body.convergence.routeId).toBe('specialist_strength');
+    expect(
+      (await ProfileModel.findOne({ userId }).lean())?.convergenceFocusDomains
+    ).toEqual(['strength']);
+    expect(await cache.get(buildUserRankingCacheKey(userId))).not.toBeNull();
   });
 });
