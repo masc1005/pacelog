@@ -2,11 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { RANKING_TIERS, resolveTierByPoints } from '@pacelog/shared';
-import type { RankingSummary, RankingDetails } from '@pacelog/shared';
+import type { RankingSummary, RankingDetails, TalentTreeDTO } from '@pacelog/shared';
 import { RankArchetypeEmblem } from './components/RankArchetypeEmblem';
 import { RankingBadgePill } from './components/RankingBadgePill';
 import { RankingTabView } from './components/RankingTabView';
 import { RankDetailsPage } from './pages/RankDetailsPage';
+import { TalentTreeView } from './components/TalentTreeView';
 
 const mockRankingState: { ranking: RankingSummary | null } = {
   ranking: null,
@@ -27,6 +28,17 @@ vi.mock('./hooks/useRankingSummary', () => ({
 }));
 
 const mockDetailsState: { details: RankingDetails | null } = { details: null };
+const mockTreeState: { talentTree: TalentTreeDTO | null } = { talentTree: null };
+
+vi.mock('./hooks/useTalentTree', () => ({
+  useTalentTree: () => ({
+    talentTree: mockTreeState.talentTree,
+    isLoading: false,
+    error: null,
+    refresh: vi.fn(),
+  }),
+  invalidateFrontendTalentTreeCache: vi.fn(),
+}));
 
 vi.mock('./hooks/useRankingDetails', () => ({
   useRankingDetails: () => ({
@@ -193,5 +205,126 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     expect(html).toContain('Extrato Recente');
     expect(html).toContain('Patamares Conquistados');
     expect(html).toContain('+24 pts');
+  });
+
+  it('renderiza o seletor Escada (Multiverso) | Árvore de Talentos e a Constelação Vertical com Build e Sinergias', () => {
+    const ladderHtml = renderToString(
+      <MemoryRouter initialEntries={['/progress?tab=rank']}>
+        <RankingTabView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(ladderHtml).toContain('Escada (Multiverso)');
+    expect(ladderHtml).toContain('Árvore de Talentos');
+
+    mockTreeState.talentTree = {
+      build: {
+        id: 'hybrid_combat',
+        name: 'Combate Híbrido',
+        tagline: 'Potência de nocaute, carcaça blindada e gás para o último round.',
+        accentColor: '#C8FF47',
+        activeSports: ['boxing', 'strength', 'running'],
+        branchesCount: 3,
+        synergyCount: 4,
+        hasCapstone: true,
+      },
+      totalTalentLevels: 6,
+      maxActiveTalentLevels: 95,
+      totalTalentXp: 390,
+      archivedTalentXp: 0,
+      archivedBranchesCount: 0,
+      coreNodes: [
+        {
+          id: 'core_consistency',
+          layer: 'core',
+          slot: 1,
+          title: 'Chama da Constância',
+          subtitle: 'Semanas seguidas',
+          description: 'Desc',
+          metricUnit: 'semanas',
+          accentColor: '#C8FF47',
+          level: 2,
+          maxLevel: 5,
+          currentValue: 9,
+          nextTargetValue: 16,
+          progressPercent: 12,
+          progressLabel: '9 / 16 semanas',
+          earnedXp: 120,
+          nextLevelXp: 140,
+          levels: [
+            { level: 1, targetValue: 3, xpReward: 40, requirementLabel: '3 sem' },
+            { level: 2, targetValue: 8, xpReward: 80, requirementLabel: '8 sem' },
+            { level: 3, targetValue: 16, xpReward: 140, requirementLabel: '16 sem' },
+            { level: 4, targetValue: 32, xpReward: 220, requirementLabel: '32 sem' },
+            { level: 5, targetValue: 52, xpReward: 350, requirementLabel: '52 sem' },
+          ],
+        },
+      ],
+      activeBranches: [],
+      synergyNodes: [
+        {
+          id: 'syn_strength_boxing',
+          layer: 'synergy',
+          connectedSports: ['strength', 'boxing'],
+          slot: 1,
+          title: 'Poder de Nocaute',
+          subtitle: 'Musculação + Boxe',
+          description: 'Desc',
+          metricUnit: 'semanas',
+          accentColor: '#FF6B4A',
+          level: 1,
+          maxLevel: 5,
+          currentValue: 3,
+          nextTargetValue: 5,
+          progressPercent: 33,
+          progressLabel: '3 / 5 semanas',
+          earnedXp: 75,
+          nextLevelXp: 140,
+          levels: [
+            { level: 1, targetValue: 2, xpReward: 75, requirementLabel: '2 sem' },
+            { level: 2, targetValue: 5, xpReward: 140, requirementLabel: '5 sem' },
+            { level: 3, targetValue: 12, xpReward: 225, requirementLabel: '12 sem' },
+            { level: 4, targetValue: 24, xpReward: 340, requirementLabel: '24 sem' },
+            { level: 5, targetValue: 42, xpReward: 500, requirementLabel: '42 sem' },
+          ],
+        },
+      ],
+      capstoneNode: {
+        id: 'capstone_total_synergy',
+        layer: 'capstone',
+        connectedSports: ['boxing', 'strength', 'running'],
+        slot: 4,
+        title: 'Sinergia Total',
+        subtitle: 'Nó Supremo',
+        description: 'Desc',
+        metricUnit: 'semanas',
+        accentColor: '#C8FF47',
+        level: 1,
+        maxLevel: 5,
+        currentValue: 2,
+        nextTargetValue: 4,
+        progressPercent: 33,
+        progressLabel: '2 / 4 semanas',
+        earnedXp: 75,
+        nextLevelXp: 140,
+        levels: [
+          { level: 1, targetValue: 1, xpReward: 75, requirementLabel: '1 sem' },
+          { level: 2, targetValue: 4, xpReward: 140, requirementLabel: '4 sem' },
+          { level: 3, targetValue: 10, xpReward: 225, requirementLabel: '10 sem' },
+          { level: 4, targetValue: 20, xpReward: 340, requirementLabel: '20 sem' },
+          { level: 5, targetValue: 36, xpReward: 500, requirementLabel: '36 sem' },
+        ],
+      },
+    };
+
+    const treeHtml = renderToString(
+      <MemoryRouter initialEntries={['/progress?tab=rank&view=tree']}>
+        <TalentTreeView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+
+    expect(treeHtml).toContain('Combate Híbrido');
+    expect(treeHtml).toContain('Chama da Constância');
+    expect(treeHtml).toContain('Poder de Nocaute');
+    expect(treeHtml).toContain('Sinergia Total');
   });
 });

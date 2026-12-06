@@ -3,6 +3,7 @@ import type { RankingSummary } from '@pacelog/shared';
 import { rankingApi } from '../../../services/ranking.api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { invalidateFrontendRankingDetailsCache } from './useRankingDetails';
+import { invalidateFrontendTalentTreeCache } from './useTalentTree';
 
 interface SharedRankingState {
   data: RankingSummary | null;
@@ -72,6 +73,7 @@ async function fetchRanking(forceRefresh = false): Promise<RankingSummary | null
 
 export function invalidateFrontendRankingCache() {
   invalidateFrontendRankingDetailsCache();
+  invalidateFrontendTalentTreeCache();
   sharedState = {
     ...sharedState,
     fetchedAt: 0,

@@ -223,6 +223,7 @@ const TIMELINE_ICON: Record<string, string> = {
   session: 'Sessão',
   consistency_bonus: 'Consistência',
   progression_bonus: 'Evolução',
+  talent_unlocked: 'Talento',
   tier_unlocked: 'Patamar',
 };
 
