@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Sparkles,
   ChevronRight,
@@ -36,6 +36,13 @@ interface AIScheduleBuilderModalProps {
   onScheduleApplied: (updated: WeeklyScheduleDTO) => void;
   /** 'button' renderiza pílula compacta #9B7BFF para cabeçalho da Agenda; 'banner' renderiza linha inteira */
   triggerVariant?: 'button' | 'banner';
+  /** Permite controlar abertura externamente (ex: Passo 5 do Onboarding) */
+  externalOpen?: boolean;
+  onExternalOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+  initialActivities?: Record<string, AIScheduleActivityPreference>;
+  initialNotes?: string;
+  overrideAvailableSports?: SportKey[];
 }
 
 const WEEKDAYS = [
@@ -126,27 +133,60 @@ const SPORT_META: Record<
 export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
   onScheduleApplied,
   triggerVariant = 'banner',
+  externalOpen,
+  onExternalOpenChange,
+  hideTrigger = false,
+  initialActivities,
+  initialNotes,
+  overrideAvailableSports,
 }) => {
   const { success, error: toastError } = useToast();
   const { settings, userSports } = useSettings();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = typeof externalOpen === 'boolean';
+  const isOpen = isControlled ? externalOpen : internalOpen;
+
+  const setOpen = (next: boolean) => {
+    if (!isControlled) {
+      setInternalOpen(next);
+    }
+    onExternalOpenChange?.(next);
+  };
+
   const [selectedActivities, setSelectedActivities] = useState<
     Record<string, AIScheduleActivityPreference>
-  >({
-    strength: {
-      sportKey: 'strength',
-      sessionsPerWeek: 3,
-      fixedWeekdays: [],
-      targetDurationMinutes: 50,
-    },
-  });
+  >(
+    () =>
+      initialActivities && Object.keys(initialActivities).length > 0
+        ? initialActivities
+        : {
+            strength: {
+              sportKey: 'strength',
+              sessionsPerWeek: 3,
+              fixedWeekdays: [],
+              targetDurationMinutes: 50,
+            },
+          }
+  );
   const [restWeekdays, setRestWeekdays] = useState<number[]>([6]);
   const [allowDoubleSessions, setAllowDoubleSessions] = useState<boolean>(true);
-  const [notes, setNotes] = useState<string>('');
+  const [notes, setNotes] = useState<string>(initialNotes ?? '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState<GeneratedWeeklyScheduleDTO | null>(null);
+
+  useEffect(() => {
+    if (initialActivities && Object.keys(initialActivities).length > 0) {
+      setSelectedActivities(initialActivities);
+    }
+  }, [initialActivities]);
+
+  useEffect(() => {
+    if (typeof initialNotes === 'string') {
+      setNotes(initialNotes);
+    }
+  }, [initialNotes]);
 
   const displayedWeekdays = useMemo(() => {
     if (settings?.weekStart === 'sunday') {
@@ -156,6 +196,17 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
   }, [settings?.weekStart]);
 
   const availableSports = useMemo(() => {
+    if (overrideAvailableSports && overrideAvailableSports.length > 0) {
+      return overrideAvailableSports.map((key) => ({
+        sportKey: key,
+        name: SPORT_META[key].name,
+        color: SPORT_META[key].color,
+        defaultDuration: SPORT_META[key].defaultDuration,
+        defaultSessions: SPORT_META[key].defaultSessions,
+        icon: SPORT_META[key].icon,
+      }));
+    }
+
     const active = userSports.filter((s) => s.isActive && SPORT_META[s.sportKey as SportKey]);
     if (active.length === 0) {
       return (Object.keys(SPORT_META) as SportKey[]).map((key) => ({
@@ -179,7 +230,7 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
         icon: base.icon,
       };
     });
-  }, [userSports]);
+  }, [userSports, overrideAvailableSports]);
 
   const toggleSportSelection = (sportKey: SportKey) => {
     setSelectedActivities((prev) => {
@@ -292,7 +343,7 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
       });
       onScheduleApplied(updated);
       success('Cronograma semanal da IA aplicado com sucesso!');
-      setIsOpen(false);
+      setOpen(false);
     } catch (err: any) {
       toastError(err?.message || 'Erro ao aplicar o cronograma.');
     } finally {
@@ -304,40 +355,41 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
 
   return (
     <>
-      {triggerVariant === 'button' ? (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#9B7BFF]/15 hover:bg-[#9B7BFF]/25 border border-[#9B7BFF]/30 text-[#C4B5FD] hover:text-white font-sans text-xs font-semibold transition-colors shrink-0 cursor-pointer"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-[#9B7BFF]" />
-          <span>Montar com IA</span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="w-full px-4 py-3 rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-[#9B7BFF]/25 hover:border-[#9B7BFF]/45 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Sparkles className="h-4 w-4 text-[#9B7BFF] shrink-0" />
-            <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
-              Montar com IA
+      {!hideTrigger &&
+        (triggerVariant === 'button' ? (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#9B7BFF]/15 hover:bg-[#9B7BFF]/25 border border-[#9B7BFF]/30 text-[#C4B5FD] hover:text-white font-sans text-xs font-semibold transition-colors shrink-0 cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#9B7BFF]" />
+            <span>Montar com IA</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="w-full px-4 py-3 rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-[#9B7BFF]/25 hover:border-[#9B7BFF]/45 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Sparkles className="h-4 w-4 text-[#9B7BFF] shrink-0" />
+              <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
+                Montar com IA
+              </span>
+              <Badge variant="ai" size="sm">
+                IA
+              </Badge>
+            </div>
+            <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#9B7BFF] shrink-0">
+              Planejar
+              <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </span>
-            <Badge variant="ai" size="sm">
-              IA
-            </Badge>
-          </div>
-          <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#9B7BFF] shrink-0">
-            Planejar
-            <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-          </span>
-        </button>
-      )}
+          </button>
+        ))}
 
       <AppBottomSheet
         isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
+        onClose={() => setOpen(false)}
         title="Montar Agenda com IA"
         subtitle="Atividades, frequência, dias fixos e distribuição inteligente"
         closeLabel="Fechar assistente de cronograma"
