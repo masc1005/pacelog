@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import { ATHLETIC_DOMAINS } from './domains.catalog.js';
+import {
+  CONVERGENCE_BUILD_MODES,
+  CONVERGENCE_ROUTE_IDS,
+} from './convergence.catalog.js';
 import {
   RANK_UNIVERSES,
   RANKING_PILLAR_KEYS,
@@ -7,7 +12,7 @@ import {
 } from './ranking.types.js';
 
 export const RankingTierSchema = z.object({
-  level: z.number().int().min(1).max(25),
+  level: z.number().int().min(1).max(60),
   universe: z.enum(RANK_UNIVERSES),
   title: z.string().min(1),
   shortLabel: z.string().min(1),
@@ -22,10 +27,107 @@ export const RankingPointsBreakdownSchema = z.object({
   volumePoints: z.number().nonnegative(),
   progressionPoints: z.number().nonnegative(),
   talentPoints: z.number().nonnegative().optional(),
+  versatilityPoints: z.number().nonnegative().optional(),
+});
+
+export const EquippedSynergyTitleBadgeSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+});
+
+export const DomainSportBreakdownItemSchema = z.object({
+  sportKey: z.string().min(1),
+  sportName: z.string().min(1),
+  xp: z.number().int().nonnegative(),
+  sharePercent: z.number().min(0).max(100),
+  sessionsCount: z.number().int().nonnegative(),
+});
+
+export const DomainProgressSchema = z.object({
+  domain: z.enum(ATHLETIC_DOMAINS),
+  name: z.string().min(1),
+  shortName: z.string().min(1),
+  accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  isEnabled: z.boolean(),
+  isGuiding: z.boolean(),
+  xp: z.number().int().nonnegative(),
+  recent60dXp: z.number().int().nonnegative(),
+  recent60dSharePercent: z.number().min(0).max(100),
+  level: z.number().int().min(1).max(25),
+  effectiveLevel: z.number().int().min(1).max(25),
+  isCappedByBalance: z.boolean(),
+  era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  tierTitle: z.string().min(1),
+  universe: z.enum(RANK_UNIVERSES),
+  universeLabel: z.string().min(1),
+  progressPercent: z.number().min(0).max(100),
+  xpRemainingToNextLevel: z.number().int().nonnegative(),
+  nextTierTitle: z.string().nullable(),
+  sportBreakdown: z.array(DomainSportBreakdownItemSchema),
+});
+
+export const SynergyTitleStatusSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  subtitle: z.string().min(1),
+  universe: z.enum(RANK_UNIVERSES),
+  accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  unlocked: z.boolean(),
+  equipped: z.boolean(),
+  progressPercent: z.number().min(0).max(100),
+});
+
+export const FastestConvergenceStepHintSchema = z.object({
+  domain: z.enum(ATHLETIC_DOMAINS),
+  domainName: z.string().min(1),
+  xpNeeded: z.number().int().nonnegative(),
+  summary: z.string().min(1),
+});
+
+export const ConvergenceStateSchema = z.object({
+  routeId: z.enum(CONVERGENCE_ROUTE_IDS),
+  routeName: z.string().min(1),
+  routeTagline: z.string().min(1),
+  buildMode: z.enum(CONVERGENCE_BUILD_MODES),
+  isManualFocus: z.boolean(),
+  manualFocusDomains: z.array(z.enum(ATHLETIC_DOMAINS)).max(2),
+  level: z.number().int().min(1).max(60),
+  maxLevel: z.union([z.literal(50), z.literal(60)]),
+  era: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+    z.literal(6),
+  ]),
+  eraName: z.string().min(1),
+  classTitle: z.string().min(1),
+  baseClassTitle: z.string().min(1),
+  degreeRoman: z.string().min(1),
+  universe: z.enum(RANK_UNIVERSES),
+  universeLabel: z.string().min(1),
+  accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  progressPercent: z.number().min(0).max(100),
+  nextClassTitle: z.string().nullable(),
+  xpToNextConvergenceLevel: z.number().int().nonnegative(),
+  guidingDomains: z.array(z.enum(ATHLETIC_DOMAINS)),
+  activeDomainsCount: z.number().int().min(0).max(4),
+  versatilityBonusPercent: z.number().int().min(0).max(15),
+  transcendenceBonusLevels: z.number().int().min(0).max(10),
+  balanceNotice: z.string().nullable(),
+  fastestNextStepHint: FastestConvergenceStepHintSchema.nullable(),
+  domains: z.array(DomainProgressSchema).length(4),
+  synergyTitles: z.array(SynergyTitleStatusSchema),
+  equippedSynergyTitle: EquippedSynergyTitleBadgeSchema.nullable(),
 });
 
 export const OverallRankingSchema = z.object({
   points: z.number().nonnegative(),
+  maxLevel: z.union([z.literal(25), z.literal(50), z.literal(60)]).optional(),
+  routeName: z.string().optional(),
+  equippedSynergyTitle: EquippedSynergyTitleBadgeSchema.nullable().optional(),
   tier: RankingTierSchema,
   nextTier: RankingTierSchema.nullable(),
   pointsToNextTier: z.number().nonnegative(),
@@ -37,6 +139,7 @@ export const OverallRankingSchema = z.object({
 export const SportRankingItemSchema = z.object({
   sportSlug: z.string().min(1),
   sportName: z.string().min(1),
+  domain: z.enum(ATHLETIC_DOMAINS).optional(),
   points: z.number().nonnegative(),
   tier: RankingTierSchema,
   progressPercent: z.number().min(0).max(100),
@@ -47,12 +150,16 @@ export const SportRankingItemSchema = z.object({
 export const RankingSummarySchema = z.object({
   overall: OverallRankingSchema,
   bySport: z.array(SportRankingItemSchema),
+  convergence: ConvergenceStateSchema.optional(),
 });
 
 export type RankingSummaryInput = z.infer<typeof RankingSummarySchema>;
 
 export const RankingDetailsSummarySchema = z.object({
-  level: z.number().int().min(1).max(25),
+  level: z.number().int().min(1).max(60),
+  maxLevel: z.union([z.literal(25), z.literal(50), z.literal(60)]).optional(),
+  routeName: z.string().optional(),
+  equippedSynergyTitle: EquippedSynergyTitleBadgeSchema.nullable().optional(),
   title: z.string().min(1),
   universe: z.enum(RANK_UNIVERSES),
   tagline: z.string().min(1),
@@ -92,7 +199,9 @@ export const RankingHighlightsSchema = z.object({
 export const RankingSportContributionSchema = z.object({
   sportSlug: z.string().min(1),
   sportName: z.string().min(1),
-  level: z.number().int().min(1).max(25),
+  domain: z.enum(ATHLETIC_DOMAINS).optional(),
+  domainName: z.string().optional(),
+  level: z.number().int().min(1).max(60),
   title: z.string().min(1),
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   universe: z.enum(RANK_UNIVERSES),
@@ -114,7 +223,7 @@ export const RankingTimelineEventSchema = z.object({
 });
 
 export const RankingUnlockedMilestoneSchema = z.object({
-  level: z.number().int().min(1).max(25),
+  level: z.number().int().min(1).max(60),
   title: z.string().min(1),
   universe: z.enum(RANK_UNIVERSES),
   minPoints: z.number().int().nonnegative(),
@@ -123,7 +232,7 @@ export const RankingUnlockedMilestoneSchema = z.object({
 });
 
 export const RankingNextTierPlanSchema = z.object({
-  nextLevel: z.number().int().min(2).max(25).nullable(),
+  nextLevel: z.number().int().min(2).max(60).nullable(),
   nextTitle: z.string().min(1).nullable(),
   pointsRemaining: z.number().int().nonnegative(),
   estimatedWeeksAtCurrentPace: z.number().positive().nullable(),
@@ -132,12 +241,20 @@ export const RankingNextTierPlanSchema = z.object({
 
 export const RankingDetailsSchema = z.object({
   summary: RankingDetailsSummarySchema,
-  pillarsBreakdown: z.array(RankingPillarBreakdownItemSchema).min(4).max(5),
+  pillarsBreakdown: z.array(RankingPillarBreakdownItemSchema).min(4).max(6),
   highlights: RankingHighlightsSchema,
   sportContributions: z.array(RankingSportContributionSchema),
   recentPointsTimeline: z.array(RankingTimelineEventSchema).max(20),
   unlockedMilestones: z.array(RankingUnlockedMilestoneSchema).min(1),
   nextTierPlan: RankingNextTierPlanSchema,
+  convergence: ConvergenceStateSchema.optional(),
 });
 
 export type RankingDetailsInput = z.infer<typeof RankingDetailsSchema>;
+
+export const updateConvergencePreferencesSchema = z.object({
+  convergenceFocusDomains: z.array(z.enum(ATHLETIC_DOMAINS)).max(2).optional(),
+  equippedSynergyTitleId: z.string().max(80).nullable().optional(),
+});
+
+export type UpdateConvergencePreferencesInput = z.infer<typeof updateConvergencePreferencesSchema>;

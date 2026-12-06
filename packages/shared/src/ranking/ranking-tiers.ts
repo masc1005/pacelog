@@ -1,3 +1,4 @@
+import { MULTIVERSE_UNIVERSE_LABELS } from './domains.catalog.js';
 import type { RankingTier, RankUniverse } from './ranking.types.js';
 
 /**
@@ -6,13 +7,7 @@ import type { RankingTier, RankUniverse } from './ranking.types.js';
  */
 export const SPORT_RANK_SCALE = 0.45;
 
-export const RANK_UNIVERSE_LABELS: Record<RankUniverse, string> = {
-  base: 'Base',
-  aot: 'Attack on Titan',
-  naruto: 'Naruto',
-  saint_seiya: 'Cavaleiros do Zodíaco',
-  dragon_ball: 'Dragon Ball',
-};
+export const RANK_UNIVERSE_LABELS: Record<RankUniverse, string> = MULTIVERSE_UNIVERSE_LABELS;
 
 /**
  * Escada hardcore de 25 patamares com curva exponencial inspirada em universos de anime
