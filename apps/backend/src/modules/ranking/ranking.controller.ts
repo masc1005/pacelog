@@ -22,6 +22,15 @@ export class RankingController {
     }
   }
 
+  async updatePreferences(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const summary = await rankingService.updatePreferences(req.userId!, req.body);
+      res.status(200).json(summary);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getTalentTree(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const bypassCache = req.query.refresh === 'true' || req.query.refresh === '1';

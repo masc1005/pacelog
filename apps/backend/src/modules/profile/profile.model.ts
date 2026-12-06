@@ -1,7 +1,9 @@
 import { Schema, model, Document } from 'mongoose';
 import {
+  ATHLETIC_DOMAINS,
   PRIMARY_GOALS,
   SPORT_KEYS,
+  type AthleticDomainId,
   type PrimaryAthleteGoal,
   type SportExperienceLevel,
   type SportKey,
@@ -27,6 +29,8 @@ export interface IProfile extends Document {
   primarySportKey?: SportKey;
   primaryGoal?: PrimaryAthleteGoal;
   sportExperienceLevels?: Partial<Record<SportKey, SportExperienceLevel>>;
+  convergenceFocusDomains?: AthleticDomainId[];
+  equippedSynergyTitleId?: string | null;
   onboardingCompletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -122,6 +126,15 @@ const profileSchema = new Schema<IProfile>(
     sportExperienceLevels: {
       type: Schema.Types.Mixed,
       default: {},
+    },
+    convergenceFocusDomains: {
+      type: [String],
+      enum: ATHLETIC_DOMAINS,
+      default: [],
+    },
+    equippedSynergyTitleId: {
+      type: String,
+      default: null,
     },
     onboardingCompletedAt: {
       type: Date,

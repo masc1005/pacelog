@@ -1,10 +1,15 @@
 import {
+  ATHLETIC_DOMAIN_META,
   RANKING_TIERS,
   SPORT_KEYS,
   RankingDetailsSchema,
   RankingSummarySchema,
+  TalentTreeSchema,
+  resolveSportDomain,
   resolveSportTierByPoints,
   resolveTierByPoints,
+  type AthleticDomainId,
+  type ConvergenceStateDTO,
   type RankingDetails,
   type RankingPillarBreakdownItem,
   type RankingSportContribution,
@@ -14,24 +19,28 @@ import {
   type SportKey,
   type SportRankingItemDTO,
   type SportRankTrend,
+  type TalentTreeDTO,
+  type UpdateConvergencePreferencesInput,
   type WeekStart,
 } from '@pacelog/shared';
 import { SessionModel } from '../sessions/session.model.js';
 import { ActiveStrengthSessionModel } from '../strength/strength-session.model.js';
 import { UserSportModel } from '../settings/userSport.model.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
+import { ProfileModel } from '../profile/profile.model.js';
 import { DailyReadinessModel } from '../readiness/readiness.model.js';
 import { PhysiqueAssessmentModel } from '../physique/physique.model.js';
-import {
-  TalentTreeSchema,
-  type TalentTreeDTO,
-} from '@pacelog/shared';
 import {
   buildUserTalentTreeCacheKey,
   computeTalentTreeWithAudit,
 } from './talent-tree.service.js';
+import {
+  computeConvergenceState,
+  type ConvergenceSportStatInput,
+} from './convergence.engine.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { cache } from '../../config/cache.js';
+import { HttpError } from '../../utils/httpError.js';
 import {
   calculateActiveStreak,
   formatDateInTimeZone,
@@ -102,6 +111,7 @@ export interface RankingSessionRecord {
 export interface RankingUserSportInput {
   sportKey: string;
   displayName: string;
+  domain?: AthleticDomainId | string | null;
   isActive?: boolean;
 }
 
@@ -114,6 +124,8 @@ export interface ComputeRankingInput {
   referenceDate?: Date;
   readinessCount?: number;
   physiqueAssessmentsCount?: number;
+  convergenceFocusDomains?: AthleticDomainId[];
+  equippedSynergyTitleId?: string | null;
 }
 
 interface NormalizedRankingSession {
@@ -840,10 +852,70 @@ function formatSessionTimelineTitle(session: NormalizedRankingSession): string {
 }
 
 /**
- * Motor determinístico puro de cálculo de Ranking Geral (25 níveis) e Sub-ranks por Esporte.
- * - `overall` contabiliza todo o histórico válido do atleta.
- * - `bySport` respeita ESTRITAMENTE as modalidades ativas em `userSports` (`isActive: true`).
+ * Calcula o estado completo da Árvore de Convergência por Domínios filtrando estritamente
+ * os esportes ativos (`isActive === true`) em `input.userSports` (com fallback seguro quando omitido em testes).
  */
+function buildConvergenceFromNormalized(
+  normalizedSessions: NormalizedRankingSession[],
+  input: ComputeRankingInput,
+  options: {
+    tz: string;
+    weekStart: WeekStart;
+    streakGraceDays: number;
+    referenceDate: Date;
+  }
+): ConvergenceStateDTO {
+  const sixtyDaysAgoMs = options.referenceDate.getTime() - 60 * MS_PER_DAY;
+
+  let effectiveUserSports: RankingUserSportInput[];
+  if (input.userSports && input.userSports.length > 0) {
+    effectiveUserSports = input.userSports;
+  } else {
+    const inferredKeys = Array.from(new Set(normalizedSessions.map((s) => s.sportKey)));
+    effectiveUserSports = (inferredKeys.length > 0 ? inferredKeys : ['strength']).map((k) => ({
+      sportKey: k,
+      displayName: SPORT_DISPLAY_NAMES[k] || k,
+      domain: resolveSportDomain(k, undefined, SPORT_DISPLAY_NAMES[k] || k),
+      isActive: true,
+    }));
+  }
+
+  const sportStats: ConvergenceSportStatInput[] = [];
+  for (const us of effectiveUserSports) {
+    if (us.isActive !== true) continue;
+    const sportSessions = normalizedSessions.filter((s) => s.sportKey === us.sportKey);
+    const allTimeScore = computeScopeScore(sportSessions, 'sport', {
+      ...options,
+      sportKey: us.sportKey,
+    });
+    const recentSessions = sportSessions.filter(
+      (s) =>
+        s.startedAt.getTime() >= sixtyDaysAgoMs &&
+        s.startedAt.getTime() <= options.referenceDate.getTime()
+    );
+    const recentScore = computeScopeScore(recentSessions, 'sport', {
+      ...options,
+      sportKey: us.sportKey,
+    });
+
+    sportStats.push({
+      sportKey: us.sportKey,
+      sportName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
+      domain: us.domain ?? resolveSportDomain(us.sportKey, undefined, us.displayName),
+      isActive: true,
+      xp: allTimeScore.points,
+      recent60dXp: recentScore.points,
+      sessionsCount: sportSessions.length,
+    });
+  }
+
+  return computeConvergenceState({
+    sportStats,
+    manualFocusDomains: input.convergenceFocusDomains,
+    equippedSynergyTitleId: input.equippedSynergyTitleId ?? null,
+  });
+}
+
 export function computeRankingSummaryFromData(input: ComputeRankingInput): RankingSummary {
   const tz = resolveValidTimeZone(input.timezone);
   const weekStart: WeekStart = input.weekStart === 'sunday' ? 'sunday' : 'monday';
@@ -879,19 +951,27 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
 
   const overallTierInfo = resolveTierByPoints(totalOverallPoints);
 
+  const convergence = buildConvergenceFromNormalized(normalizedSessions, input, {
+    tz,
+    weekStart,
+    streakGraceDays,
+    referenceDate,
+  });
+
   // Filtro estrito: exibe em `bySport` EXCLUSIVAMENTE os esportes ativos configurados pelo usuário
-  const activeSportsMap = new Map<string, string>();
+  const activeSportsMap = new Map<string, { name: string; domain: AthleticDomainId }>();
   for (const us of input.userSports ?? []) {
     if (us.isActive === true) {
-      activeSportsMap.set(
-        us.sportKey,
-        us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey
-      );
+      const sportName = us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey;
+      activeSportsMap.set(us.sportKey, {
+        name: sportName,
+        domain: resolveSportDomain(us.sportKey, us.domain, sportName),
+      });
     }
   }
 
   const bySport: SportRankingItemDTO[] = [];
-  for (const [sportSlug, sportName] of activeSportsMap.entries()) {
+  for (const [sportSlug, meta] of activeSportsMap.entries()) {
     const sportSessions = normalizedSessions.filter((s) => s.sportKey === sportSlug);
     const sportScore = computeScopeScore(sportSessions, 'sport', {
       tz,
@@ -904,7 +984,8 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
 
     bySport.push({
       sportSlug,
-      sportName,
+      sportName: meta.name,
+      domain: meta.domain,
       points: sportScore.points,
       tier: sportTierInfo.tier,
       progressPercent: sportTierInfo.progressPercent,
@@ -923,6 +1004,9 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
   const summary: RankingSummary = {
     overall: {
       points: totalOverallPoints,
+      maxLevel: convergence.maxLevel,
+      routeName: convergence.routeName,
+      equippedSynergyTitle: convergence.equippedSynergyTitle,
       tier: overallTierInfo.tier,
       nextTier: overallTierInfo.nextTier,
       pointsToNextTier: overallTierInfo.pointsToNextTier,
@@ -936,16 +1020,12 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
       inactivityShieldDaysLeft: overallScore.inactivityShieldDaysLeft,
     },
     bySport,
+    convergence,
   };
 
   return RankingSummarySchema.parse(summary);
 }
 
-/**
- * Motor determinístico puro de Auditoria Detalhada do Patamar ("O que eu fiz para chegar aqui").
- * Reutiliza exatamente `computeScopeScore` para garantir convergência 100% entre telas:
- * `sum(pillarsBreakdown.points) === summary.points`.
- */
 export function computeRankingDetailsFromData(input: ComputeRankingInput): RankingDetails {
   const tz = resolveValidTimeZone(input.timezone);
   const weekStart: WeekStart = input.weekStart === 'sunday' ? 'sunday' : 'monday';
@@ -979,6 +1059,13 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
   );
   const totalPoints = overallScore.points + scaledTalentPoints;
   const overallTierInfo = resolveTierByPoints(totalPoints);
+
+  const convergence = buildConvergenceFromNormalized(normalizedSessions, input, {
+    tz,
+    weekStart,
+    streakGraceDays,
+    referenceDate,
+  });
 
   const pct = (part: number): number =>
     totalPoints > 0 ? Math.min(100, Math.max(0, Math.round((part / totalPoints) * 100))) : 0;
@@ -1032,27 +1119,27 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     },
     {
       key: 'talents',
-      label: 'Maestria & Sinergias',
+      label: 'Domínios & Sinergias',
       points: scaledTalentPoints,
       sharePercent: pct(scaledTalentPoints),
-      metricSummary: `${talentEval.tree.totalTalentLevels} níveis ativos • Build ${talentEval.tree.build.name}`,
+      metricSummary: `${convergence.routeName} • Nv. ${convergence.level}/${convergence.maxLevel} (${convergence.classTitle})`,
       explanation:
-        'Marcos únicos de XP conquistados ao evoluir nós do Tronco, Ramos de Modalidade (+40 a +350 pts) e Sinergias da Build (+75 a +500 pts).',
+        'Marcos de maestria nos 4 Domínios Atléticos, Títulos de Sinergia e Bônus de Versatilidade entre modalidades.',
     },
   ];
 
   // Contribuição por esporte (estritamente esportes ativos em userSports)
-  const activeSportsMap = new Map<string, string>();
+  const activeSportsMap = new Map<string, { name: string; domain: AthleticDomainId }>();
   for (const us of input.userSports ?? []) {
     if (us.isActive === true) {
-      activeSportsMap.set(
-        us.sportKey,
-        us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey
-      );
+      const sportName = us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey;
+      activeSportsMap.set(us.sportKey, {
+        name: sportName,
+        domain: resolveSportDomain(us.sportKey, us.domain, sportName),
+      });
     }
   }
 
-  // Pontuação de todos os esportes praticados para determinar topContributingSport e proporção real
   const allSportSlugs = new Set<string>([
     ...activeSportsMap.keys(),
     ...normalizedSessions.map((s) => s.sportKey),
@@ -1062,6 +1149,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     string,
     {
       sportName: string;
+      domain: AthleticDomainId;
       score: ScopeScoreResult;
       sessionsCount: number;
       lastSessionDate: string | null;
@@ -1079,8 +1167,11 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
       sportKey: slug,
     });
     sumAllSportScores += sportScore.points;
+    const activeMeta = activeSportsMap.get(slug);
+    const sportName = activeMeta?.name || SPORT_DISPLAY_NAMES[slug] || slug;
     computedBySlug.set(slug, {
-      sportName: activeSportsMap.get(slug) || SPORT_DISPLAY_NAMES[slug] || slug,
+      sportName,
+      domain: activeMeta?.domain ?? resolveSportDomain(slug, undefined, sportName),
       score: sportScore,
       sessionsCount: sportSessions.length,
       lastSessionDate:
@@ -1091,7 +1182,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
   }
 
   const sportContributions: RankingSportContribution[] = [];
-  for (const [sportSlug, sportName] of activeSportsMap.entries()) {
+  for (const [sportSlug, meta] of activeSportsMap.entries()) {
     const entry = computedBySlug.get(sportSlug)!;
     const tierInfo = resolveSportTierByPoints(entry.score.points);
     const shareOfOverallPercent =
@@ -1101,7 +1192,9 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
 
     sportContributions.push({
       sportSlug,
-      sportName,
+      sportName: meta.name,
+      domain: meta.domain,
+      domainName: ATHLETIC_DOMAIN_META[meta.domain].name,
       level: tierInfo.tier.level,
       title: tierInfo.tier.title,
       accentColor: tierInfo.tier.accentColor,
@@ -1121,7 +1214,6 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
       a.sportName.localeCompare(b.sportName)
   );
 
-  // Top Contributing Sport (prioriza esportes ativos com pontos > 0; senão maior histórico > 0)
   let topContributingSport: RankingDetails['highlights']['topContributingSport'] = null;
   const activeWithPoints = sportContributions.find((s) => s.points > 0);
   if (activeWithPoints) {
@@ -1144,7 +1236,6 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     topContributingSport = bestOverall;
   }
 
-  // Varredura cronológica para timeline e desbloqueio cumulativo de patamares
   interface RawAuditEvent {
     id: string;
     timestampMs: number;
@@ -1164,7 +1255,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
   for (const item of overallScore.countedSessionsAudit) {
     if (item.awardedPoints <= 0) continue;
     const sportName =
-      activeSportsMap.get(item.session.sportKey) ||
+      activeSportsMap.get(item.session.sportKey)?.name ||
       SPORT_DISPLAY_NAMES[item.session.sportKey] ||
       item.session.sportKey;
     rawEvents.push({
@@ -1208,7 +1299,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
   overallScore.progressionCycles.forEach((cyc, idx) => {
     if (cyc.weightedBonus <= 0) return;
     const sportName =
-      activeSportsMap.get(cyc.sportKey) ||
+      activeSportsMap.get(cyc.sportKey)?.name ||
       SPORT_DISPLAY_NAMES[cyc.sportKey] ||
       cyc.sportKey;
     const metricDesc =
@@ -1339,10 +1430,8 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     });
   }
 
-  // Últimos 20 eventos em ordem reversa (mais recente no topo)
   const recentPointsTimeline = chronologicalTimeline.slice(-20).reverse();
 
-  // Plano concreto para o próximo nível com base no ritmo real das últimas 4 semanas
   let nextTierPlan: RankingDetails['nextTierPlan'];
   if (!overallTierInfo.nextTier) {
     nextTierPlan = {
@@ -1371,7 +1460,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     const estimatedWeeksAtCurrentPace =
       avgWeeklyPts >= 10 ? Math.max(1, Math.ceil(pointsRemaining / avgWeeklyPts)) : null;
 
-    const activeNames = Array.from(activeSportsMap.values());
+    const activeNames = Array.from(activeSportsMap.values()).map((m) => m.name);
     const sportsPhrase =
       activeNames.length >= 2
         ? `${activeNames[0]} ou ${activeNames[1]}`
@@ -1380,6 +1469,12 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
           : 'suas modalidades principais';
 
     const steps: string[] = [];
+    if (convergence.balanceNotice) {
+      steps.push(convergence.balanceNotice);
+    } else if (convergence.fastestNextStepHint) {
+      steps.push(convergence.fastestNextStepHint.summary);
+    }
+
     if (estimatedWeeksAtCurrentPace !== null) {
       steps.push(
         `Manter o ritmo atual (~${Math.round(avgWeeklyPts)} pts/sem.) por cerca de ~${estimatedWeeksAtCurrentPace} ${
@@ -1401,10 +1496,6 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
       steps.push(
         `Concluir 1 sessão nos próximos ${overallScore.inactivityShieldDaysLeft} dias para renovar os 14 dias de Proteção de Patamar`
       );
-    } else {
-      steps.push(
-        'Garantir pelo menos 2 dias ativos por semana para escalar o bônus semanal de consistência (+15 até +50 pts)'
-      );
     }
 
     nextTierPlan = {
@@ -1419,6 +1510,9 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
   const details: RankingDetails = {
     summary: {
       level: overallTierInfo.tier.level,
+      maxLevel: convergence.maxLevel,
+      routeName: convergence.routeName,
+      equippedSynergyTitle: convergence.equippedSynergyTitle,
       title: overallTierInfo.tier.title,
       universe: overallTierInfo.tier.universe,
       tagline: overallTierInfo.tier.tagline,
@@ -1443,6 +1537,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     recentPointsTimeline,
     unlockedMilestones,
     nextTierPlan,
+    convergence,
   };
 
   return RankingDetailsSchema.parse(details);
@@ -1473,7 +1568,15 @@ export async function invalidateUserRankingCache(userId: string): Promise<void> 
 
 export class RankingService {
   private async loadUserRankingInput(userId: string): Promise<ComputeRankingInput> {
-    const [mainSessions, strengthSessions, activeUserSports, userSettings, readinessCount, physiqueAssessmentsCount] = await Promise.all([
+    const [
+      mainSessions,
+      strengthSessions,
+      allUserSports,
+      userSettings,
+      userProfile,
+      readinessCount,
+      physiqueAssessmentsCount,
+    ] = await Promise.all([
       SessionModel.find(scopedFilter(userId, { status: 'completed' }))
         .select('sportKey startedAt durationSeconds rpe sessionalLoad load metrics notes')
         .sort({ startedAt: 1 })
@@ -1484,12 +1587,15 @@ export class RankingService {
         )
         .sort({ startedAt: 1 })
         .lean(),
-      UserSportModel.find(scopedFilter(userId, { isActive: true }))
-        .select('sportKey displayName isActive')
+      UserSportModel.find(scopedFilter(userId))
+        .select('sportKey domain displayName isActive')
         .sort({ isCustom: 1, createdAt: 1 })
         .lean(),
       UserSettingsModel.findOne(scopedFilter(userId))
         .select('timezone weekStart streakGraceDays')
+        .lean(),
+      ProfileModel.findOne(scopedFilter(userId))
+        .select('convergenceFocusDomains equippedSynergyTitleId activeSports')
         .lean(),
       DailyReadinessModel.countDocuments(scopedFilter(userId)),
       PhysiqueAssessmentModel.countDocuments(scopedFilter(userId)),
@@ -1552,18 +1658,32 @@ export class RankingService {
       });
     }
 
+    // Se o usuário ainda não inicializou UserSportModel no banco, usa activeSports do perfil como fallback
+    const mappedSports: RankingUserSportInput[] =
+      allUserSports.length > 0
+        ? allUserSports.map((us) => ({
+            sportKey: us.sportKey,
+            displayName: us.displayName,
+            domain: us.domain ?? null,
+            isActive: Boolean(us.isActive),
+          }))
+        : (userProfile?.activeSports ?? ['running']).map((sk) => ({
+            sportKey: sk,
+            displayName: SPORT_DISPLAY_NAMES[sk] || sk,
+            domain: resolveSportDomain(sk),
+            isActive: true,
+          }));
+
     return {
       sessions: unifiedSessions,
-      userSports: activeUserSports.map((us) => ({
-        sportKey: us.sportKey,
-        displayName: us.displayName,
-        isActive: Boolean(us.isActive),
-      })),
+      userSports: mappedSports,
       timezone: userSettings?.timezone,
       weekStart: userSettings?.weekStart === 'sunday' ? 'sunday' : 'monday',
       streakGraceDays: userSettings?.streakGraceDays ?? 1,
       readinessCount,
       physiqueAssessmentsCount,
+      convergenceFocusDomains: (userProfile?.convergenceFocusDomains as AthleticDomainId[]) ?? [],
+      equippedSynergyTitleId: userProfile?.equippedSynergyTitleId ?? null,
     };
   }
 
@@ -1578,7 +1698,7 @@ export class RankingService {
       if (cached) {
         try {
           const parsed = RankingSummarySchema.safeParse(JSON.parse(cached));
-          if (parsed.success) {
+          if (parsed.success && parsed.data.convergence) {
             return parsed.data;
           }
         } catch {
@@ -1606,7 +1726,7 @@ export class RankingService {
       if (cached) {
         try {
           const parsed = RankingDetailsSchema.safeParse(JSON.parse(cached));
-          if (parsed.success) {
+          if (parsed.success && parsed.data.convergence) {
             return parsed.data;
           }
         } catch {
@@ -1621,6 +1741,45 @@ export class RankingService {
     await cache.set(cacheKey, JSON.stringify(details), { ex: RANKING_CACHE_TTL_SECONDS });
 
     return details;
+  }
+
+  async updatePreferences(
+    userId: string,
+    payload: UpdateConvergencePreferencesInput
+  ): Promise<RankingSummary> {
+    if (
+      payload.equippedSynergyTitleId !== undefined &&
+      payload.equippedSynergyTitleId !== null
+    ) {
+      const currentSummary = computeRankingSummaryFromData(await this.loadUserRankingInput(userId));
+      const unlocked = currentSummary.convergence?.synergyTitles.some(
+        (title) => title.id === payload.equippedSynergyTitleId && title.unlocked
+      );
+      if (!unlocked) {
+        throw new HttpError(400, 'SYNERGY_TITLE_LOCKED', {
+          titleId: payload.equippedSynergyTitleId,
+        });
+      }
+    }
+
+    const updateSet: Record<string, any> = {};
+    if (payload.convergenceFocusDomains !== undefined) {
+      updateSet.convergenceFocusDomains = payload.convergenceFocusDomains;
+    }
+    if (payload.equippedSynergyTitleId !== undefined) {
+      updateSet.equippedSynergyTitleId = payload.equippedSynergyTitleId;
+    }
+
+    if (Object.keys(updateSet).length > 0) {
+      await ProfileModel.findOneAndUpdate(
+        scopedFilter(userId),
+        { $set: updateSet, $setOnInsert: { userId, name: 'Atleta' } },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+      await invalidateUserRankingCache(userId);
+    }
+
+    return this.getUserRanking(userId, { bypassCache: true });
   }
 
   async getTalentTree(

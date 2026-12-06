@@ -545,7 +545,7 @@ export const updateSettingsSchema = z.object({
 
 export const createCustomSportSchema = z.object({
   displayName: z.string().min(2, 'Nome do esporte deve ter no mínimo 2 caracteres').max(50),
-  domain: z.enum(ATHLETIC_DOMAINS).default('agility'),
+  domain: z.enum(ATHLETIC_DOMAINS).optional(),
   icon: z.string().default('Activity'),
   color: z.string().regex(/^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$/, 'Cor deve ser hexadecimal válido').default('#D4F684'),
   metricsConfig: z.array(
