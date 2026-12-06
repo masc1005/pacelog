@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import type { CreateInjuryInput, UpdateInjuryInput, InjuryStatus } from '@pacelog/shared';
+import type { OnboardingInitialInjuryInput } from '@pacelog/shared';
 import { InjuryModel } from './injury.model.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { HttpError } from '../../utils/httpError.js';
@@ -30,6 +31,33 @@ export class InjuryService {
       }],
     });
     return this.serialize(injury.toJSON());
+  }
+
+  async replaceOnboardingEntries(
+    userId: string,
+    inputs: OnboardingInitialInjuryInput[]
+  ): Promise<void> {
+    await InjuryModel.deleteMany(scopedFilter(userId, { source: 'onboarding' }));
+    if (inputs.length === 0) return;
+
+    const now = new Date();
+    await InjuryModel.insertMany(
+      inputs.map((input) => {
+        const notes = input.notes ?? 'Registrado na calibração inicial do Onboarding';
+        return {
+          userId,
+          source: 'onboarding',
+          region: input.region,
+          side: input.side ?? 'center',
+          severity: input.severity,
+          category: input.category ?? 'joint_discomfort',
+          notes,
+          occurredAt: now,
+          status: 'active',
+          history: [{ severity: input.severity, status: 'active', recordedAt: now, notes }],
+        };
+      })
+    );
   }
 
   async update(userId: string, id: string, input: UpdateInjuryInput) {
@@ -68,14 +96,16 @@ export class InjuryService {
   }
 
   private serialize(injury: any) {
+    const serialized = { ...injury };
+    delete serialized.source;
     return {
-      ...injury,
-      id: injury.id ?? injury._id?.toString(),
-      occurredAt: injury.occurredAt instanceof Date ? injury.occurredAt.toISOString() : injury.occurredAt,
-      resolvedAt: injury.resolvedAt ? new Date(injury.resolvedAt).toISOString() : null,
-      createdAt: injury.createdAt instanceof Date ? injury.createdAt.toISOString() : injury.createdAt,
-      updatedAt: injury.updatedAt instanceof Date ? injury.updatedAt.toISOString() : injury.updatedAt,
-      history: (injury.history ?? []).map((point: any) => ({
+      ...serialized,
+      id: serialized.id ?? serialized._id?.toString(),
+      occurredAt: serialized.occurredAt instanceof Date ? serialized.occurredAt.toISOString() : serialized.occurredAt,
+      resolvedAt: serialized.resolvedAt ? new Date(serialized.resolvedAt).toISOString() : null,
+      createdAt: serialized.createdAt instanceof Date ? serialized.createdAt.toISOString() : serialized.createdAt,
+      updatedAt: serialized.updatedAt instanceof Date ? serialized.updatedAt.toISOString() : serialized.updatedAt,
+      history: (serialized.history ?? []).map((point: any) => ({
         ...point,
         recordedAt: point.recordedAt instanceof Date ? point.recordedAt.toISOString() : point.recordedAt,
       })),

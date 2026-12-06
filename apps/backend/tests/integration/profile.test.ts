@@ -6,6 +6,7 @@ import { app } from '../../src/app.js';
 import { ProfileModel } from '../../src/modules/profile/profile.model.js';
 import { PhysiqueAssessmentModel } from '../../src/modules/physique/physique.model.js';
 import { InjuryModel } from '../../src/modules/injuries/injury.model.js';
+import { GoalModel } from '../../src/modules/goals/goal.model.js';
 import { UserSportModel } from '../../src/modules/settings/userSport.model.js';
 import { deleteAccountAndData } from '../../src/modules/profile/profile.service.js';
 import { auth } from '../../src/config/auth.js';
@@ -57,6 +58,7 @@ describe('Profile Module & Authorization Integration Tests', () => {
       ProfileModel.deleteMany({}),
       PhysiqueAssessmentModel.deleteMany({}),
       InjuryModel.deleteMany({}),
+      GoalModel.deleteMany({}),
       UserSportModel.deleteMany({}),
     ]);
     currentAuthUserId = null;
@@ -129,6 +131,14 @@ describe('Profile Module & Authorization Integration Tests', () => {
       expect(resOk.status).toBe(200);
       expect(resOk.body.profile.activeSports).toEqual(['running', 'boxing', 'strength']);
       expect(resOk.body.profile.primarySportKey).toBe('boxing');
+      const activeUserSports = await UserSportModel.find({ userId: 'athlete-abc', isActive: true })
+        .select('sportKey')
+        .lean();
+      expect(activeUserSports.map((sport) => sport.sportKey).sort()).toEqual([
+        'boxing',
+        'running',
+        'strength',
+      ]);
 
       // 2. Rejeitar esporte principal que não está nos esportes ativos
       const resInvalid = await request(app)
@@ -173,37 +183,39 @@ describe('Profile Module & Authorization Integration Tests', () => {
     it('POST /api/profile/onboarding v2 sincroniza UserSportModel, grava dores iniciais e devolve a Árvore de Talentos', async () => {
       currentAuthUserId = 'onboard-v2-athlete';
 
-      const res = await request(app)
-        .post('/api/profile/onboarding')
-        .send({
-          name: 'Leoni Combatente',
-          activeSports: ['boxing', 'strength', 'running'],
-          weeklySessionGoal: 5,
-          heightCm: 174,
-          currentWeightKg: 88.5,
-          biologicalSex: 'male',
-          birthDate: '1999-05-10',
-          primaryGoal: 'hybrid_athlete',
-          sportExperienceLevels: {
-            boxing: 'intermediate',
-            strength: 'advanced',
-            running: 'beginner',
+      const payload = {
+        name: 'Leoni Combatente',
+        activeSports: ['boxing', 'strength', 'running'],
+        weeklySessionGoal: 5,
+        heightCm: 174,
+        currentWeightKg: 88.5,
+        biologicalSex: 'male',
+        birthDate: '1999-05-10',
+        primaryGoal: 'hybrid_athlete',
+        convergenceFocusDomains: ['strength', 'combat'],
+        sportExperienceLevels: {
+          boxing: 'intermediate',
+          strength: 'advanced',
+          running: 'beginner',
+        },
+        initialInjuries: [
+          {
+            region: 'ombro',
+            side: 'right',
+            severity: 4,
+            category: 'joint_discomfort',
           },
-          initialInjuries: [
-            {
-              region: 'ombro',
-              side: 'right',
-              severity: 4,
-              category: 'joint_discomfort',
-            },
-          ],
-        });
+        ],
+      };
+      const res = await request(app).post('/api/profile/onboarding').send(payload);
 
       expect(res.status).toBe(200);
       expect(res.body.profile.currentWeightKg).toBe(88.5);
       expect(res.body.profile.primaryGoal).toBe('hybrid_athlete');
       expect(res.body.talentTree).toBeDefined();
       expect(res.body.talentTree.build.name).toBe('Combate Híbrido');
+      expect(res.body.ranking.convergence.isManualFocus).toBe(true);
+      expect(res.body.ranking.convergence.routeId).toBe('caminho_taijutsu');
 
       const activeUserSports = await UserSportModel.find({
         userId: 'onboard-v2-athlete',
@@ -217,6 +229,15 @@ describe('Profile Module & Authorization Integration Tests', () => {
       expect(injuries).toHaveLength(1);
       expect(injuries[0].region).toBe('ombro');
       expect(injuries[0].severity).toBe(4);
+      expect(injuries[0].source).toBe('onboarding');
+      expect(await GoalModel.countDocuments({ userId: 'onboard-v2-athlete', isOnboardingDefault: true }))
+        .toBe(1);
+
+      const retryRes = await request(app).post('/api/profile/onboarding').send(payload);
+      expect(retryRes.status).toBe(200);
+      expect(await InjuryModel.countDocuments({ userId: 'onboard-v2-athlete' })).toBe(1);
+      expect(await GoalModel.countDocuments({ userId: 'onboard-v2-athlete', isOnboardingDefault: true }))
+        .toBe(1);
     });
 
 
