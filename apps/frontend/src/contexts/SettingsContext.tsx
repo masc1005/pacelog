@@ -9,6 +9,7 @@ import type {
   TrainingReminder,
   UserSportDTO,
   SportMetricConfig,
+  AthleticDomainId,
 } from '@pacelog/shared';
 
 const LOCAL_STORAGE_SETTINGS_KEY = 'pacelog_user_settings_cache';
@@ -24,13 +25,19 @@ interface SettingsContextType {
   loadUserSports: () => Promise<void>;
   createCustomSport: (input: {
     displayName: string;
+    domain?: AthleticDomainId;
     icon?: string;
     color?: string;
     metricsConfig?: SportMetricConfig[];
   }) => Promise<UserSportDTO>;
   updateSport: (
     sportKey: string,
-    input: { isActive?: boolean; defaultGearId?: string | null; metricsConfig?: SportMetricConfig[] }
+    input: {
+      isActive?: boolean;
+      domain?: AthleticDomainId;
+      defaultGearId?: string | null;
+      metricsConfig?: SportMetricConfig[];
+    }
   ) => Promise<UserSportDTO>;
   restoreSportMetrics: (sportKey: string) => Promise<UserSportDTO>;
   // Formatters
@@ -228,6 +235,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   // Esportes Customizados e Configuração de Métricas
   const createCustomSport = async (input: {
     displayName: string;
+    domain?: AthleticDomainId;
     icon?: string;
     color?: string;
     metricsConfig?: SportMetricConfig[];
@@ -249,7 +257,12 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const updateSport = async (
     sportKey: string,
-    input: { isActive?: boolean; defaultGearId?: string | null; metricsConfig?: SportMetricConfig[] }
+    input: {
+      isActive?: boolean;
+      domain?: AthleticDomainId;
+      defaultGearId?: string | null;
+      metricsConfig?: SportMetricConfig[];
+    }
   ): Promise<UserSportDTO> => {
     try {
       const sport = await apiClient<UserSportDTO>(`/api/settings/sports/${sportKey}`, {

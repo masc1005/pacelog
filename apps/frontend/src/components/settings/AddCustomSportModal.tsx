@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { useSettings } from '../../hooks/useSettings';
 import { Activity, Dumbbell, Flame, Zap, Sun, Waves, Bike, Shield, Trophy, X } from 'lucide-react';
+import {
+  ATHLETIC_DOMAINS,
+  ATHLETIC_DOMAIN_META,
+  resolveSportDomain,
+  type AthleticDomainId,
+} from '@pacelog/shared';
 
 interface AddCustomSportModalProps {
   onClose: () => void;
@@ -34,6 +40,8 @@ const PRESET_COLORS = [
 export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClose }) => {
   const { createCustomSport } = useSettings();
   const [displayName, setDisplayName] = useState('');
+  const [domain, setDomain] = useState<AthleticDomainId>('agility');
+  const [domainWasSelected, setDomainWasSelected] = useState(false);
   const [icon, setIcon] = useState('Activity');
   const [color, setColor] = useState('#C8FF47');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,6 +53,7 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
     try {
       await createCustomSport({
         displayName: displayName.trim(),
+        domain,
         icon,
         color,
       });
@@ -96,9 +105,47 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
               placeholder="Ex: Beach Tennis, Remo, Crossfit..."
               className="w-full input-precision p-2.5 text-xs font-sans bg-[#0E1520] text-[#F1F5F9] border border-white/[0.06] rounded"
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => {
+                const nextName = e.target.value;
+                setDisplayName(nextName);
+                if (!domainWasSelected) {
+                  setDomain(resolveSportDomain(`custom_${nextName}`, undefined, nextName));
+                }
+              }}
               autoFocus
             />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="custom-sport-domain"
+              className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest"
+            >
+              Domínio atlético
+            </label>
+            <select
+              id="custom-sport-domain"
+              value={domain}
+              onChange={(event) => {
+                const nextDomain = ATHLETIC_DOMAINS.find(
+                  (domainId) => domainId === event.target.value
+                );
+                if (nextDomain) {
+                  setDomain(nextDomain);
+                  setDomainWasSelected(true);
+                }
+              }}
+              className="w-full input-precision p-2.5 text-xs font-sans bg-[#0E1520] text-[#F1F5F9] border border-white/[0.06] rounded"
+            >
+              {ATHLETIC_DOMAINS.map((domainId) => (
+                <option key={domainId} value={domainId}>
+                  {ATHLETIC_DOMAIN_META[domainId].name}
+                </option>
+              ))}
+            </select>
+            <p className="font-sans text-[11px] text-[#94A3B8]">
+              {ATHLETIC_DOMAIN_META[domain].xpSourcesSummary}
+            </p>
           </div>
 
           {/* Escolha de Ícone */}
