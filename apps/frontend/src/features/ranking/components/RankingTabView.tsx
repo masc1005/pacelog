@@ -21,6 +21,7 @@ import type { RankingTier, SportRankTrend } from '@pacelog/shared';
 import { Card } from '../../../components/ui/Card';
 import { RankArchetypeEmblem } from './RankArchetypeEmblem';
 import { TalentTreeView } from './TalentTreeView';
+import { ConvergenceTreeView } from './ConvergenceTreeView';
 import { useRankingSummary } from '../hooks/useRankingSummary';
 
 interface PowerBracketGroup {
@@ -197,17 +198,21 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
 };
 
 export const RankingTabView: React.FC = () => {
-  const { ranking, isLoading, error, refresh } = useRankingSummary({ revalidateOnMount: true });
+  const { ranking, isLoading, error, refresh, updatePreferences } = useRankingSummary({
+    revalidateOnMount: true,
+  });
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeSubView: 'ladder' | 'tree' = searchParams.get('view') === 'tree' ? 'tree' : 'ladder';
+  const viewParam = searchParams.get('view');
+  const activeSubView =
+    viewParam === 'ladder' || viewParam === 'tree' ? viewParam : 'convergence';
   const [showAllTiers, setShowAllTiers] = useState(false);
 
-  const handleSelectSubView = (view: 'ladder' | 'tree') => {
+  const handleSelectSubView = (view: 'convergence' | 'ladder' | 'tree') => {
     const next = new URLSearchParams(searchParams);
-    if (view === 'tree') {
-      next.set('view', 'tree');
-    } else {
+    if (view === 'convergence') {
       next.delete('view');
+    } else {
+      next.set('view', view);
     }
     setSearchParams(next, { replace: true });
   };
@@ -296,10 +301,23 @@ export const RankingTabView: React.FC = () => {
     <div className="flex flex-col gap-4">
       {/* Seletor interno: Escada (Multiverso) | Árvore de Talentos */}
       <div
-        className="grid grid-cols-2 gap-1 rounded-2xl bg-[#0E1520] border border-white/[0.06] p-1"
+        className="grid grid-cols-3 gap-1 rounded-2xl bg-[#0E1520] border border-white/[0.06] p-1"
         role="tablist"
         aria-label="Modo de visualização do Rank"
       >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubView === 'convergence'}
+          onClick={() => handleSelectSubView('convergence')}
+          className={`rounded-xl px-2 py-2 text-[10px] sm:text-xs font-sans font-semibold transition-all cursor-pointer ${
+            activeSubView === 'convergence'
+              ? 'bg-[#1C2738] text-[#C8FF47]'
+              : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+          }`}
+        >
+          Convergência
+        </button>
         <button
           type="button"
           role="tab"
@@ -311,7 +329,7 @@ export const RankingTabView: React.FC = () => {
               : 'text-[#94A3B8] hover:text-[#F1F5F9]'
           }`}
         >
-          Escada (Multiverso)
+          Índice Geral
         </button>
         <button
           type="button"
@@ -324,11 +342,16 @@ export const RankingTabView: React.FC = () => {
               : 'text-[#94A3B8] hover:text-[#F1F5F9]'
           }`}
         >
-          Árvore de Talentos
+          Talentos
         </button>
       </div>
 
-      {activeSubView === 'tree' ? (
+      {activeSubView === 'convergence' ? (
+        <ConvergenceTreeView
+          convergence={ranking.convergence}
+          onSavePreferences={updatePreferences}
+        />
+      ) : activeSubView === 'tree' ? (
         <TalentTreeView />
       ) : (
         <>

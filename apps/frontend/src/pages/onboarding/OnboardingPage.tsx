@@ -1,14 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  ATHLETIC_DOMAINS,
+  ATHLETIC_DOMAIN_META,
   INJURY_REGIONS,
   PRIMARY_GOALS,
   PRIMARY_GOAL_LABELS,
   SPORT_EXPERIENCE_LABELS,
   SPORT_EXPERIENCE_LEVELS,
+  resolveSportDomain,
+  type AthleticDomainId,
   type AIScheduleActivityPreference,
   type BiologicalSex,
   type CompleteOnboardingPayload,
+  type ConvergenceStateDTO,
   type InjuryRegion,
   type InjurySide,
   type OnboardingInitialInjuryInput,
@@ -50,6 +55,7 @@ import {
   BuildPreviewCard,
   buildInitialClientTalentTree,
 } from '../../features/onboarding/components/BuildPreviewCard';
+import { ConvergencePreviewCard } from '../../features/onboarding/components/ConvergencePreviewCard';
 
 const ORDERED_ONBOARDING_SPORTS: SportKey[] = [
   'strength',
@@ -62,6 +68,11 @@ const ORDERED_ONBOARDING_SPORTS: SportKey[] = [
   'futevolei',
   'fitdance',
 ];
+
+const ONBOARDING_SPORTS_BY_DOMAIN = ATHLETIC_DOMAINS.map((domain) => ({
+  domain,
+  sports: ORDERED_ONBOARDING_SPORTS.filter((sportKey) => resolveSportDomain(sportKey) === domain),
+}));
 
 const SPORT_UI_META: Record<
   SportKey,
@@ -196,6 +207,7 @@ export const OnboardingPage: React.FC = () => {
   const [sportLevels, setSportLevels] = useState<Partial<Record<SportKey, SportExperienceLevel>>>(
     {}
   );
+  const [convergenceFocusDomains, setConvergenceFocusDomains] = useState<AthleticDomainId[]>([]);
 
   // Passo 3 — Objetivo Principal & Ritmo Semanal
   const [primaryGoal, setPrimaryGoal] = useState<PrimaryAthleteGoal>('hybrid_athlete');
@@ -208,6 +220,7 @@ export const OnboardingPage: React.FC = () => {
   // Passo 5 — Revelação da Árvore + Modal de Agenda IA
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [forgedTree, setForgedTree] = useState<TalentTreeDTO | null>(null);
+  const [forgedConvergence, setForgedConvergence] = useState<ConvergenceStateDTO | null>(null);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState<boolean>(false);
 
   // Leitura biométrica em tempo real no Passo 1
@@ -222,6 +235,15 @@ export const OnboardingPage: React.FC = () => {
   }, [heightCm, weightKg, birthDate]);
 
   const toggleSport = (key: SportKey) => {
+    if (selectedSports.includes(key)) {
+      const domain = resolveSportDomain(key);
+      const hasAnotherSportInDomain = selectedSports.some(
+        (sport) => sport !== key && resolveSportDomain(sport) === domain
+      );
+      if (!hasAnotherSportInDomain) {
+        setConvergenceFocusDomains((previous) => previous.filter((item) => item !== domain));
+      }
+    }
     setSelectedSports((prev) =>
       prev.includes(key) ? prev.filter((s) => s !== key) : [...prev, key]
     );
@@ -232,6 +254,14 @@ export const OnboardingPage: React.FC = () => {
       ...prev,
       [key]: prev[key] === lvl ? undefined : lvl,
     }));
+  };
+
+  const toggleConvergenceFocus = (domain: AthleticDomainId) => {
+    setConvergenceFocusDomains((previous) => {
+      if (previous.includes(domain)) return previous.filter((item) => item !== domain);
+      if (previous.length >= 2) return previous;
+      return [...previous, domain];
+    });
   };
 
   const toggleInjuryRegion = (region: InjuryRegion) => {
@@ -311,6 +341,8 @@ export const OnboardingPage: React.FC = () => {
     }
 
     const finalInjuries = overrideInjuries ?? (wantsInjuryReport ? injuries : []);
+    const activeDomains = new Set(selectedSports.map((sport) => resolveSportDomain(sport)));
+    const validFocusDomains = convergenceFocusDomains.filter((domain) => activeDomains.has(domain));
 
     const payload: CompleteOnboardingPayload = {
       name: trimmedName,
@@ -319,6 +351,7 @@ export const OnboardingPage: React.FC = () => {
       weeklySessionGoal,
       unitSystem: 'metric',
       primaryGoal,
+      ...(validFocusDomains.length > 0 ? { convergenceFocusDomains: validFocusDomains } : {}),
       ...(Object.keys(cleanExperience).length > 0
         ? { sportExperienceLevels: cleanExperience as Record<SportKey, SportExperienceLevel> }
         : {}),
@@ -341,7 +374,11 @@ export const OnboardingPage: React.FC = () => {
     }
 
     try {
-      const res = await apiClient<{ profile?: unknown; talentTree?: TalentTreeDTO }>(
+      const res = await apiClient<{
+        profile?: unknown;
+        talentTree?: TalentTreeDTO;
+        ranking?: { convergence?: ConvergenceStateDTO };
+      }>(
         '/api/profile/onboarding',
         {
           method: 'POST',
@@ -357,6 +394,7 @@ export const OnboardingPage: React.FC = () => {
       invalidateFrontendRankingCache();
 
       setForgedTree(res?.talentTree ?? buildInitialClientTalentTree(selectedSports));
+      setForgedConvergence(res?.ranking?.convergence ?? null);
       setStep(4);
       success('Árvore de Talentos forjada com sucesso!');
     } catch (err: any) {
@@ -638,88 +676,179 @@ export const OnboardingPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {ORDERED_ONBOARDING_SPORTS.map((key) => {
-                const meta = SPORT_UI_META[key];
-                const Icon = meta.icon;
-                const isSelected = selectedSports.includes(key);
-                const currentExp = sportLevels[key];
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const clearAll = selectedSports.length === ORDERED_ONBOARDING_SPORTS.length;
+                  setSelectedSports(clearAll ? [] : [...ORDERED_ONBOARDING_SPORTS]);
+                  if (clearAll) setConvergenceFocusDomains([]);
+                }}
+                className="rounded-lg bg-[#151E2C] px-3 py-2 font-sans text-xs font-semibold text-[#C8FF47] hover:bg-[#1C2738]"
+              >
+                {selectedSports.length === ORDERED_ONBOARDING_SPORTS.length
+                  ? 'Desmarcar todas'
+                  : 'Sou poliatleta · Marcar várias'}
+              </button>
+            </div>
 
+            <div className="flex flex-col gap-4">
+              {ONBOARDING_SPORTS_BY_DOMAIN.map(({ domain, sports }) => {
+                const domainMeta = ATHLETIC_DOMAIN_META[domain];
+                const selectedInDomain = sports.filter((sport) => selectedSports.includes(sport));
                 return (
-                  <div
-                    key={key}
-                    className={`rounded-2xl border p-3.5 transition-all flex flex-col gap-2.5 ${
-                      isSelected
-                        ? 'bg-[#0E1520] border-[#C8FF47]/60'
-                        : 'bg-[#0E1520] border-white/[0.06] hover:bg-[#151E2C]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleSport(key)}
-                      className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: `${meta.color}18` }}
-                        >
-                          <Icon className="h-5 w-5" style={{ color: meta.color }} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-sans text-sm font-bold text-[#F1F5F9] truncate">
-                            {meta.name}
-                          </p>
-                          <p className="font-sans text-[11px] text-[#94A3B8] truncate">
-                            {meta.desc}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div
-                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-all ${
-                          isSelected
-                            ? 'bg-[#C8FF47] border-[#C8FF47] text-[#070B11]'
-                            : 'border-white/15 bg-[#151E2C]'
-                        }`}
+                  <section key={domain} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between px-1">
+                      <h2
+                        className="font-mono text-[11px] font-bold uppercase tracking-widest"
+                        style={{ color: domainMeta.accentColor }}
                       >
-                        {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
-                      </div>
-                    </button>
+                        {domainMeta.name}
+                      </h2>
+                      <span className="font-mono text-[10px] text-[#64748B]">
+                        {selectedInDomain.length} selecionado(s)
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {sports.map((key) => {
+                        const meta = SPORT_UI_META[key];
+                        const Icon = meta.icon;
+                        const isSelected = selectedSports.includes(key);
+                        const currentExp = sportLevels[key];
 
-                    {isSelected && (
-                      <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-1.5">
-                        <span className="font-mono text-[9px] uppercase tracking-wider text-[#64748B] shrink-0">
-                          Ritmo p/ IA:
-                        </span>
-                        <div className="flex items-center gap-1">
-                          {SPORT_EXPERIENCE_LEVELS.map((lvl) => {
-                            const activeLvl = currentExp === lvl;
-                            return (
-                              <button
-                                key={lvl}
-                                type="button"
-                                onClick={() => setExperienceForSport(key, lvl)}
-                                className={`px-2 py-0.5 rounded-lg font-sans text-[10px] font-medium transition-colors cursor-pointer ${
-                                  activeLvl
-                                    ? 'bg-[#1C2738] text-[#C8FF47] font-semibold'
-                                    : 'bg-[#151E2C] text-[#94A3B8] hover:text-[#F1F5F9]'
+                        return (
+                          <div
+                            key={key}
+                            className={`rounded-2xl border p-3.5 transition-all flex flex-col gap-2.5 ${
+                              isSelected
+                                ? 'bg-[#0E1520] border-[#C8FF47]/60'
+                                : 'bg-[#0E1520] border-white/[0.06] hover:bg-[#151E2C]'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleSport(key)}
+                              className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div
+                                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                                  style={{ backgroundColor: `${meta.color}18` }}
+                                >
+                                  <Icon className="h-5 w-5" style={{ color: meta.color }} />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="font-sans text-sm font-bold text-[#F1F5F9] truncate">
+                                    {meta.name}
+                                  </p>
+                                  <p className="font-sans text-[11px] text-[#94A3B8] truncate">
+                                    {meta.desc}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div
+                                className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-all ${
+                                  isSelected
+                                    ? 'bg-[#C8FF47] border-[#C8FF47] text-[#070B11]'
+                                    : 'border-white/15 bg-[#151E2C]'
                                 }`}
                               >
-                                {SPORT_EXPERIENCE_LABELS[lvl]}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                                {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                              </div>
+                            </button>
+
+                            {isSelected && (
+                              <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-1.5">
+                                <span className="font-mono text-[9px] uppercase tracking-wider text-[#64748B] shrink-0">
+                                  Ritmo p/ IA:
+                                </span>
+                                <div className="flex items-center gap-1">
+                                  {SPORT_EXPERIENCE_LEVELS.map((lvl) => {
+                                    const activeLvl = currentExp === lvl;
+                                    return (
+                                      <button
+                                        key={lvl}
+                                        type="button"
+                                        onClick={() => setExperienceForSport(key, lvl)}
+                                        className={`px-2 py-0.5 rounded-lg font-sans text-[10px] font-medium transition-colors cursor-pointer ${
+                                          activeLvl
+                                            ? 'bg-[#1C2738] text-[#C8FF47] font-semibold'
+                                            : 'bg-[#151E2C] text-[#94A3B8] hover:text-[#F1F5F9]'
+                                        }`}
+                                      >
+                                        {SPORT_EXPERIENCE_LABELS[lvl]}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
                 );
               })}
             </div>
 
             {/* Banner dinâmico "Uau" reagindo ao vivo */}
             <div className="sticky bottom-3 z-20 flex flex-col gap-2.5 bg-[#070B11]/90 backdrop-blur-md pt-1">
+              <ConvergencePreviewCard
+                selectedSports={selectedSports}
+                manualFocusDomains={convergenceFocusDomains}
+              />
+              {selectedSports.length >= 4 && (
+                <div className="rounded-2xl border border-white/[0.06] bg-[#0E1520] p-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-sans text-xs font-semibold text-[#F1F5F9]">
+                        Quer perseguir uma classe específica?
+                      </p>
+                      <p className="font-sans text-[11px] text-[#94A3B8] mt-0.5">
+                        Escolha até 2 domínios ou mantenha a build automática.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setConvergenceFocusDomains([])}
+                      className={`shrink-0 rounded-lg px-2.5 py-1.5 font-mono text-[10px] ${
+                        convergenceFocusDomains.length === 0
+                          ? 'bg-[#C8FF47]/15 text-[#C8FF47]'
+                          : 'bg-[#151E2C] text-[#94A3B8]'
+                      }`}
+                    >
+                      Automático
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {ATHLETIC_DOMAINS.filter((domain) =>
+                      selectedSports.some((sport) => resolveSportDomain(sport) === domain)
+                    ).map((domain) => {
+                      const selected = convergenceFocusDomains.includes(domain);
+                      return (
+                        <button
+                          key={domain}
+                          type="button"
+                          onClick={() => toggleConvergenceFocus(domain)}
+                          disabled={!selected && convergenceFocusDomains.length >= 2}
+                          className={`rounded-full px-2.5 py-1 font-mono text-[10px] disabled:opacity-40 ${
+                            selected ? 'text-[#070B11]' : 'bg-[#151E2C] text-[#CBD5E1]'
+                          }`}
+                          style={
+                            selected
+                              ? { backgroundColor: ATHLETIC_DOMAIN_META[domain].accentColor }
+                              : undefined
+                          }
+                        >
+                          {ATHLETIC_DOMAIN_META[domain].shortName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <BuildPreviewCard selectedSports={selectedSports} />
               <Button
                 variant="primary"
@@ -1025,17 +1154,53 @@ export const OnboardingPage: React.FC = () => {
             <div className="text-center sm:text-left">
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#C8FF47]/12 text-[#C8FF47] font-mono text-[10px] font-bold uppercase tracking-wider">
                 <Sparkles className="h-3 w-3" />
-                Build Forjada • Nv. 1 Humano Comum
+                Build Forjada
+                {forgedConvergence
+                  ? ` • Nv. ${forgedConvergence.level} / ${forgedConvergence.maxLevel}`
+                  : ' • Nv. 1'}
               </div>
               <h1 className="font-sans text-2xl sm:text-3xl font-bold text-[#F1F5F9] tracking-tight mt-2">
-                Sua Árvore de Talentos está viva
+                Sua rota de convergência está viva
               </h1>
               <p className="font-sans text-xs sm:text-sm text-[#94A3B8] mt-1">
-                Toque em qualquer nó abaixo para ver como evoluí-lo nos treinos. Cada nível
-                alcançado soma XP direto no seu Rank Geral.
+                {forgedConvergence?.routeName ??
+                  'A evolução dos seus domínios já está pronta para começar.'}
               </p>
             </div>
 
+            {forgedConvergence && (
+              <div className="rounded-2xl border border-white/[0.06] bg-[#0E1520] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p
+                      className="font-sans text-lg font-bold"
+                      style={{ color: forgedConvergence.accentColor }}
+                    >
+                      {forgedConvergence.classTitle}
+                    </p>
+                    <p className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] mt-1">
+                      {forgedConvergence.eraName}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs font-bold text-[#F1F5F9] shrink-0">
+                    Nv. {forgedConvergence.level} / {forgedConvergence.maxLevel}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-[#151E2C] overflow-hidden mt-3">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${forgedConvergence.progressPercent}%`,
+                      backgroundColor: forgedConvergence.accentColor,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <p className="font-sans text-xs text-[#94A3B8]">
+              A Árvore de Talentos complementa sua rota com marcos específicos das modalidades.
+            </p>
             <TalentTreeView
               externalTree={forgedTree ?? buildInitialClientTalentTree(selectedSports)}
               compactHeader

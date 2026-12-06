@@ -1,5 +1,10 @@
 import { apiClient } from '../lib/api';
-import type { RankingSummary, RankingDetails, TalentTreeDTO } from '@pacelog/shared';
+import type {
+  RankingSummary,
+  RankingDetails,
+  TalentTreeDTO,
+  UpdateConvergencePreferencesInput,
+} from '@pacelog/shared';
 
 export const rankingApi = {
   getSummary: (refresh = false) =>
@@ -12,6 +17,11 @@ export const rankingApi = {
     apiClient<TalentTreeDTO>(
       refresh ? '/api/ranking/talent-tree?refresh=1' : '/api/ranking/talent-tree'
     ),
+  updatePreferences: (input: UpdateConvergencePreferencesInput) =>
+    apiClient<RankingSummary>('/api/ranking/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
 };
 
 /** Alias semântico usado pela tela de auditoria do patamar. */

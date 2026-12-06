@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RankingSummary } from '@pacelog/shared';
+import type { RankingSummary, UpdateConvergencePreferencesInput } from '@pacelog/shared';
 import { rankingApi } from '../../../services/ranking.api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { invalidateFrontendRankingDetailsCache } from './useRankingDetails';
@@ -126,10 +126,27 @@ export function useRankingSummary(options?: { revalidateOnMount?: boolean }) {
     return fetchRanking(true);
   }, [userId]);
 
+  const updatePreferences = useCallback(
+    async (input: UpdateConvergencePreferencesInput) => {
+      const summary = await rankingApi.updatePreferences(input);
+      invalidateFrontendRankingDetailsCache();
+      invalidateFrontendTalentTreeCache();
+      setShared({
+        data: summary,
+        isLoading: false,
+        error: null,
+        fetchedAt: Date.now(),
+      });
+      return summary;
+    },
+    []
+  );
+
   return {
     ranking: state.data,
     isLoading: state.isLoading,
     error: state.error,
     refresh,
+    updatePreferences,
   };
 }

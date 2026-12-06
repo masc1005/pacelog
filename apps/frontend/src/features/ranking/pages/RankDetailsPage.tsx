@@ -79,6 +79,55 @@ function SummaryCard({ details }: { details: RankingDetails }) {
   );
 }
 
+function ConvergenceSection({ details }: { details: RankingDetails }) {
+  const convergence = details.convergence;
+  if (!convergence) return null;
+
+  const activeDomains = convergence.domains.filter((domain) => domain.isEnabled);
+  return (
+    <section>
+      <SectionTitle>Rota de Convergência</SectionTitle>
+      <div className="rounded-2xl border border-white/[0.06] bg-[#0E1520] p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
+              {convergence.routeName} · {convergence.eraName}
+            </p>
+            <h2 className="mt-1 truncate text-lg font-bold" style={{ color: convergence.accentColor }}>
+              {convergence.classTitle}
+            </h2>
+          </div>
+          <span className="shrink-0 font-mono text-xs font-bold text-white">
+            Nv. {convergence.level} / {convergence.maxLevel}
+          </span>
+        </div>
+        <ProgressBar percent={convergence.progressPercent} color={convergence.accentColor} />
+        {convergence.balanceNotice && (
+          <p className="mt-2 text-xs text-amber-300">{convergence.balanceNotice}</p>
+        )}
+        {activeDomains.length > 0 && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {activeDomains.map((domain) => (
+              <div key={domain.domain} className="rounded-xl bg-[#151E2C] px-3 py-2">
+                <p className="font-mono text-[9px] uppercase text-slate-400">{domain.name}</p>
+                <p className="mt-0.5 truncate text-xs font-semibold" style={{ color: domain.accentColor }}>
+                  Nv. {domain.level} · {domain.tierTitle}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+        <Link
+          to="/progress?tab=rank"
+          className="mt-3 inline-flex text-xs font-semibold text-[#C8FF47]"
+        >
+          Ver todos os domínios e títulos
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 function PillarsSection({ details }: { details: RankingDetails }) {
   return (
     <section>
@@ -349,6 +398,7 @@ export function RankDetailsPage() {
       ) : details ? (
         <>
           <SummaryCard details={details} />
+          <ConvergenceSection details={details} />
           <PillarsSection details={details} />
           <HighlightsSection details={details} />
           <NextTierSection details={details} />

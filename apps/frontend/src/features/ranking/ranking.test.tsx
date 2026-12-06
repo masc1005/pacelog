@@ -1,8 +1,20 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { RANKING_TIERS, resolveTierByPoints } from '@pacelog/shared';
-import type { RankingSummary, RankingDetails, TalentTreeDTO } from '@pacelog/shared';
+import {
+  ATHLETIC_DOMAINS,
+  CONVERGENCE_ROUTES,
+  DOMAIN_LADDERS,
+  RANKING_TIERS,
+  resolveConvergenceStep,
+  resolveTierByPoints,
+} from '@pacelog/shared';
+import type {
+  ConvergenceStateDTO,
+  RankingSummary,
+  RankingDetails,
+  TalentTreeDTO,
+} from '@pacelog/shared';
 import { RankArchetypeEmblem } from './components/RankArchetypeEmblem';
 import { RankingBadgePill } from './components/RankingBadgePill';
 import { RankingTabView } from './components/RankingTabView';
@@ -23,12 +35,85 @@ vi.mock('./hooks/useRankingSummary', () => ({
     isLoading: false,
     error: null,
     refresh: vi.fn(),
+    updatePreferences: vi.fn(),
   }),
   invalidateFrontendRankingCache: vi.fn(),
 }));
 
 const mockDetailsState: { details: RankingDetails | null } = { details: null };
 const mockTreeState: { talentTree: TalentTreeDTO | null } = { talentTree: null };
+
+function makeConvergence(): ConvergenceStateDTO {
+  const route = CONVERGENCE_ROUTES.caminho_taijutsu;
+  const currentStep = resolveConvergenceStep(route, 3);
+  const nextStep = resolveConvergenceStep(route, 4);
+  return {
+    routeId: route.id,
+    routeName: route.name,
+    routeTagline: route.tagline,
+    buildMode: 'hybrid',
+    isManualFocus: false,
+    manualFocusDomains: [],
+    level: 3,
+    maxLevel: route.maxLevel,
+    era: currentStep.era,
+    eraName: currentStep.eraName,
+    classTitle: currentStep.fullTitle,
+    baseClassTitle: currentStep.baseTitle,
+    degreeRoman: currentStep.degreeRoman,
+    universe: currentStep.universe,
+    universeLabel: currentStep.universeLabel,
+    accentColor: currentStep.accentColor,
+    progressPercent: 55,
+    nextClassTitle: nextStep.fullTitle,
+    xpToNextConvergenceLevel: 250,
+    guidingDomains: ['strength', 'combat'],
+    activeDomainsCount: 2,
+    versatilityBonusPercent: 0,
+    transcendenceBonusLevels: 0,
+    balanceNotice: null,
+    fastestNextStepHint: null,
+    domains: ATHLETIC_DOMAINS.map((domain) => {
+      const tier = DOMAIN_LADDERS[domain][0];
+      const enabled = domain === 'strength' || domain === 'combat';
+      return {
+        domain,
+        name: domain,
+        shortName: domain,
+        accentColor: tier.accentColor,
+        isEnabled: enabled,
+        isGuiding: enabled,
+        xp: enabled ? 300 : 0,
+        recent60dXp: enabled ? 120 : 0,
+        recent60dSharePercent: enabled ? 50 : 0,
+        level: enabled ? 3 : 1,
+        effectiveLevel: enabled ? 3 : 1,
+        isCappedByBalance: false,
+        era: tier.era,
+        tierTitle: tier.title,
+        universe: tier.universe,
+        universeLabel: tier.universeLabel,
+        progressPercent: 55,
+        xpRemainingToNextLevel: 250,
+        nextTierTitle: DOMAIN_LADDERS[domain][1].title,
+        sportBreakdown: [],
+      };
+    }),
+    synergyTitles: [
+      {
+        id: 'syn_demo',
+        title: 'Demônio da Arena',
+        subtitle: 'Força Nv. 12 + Combate Nv. 12',
+        universe: 'baki',
+        accentColor: '#FF6B4A',
+        unlocked: false,
+        equipped: false,
+        progressPercent: 25,
+      },
+    ],
+    equippedSynergyTitle: null,
+  };
+}
 
 vi.mock('./hooks/useTalentTree', () => ({
   useTalentTree: () => ({
@@ -113,7 +198,7 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     };
 
     const html = renderToString(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/progress?tab=rank&view=ladder']}>
         <RankingTabView />
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
@@ -129,9 +214,42 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     expect(html).not.toContain('Deus do Olimpo');
   });
 
+  it('abre por padrão a convergência e mostra a rota, os domínios ativos e a coleção de sinergias', () => {
+    const resolved = resolveTierByPoints(1200);
+    mockRankingState.ranking = {
+      overall: {
+        points: 1200,
+        tier: resolved.tier,
+        nextTier: resolved.nextTier,
+        pointsToNextTier: resolved.pointsToNextTier,
+        progressPercent: resolved.progressPercent,
+        breakdown: {
+          consistencyPoints: 300,
+          volumePoints: 800,
+          progressionPoints: 100,
+        },
+        inactivityShieldDaysLeft: 10,
+      },
+      bySport: [],
+      convergence: makeConvergence(),
+    };
+
+    const html = renderToString(
+      <MemoryRouter initialEntries={['/progress?tab=rank']}>
+        <RankingTabView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+
+    expect(html).toContain('Caminho do Taijutsu');
+    expect(html).toContain('Nv. 3 / 50');
+    expect(html).toContain('Domínios ativos');
+    expect(html).toContain('Títulos de sinergia');
+    expect(html).toContain('Automático');
+  });
+
   it('RankingTabView expõe link para a auditoria /progress/rank/details', () => {
     const html = renderToString(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/progress?tab=rank&view=ladder']}>
         <RankingTabView />
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
@@ -209,12 +327,12 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
 
   it('renderiza o seletor Escada (Multiverso) | Árvore de Talentos e a Constelação Vertical com Build e Sinergias', () => {
     const ladderHtml = renderToString(
-      <MemoryRouter initialEntries={['/progress?tab=rank']}>
+      <MemoryRouter initialEntries={['/progress?tab=rank&view=ladder']}>
         <RankingTabView />
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
-    expect(ladderHtml).toContain('Escada (Multiverso)');
-    expect(ladderHtml).toContain('Árvore de Talentos');
+    expect(ladderHtml).toContain('Índice Geral');
+    expect(ladderHtml).toContain('Talentos');
 
     mockTreeState.talentTree = {
       build: {
