@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Flame,
   Dumbbell,
@@ -20,6 +20,7 @@ import { RANKING_TIERS, RANK_UNIVERSE_LABELS } from '@pacelog/shared';
 import type { RankingTier, SportRankTrend } from '@pacelog/shared';
 import { Card } from '../../../components/ui/Card';
 import { RankArchetypeEmblem } from './RankArchetypeEmblem';
+import { TalentTreeView } from './TalentTreeView';
 import { useRankingSummary } from '../hooks/useRankingSummary';
 
 interface PowerBracketGroup {
@@ -197,7 +198,19 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
 
 export const RankingTabView: React.FC = () => {
   const { ranking, isLoading, error, refresh } = useRankingSummary({ revalidateOnMount: true });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSubView: 'ladder' | 'tree' = searchParams.get('view') === 'tree' ? 'tree' : 'ladder';
   const [showAllTiers, setShowAllTiers] = useState(false);
+
+  const handleSelectSubView = (view: 'ladder' | 'tree') => {
+    const next = new URLSearchParams(searchParams);
+    if (view === 'tree') {
+      next.set('view', 'tree');
+    } else {
+      next.delete('view');
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const focusedTiers = useMemo(() => {
     const currentIdx = Math.max(0, (ranking?.overall.tier.level ?? 1) - 1);
@@ -281,6 +294,44 @@ export const RankingTabView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Seletor interno: Escada (Multiverso) | Árvore de Talentos */}
+      <div
+        className="grid grid-cols-2 gap-1 rounded-2xl bg-[#0E1520] border border-white/[0.06] p-1"
+        role="tablist"
+        aria-label="Modo de visualização do Rank"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubView === 'ladder'}
+          onClick={() => handleSelectSubView('ladder')}
+          className={`rounded-xl px-3 py-2 text-xs font-sans font-semibold transition-all cursor-pointer ${
+            activeSubView === 'ladder'
+              ? 'bg-[#1C2738] text-[#F1F5F9]'
+              : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+          }`}
+        >
+          Escada (Multiverso)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubView === 'tree'}
+          onClick={() => handleSelectSubView('tree')}
+          className={`rounded-xl px-3 py-2 text-xs font-sans font-semibold transition-all cursor-pointer ${
+            activeSubView === 'tree'
+              ? 'bg-[#1C2738] text-[#C8FF47]'
+              : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+          }`}
+        >
+          Árvore de Talentos
+        </button>
+      </div>
+
+      {activeSubView === 'tree' ? (
+        <TalentTreeView />
+      ) : (
+        <>
       {/* ==========================================
           1. HERO CARD DO PATAMAR ATUAL (NV X / 25)
       ========================================== */}
@@ -600,6 +651,8 @@ export const RankingTabView: React.FC = () => {
           )}
         </button>
       </section>
+        </>
+      )}
     </div>
   );
 };

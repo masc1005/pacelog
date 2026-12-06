@@ -1,5 +1,5 @@
 import { apiClient } from '../lib/api';
-import type { RankingSummary, RankingDetails } from '@pacelog/shared';
+import type { RankingSummary, RankingDetails, TalentTreeDTO } from '@pacelog/shared';
 
 export const rankingApi = {
   getSummary: (refresh = false) =>
@@ -8,7 +8,14 @@ export const rankingApi = {
     apiClient<RankingDetails>(
       refresh ? '/api/ranking/details?refresh=1' : '/api/ranking/details'
     ),
+  getTalentTree: (refresh = false) =>
+    apiClient<TalentTreeDTO>(
+      refresh ? '/api/ranking/talent-tree?refresh=1' : '/api/ranking/talent-tree'
+    ),
 };
 
 /** Alias semântico usado pela tela de auditoria do patamar. */
 export const getRankingDetails = (refresh = false) => rankingApi.getDetails(refresh);
+
+/** Alias semântico usado pela Árvore de Talentos. */
+export const getTalentTree = (refresh = false) => rankingApi.getTalentTree(refresh);
