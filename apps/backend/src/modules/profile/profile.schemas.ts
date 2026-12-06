@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { SPORT_KEYS, BIOLOGICAL_SEX_VALUES } from '@pacelog/shared';
+import {
+  BIOLOGICAL_SEX_VALUES,
+  PRIMARY_GOALS,
+  SPORT_KEYS,
+  completeOnboardingPayloadSchema,
+} from '@pacelog/shared';
 
 const sportKeyEnum = z.enum(SPORT_KEYS);
 const biologicalSexEnum = z.enum(BIOLOGICAL_SEX_VALUES);
@@ -23,6 +28,7 @@ export const updateProfileSchema = z.object({
   streakEnabled: z.boolean().optional(),
   aiInsightsEnabled: z.boolean().optional(),
   primarySportKey: sportKeyEnum.optional(),
+  primaryGoal: z.enum(PRIMARY_GOALS).optional(),
 });
 
 export const updateSportsSchema = z.object({
@@ -32,18 +38,7 @@ export const updateSportsSchema = z.object({
   primarySportKey: sportKeyEnum.optional(),
 });
 
-export const onboardingSchema = z.object({
-  name: z.string().min(2, 'Nome é obrigatório').max(100),
-  activeSports: z
-    .array(sportKeyEnum)
-    .min(1, 'Selecione pelo menos 1 esporte'),
-  primarySportKey: sportKeyEnum,
-  weeklySessionGoal: z.number().int().min(1).max(30).default(4),
-  unitSystem: z.enum(['metric', 'imperial']).default('metric'),
-  heightCm: z.number().min(100, 'Altura mínima é 100 cm').max(250, 'Altura máxima é 250 cm').optional(),
-  biologicalSex: biologicalSexEnum.optional(),
-  birthDate: birthDateSchema.optional(),
-});
+export const onboardingSchema = completeOnboardingPayloadSchema;
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type UpdateSportsInput = z.infer<typeof updateSportsSchema>;

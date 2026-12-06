@@ -20,6 +20,16 @@ import { SessionModel } from '../sessions/session.model.js';
 import { ActiveStrengthSessionModel } from '../strength/strength-session.model.js';
 import { UserSportModel } from '../settings/userSport.model.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
+import { DailyReadinessModel } from '../readiness/readiness.model.js';
+import { PhysiqueAssessmentModel } from '../physique/physique.model.js';
+import {
+  TalentTreeSchema,
+  type TalentTreeDTO,
+} from '@pacelog/shared';
+import {
+  buildUserTalentTreeCacheKey,
+  computeTalentTreeWithAudit,
+} from './talent-tree.service.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { cache } from '../../config/cache.js';
 import {
@@ -102,6 +112,8 @@ export interface ComputeRankingInput {
   weekStart?: WeekStart;
   streakGraceDays?: number;
   referenceDate?: Date;
+  readinessCount?: number;
+  physiqueAssessmentsCount?: number;
 }
 
 interface NormalizedRankingSession {
@@ -847,7 +859,25 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
     referenceDate,
   });
 
-  const overallTierInfo = resolveTierByPoints(overallScore.points);
+  const breakthroughsBySport: Record<string, number> = {};
+  for (const cyc of overallScore.progressionCycles) {
+    breakthroughsBySport[cyc.sportKey] = (breakthroughsBySport[cyc.sportKey] ?? 0) + 1;
+  }
+  const talentEval = computeTalentTreeWithAudit({
+    sessions: input.sessions,
+    userSports: input.userSports,
+    timezone: tz,
+    weekStart,
+    readinessCount: input.readinessCount,
+    physiqueAssessmentsCount: input.physiqueAssessmentsCount,
+    progressionBreakthroughsBySport: breakthroughsBySport,
+  });
+  const scaledTalentPoints = Math.round(
+    talentEval.allTimeRawTalentXp * overallScore.decayMultiplier
+  );
+  const totalOverallPoints = overallScore.points + scaledTalentPoints;
+
+  const overallTierInfo = resolveTierByPoints(totalOverallPoints);
 
   // Filtro estrito: exibe em `bySport` EXCLUSIVAMENTE os esportes ativos configurados pelo usuário
   const activeSportsMap = new Map<string, string>();
@@ -892,7 +922,7 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
 
   const summary: RankingSummary = {
     overall: {
-      points: overallScore.points,
+      points: totalOverallPoints,
       tier: overallTierInfo.tier,
       nextTier: overallTierInfo.nextTier,
       pointsToNextTier: overallTierInfo.pointsToNextTier,
@@ -901,6 +931,7 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
         consistencyPoints: overallScore.consistencyPoints,
         volumePoints: overallScore.volumePoints,
         progressionPoints: overallScore.progressionPoints,
+        talentPoints: scaledTalentPoints,
       },
       inactivityShieldDaysLeft: overallScore.inactivityShieldDaysLeft,
     },
@@ -930,8 +961,24 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     referenceDate,
   });
 
-  const overallTierInfo = resolveTierByPoints(overallScore.points);
-  const totalPoints = overallScore.points;
+  const breakthroughsBySport: Record<string, number> = {};
+  for (const cyc of overallScore.progressionCycles) {
+    breakthroughsBySport[cyc.sportKey] = (breakthroughsBySport[cyc.sportKey] ?? 0) + 1;
+  }
+  const talentEval = computeTalentTreeWithAudit({
+    sessions: input.sessions,
+    userSports: input.userSports,
+    timezone: tz,
+    weekStart,
+    readinessCount: input.readinessCount,
+    physiqueAssessmentsCount: input.physiqueAssessmentsCount,
+    progressionBreakthroughsBySport: breakthroughsBySport,
+  });
+  const scaledTalentPoints = Math.round(
+    talentEval.allTimeRawTalentXp * overallScore.decayMultiplier
+  );
+  const totalPoints = overallScore.points + scaledTalentPoints;
+  const overallTierInfo = resolveTierByPoints(totalPoints);
 
   const pct = (part: number): number =>
     totalPoints > 0 ? Math.min(100, Math.max(0, Math.round((part / totalPoints) * 100))) : 0;
@@ -982,6 +1029,15 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
       }`,
       explanation:
         'Atribui +35 a +70 pts por ciclo de 4 semanas quando pace, carga ou volume superam sua linha de base anterior.',
+    },
+    {
+      key: 'talents',
+      label: 'Maestria & Sinergias',
+      points: scaledTalentPoints,
+      sharePercent: pct(scaledTalentPoints),
+      metricSummary: `${talentEval.tree.totalTalentLevels} níveis ativos • Build ${talentEval.tree.build.name}`,
+      explanation:
+        'Marcos únicos de XP conquistados ao evoluir nós do Tronco, Ramos de Modalidade (+40 a +350 pts) e Sinergias da Build (+75 a +500 pts).',
     },
   ];
 
@@ -1094,7 +1150,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     timestampMs: number;
     orderPriority: number;
     date: string;
-    type: 'session' | 'consistency_bonus' | 'progression_bonus';
+    type: 'session' | 'consistency_bonus' | 'progression_bonus' | 'talent_unlocked';
     title: string;
     subtitle: string;
     sportSlug?: string;
@@ -1189,6 +1245,27 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
       displayPoints: Math.max(
         1,
         Math.round(overallScore.activeStreakBonus * overallScore.decayMultiplier)
+      ),
+      emitInTimeline: true,
+    });
+  }
+
+  for (const milestone of talentEval.milestones) {
+    if (milestone.xpReward <= 0) continue;
+    const ms = new Date(milestone.reachedAtIso).getTime();
+    rawEvents.push({
+      id: milestone.id,
+      timestampMs: Number.isFinite(ms) ? ms : referenceDate.getTime(),
+      orderPriority: 5,
+      date: milestone.reachedAtIso,
+      type: 'talent_unlocked',
+      title: milestone.title,
+      subtitle: milestone.subtitle,
+      ...(milestone.sportSlug ? { sportSlug: milestone.sportSlug } : {}),
+      rawPoints: milestone.xpReward,
+      displayPoints: Math.max(
+        1,
+        Math.round(milestone.xpReward * overallScore.decayMultiplier)
       ),
       emitInTimeline: true,
     });
@@ -1383,7 +1460,8 @@ export async function invalidateUserRankingCache(userId: string): Promise<void> 
   try {
     const exactKey = buildUserRankingCacheKey(userId);
     const detailsKey = buildUserRankingDetailsCacheKey(userId);
-    await Promise.all([cache.del(exactKey), cache.del(detailsKey)]);
+    const treeKey = buildUserTalentTreeCacheKey(userId);
+    await Promise.all([cache.del(exactKey), cache.del(detailsKey), cache.del(treeKey)]);
     const extraKeys = await cache.keys(`${exactKey}*`);
     if (extraKeys.length > 0) {
       await Promise.all(extraKeys.map((k) => cache.del(k)));
@@ -1395,7 +1473,7 @@ export async function invalidateUserRankingCache(userId: string): Promise<void> 
 
 export class RankingService {
   private async loadUserRankingInput(userId: string): Promise<ComputeRankingInput> {
-    const [mainSessions, strengthSessions, activeUserSports, userSettings] = await Promise.all([
+    const [mainSessions, strengthSessions, activeUserSports, userSettings, readinessCount, physiqueAssessmentsCount] = await Promise.all([
       SessionModel.find(scopedFilter(userId, { status: 'completed' }))
         .select('sportKey startedAt durationSeconds rpe sessionalLoad load metrics notes')
         .sort({ startedAt: 1 })
@@ -1413,6 +1491,8 @@ export class RankingService {
       UserSettingsModel.findOne(scopedFilter(userId))
         .select('timezone weekStart streakGraceDays')
         .lean(),
+      DailyReadinessModel.countDocuments(scopedFilter(userId)),
+      PhysiqueAssessmentModel.countDocuments(scopedFilter(userId)),
     ]);
 
     const seenIds = new Set<string>();
@@ -1482,6 +1562,8 @@ export class RankingService {
       timezone: userSettings?.timezone,
       weekStart: userSettings?.weekStart === 'sunday' ? 'sunday' : 'monday',
       streakGraceDays: userSettings?.streakGraceDays ?? 1,
+      readinessCount,
+      physiqueAssessmentsCount,
     };
   }
 
@@ -1539,6 +1621,57 @@ export class RankingService {
     await cache.set(cacheKey, JSON.stringify(details), { ex: RANKING_CACHE_TTL_SECONDS });
 
     return details;
+  }
+
+  async getTalentTree(
+    userId: string,
+    options?: { bypassCache?: boolean }
+  ): Promise<TalentTreeDTO> {
+    const cacheKey = buildUserTalentTreeCacheKey(userId);
+
+    if (!options?.bypassCache) {
+      const cached = await cache.get(cacheKey);
+      if (cached) {
+        try {
+          const parsed = TalentTreeSchema.safeParse(JSON.parse(cached));
+          if (parsed.success) {
+            return parsed.data;
+          }
+        } catch {
+          // Cache inválido: recalcula abaixo
+        }
+      }
+    }
+
+    const input = await this.loadUserRankingInput(userId);
+    const tz = resolveValidTimeZone(input.timezone);
+    const weekStart: WeekStart = input.weekStart === 'sunday' ? 'sunday' : 'monday';
+    const streakGraceDays = Math.max(0, Math.min(3, Number(input.streakGraceDays ?? 1)));
+    const normalizedSessions = normalizeSessions(input.sessions, tz);
+    const overallScore = computeScopeScore(normalizedSessions, 'overall', {
+      tz,
+      weekStart,
+      streakGraceDays,
+      referenceDate: new Date(),
+    });
+    const breakthroughsBySport: Record<string, number> = {};
+    for (const cyc of overallScore.progressionCycles) {
+      breakthroughsBySport[cyc.sportKey] = (breakthroughsBySport[cyc.sportKey] ?? 0) + 1;
+    }
+
+    const { tree } = computeTalentTreeWithAudit({
+      sessions: input.sessions,
+      userSports: input.userSports,
+      timezone: tz,
+      weekStart,
+      readinessCount: input.readinessCount,
+      physiqueAssessmentsCount: input.physiqueAssessmentsCount,
+      progressionBreakthroughsBySport: breakthroughsBySport,
+    });
+
+    await cache.set(cacheKey, JSON.stringify(tree), { ex: RANKING_CACHE_TTL_SECONDS });
+
+    return tree;
   }
 }
 

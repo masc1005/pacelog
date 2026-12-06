@@ -5,6 +5,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../../src/app.js';
 import { ProfileModel } from '../../src/modules/profile/profile.model.js';
 import { PhysiqueAssessmentModel } from '../../src/modules/physique/physique.model.js';
+import { InjuryModel } from '../../src/modules/injuries/injury.model.js';
+import { UserSportModel } from '../../src/modules/settings/userSport.model.js';
 import { deleteAccountAndData } from '../../src/modules/profile/profile.service.js';
 import { auth } from '../../src/config/auth.js';
 
@@ -54,6 +56,8 @@ describe('Profile Module & Authorization Integration Tests', () => {
     await Promise.all([
       ProfileModel.deleteMany({}),
       PhysiqueAssessmentModel.deleteMany({}),
+      InjuryModel.deleteMany({}),
+      UserSportModel.deleteMany({}),
     ]);
     currentAuthUserId = null;
   });
@@ -165,6 +169,56 @@ describe('Profile Module & Authorization Integration Tests', () => {
       expect(res.body.profile.onboardingCompletedAt).toBeDefined();
       expect(new Date(res.body.profile.onboardingCompletedAt)).toBeInstanceOf(Date);
     });
+
+    it('POST /api/profile/onboarding v2 sincroniza UserSportModel, grava dores iniciais e devolve a Árvore de Talentos', async () => {
+      currentAuthUserId = 'onboard-v2-athlete';
+
+      const res = await request(app)
+        .post('/api/profile/onboarding')
+        .send({
+          name: 'Leoni Combatente',
+          activeSports: ['boxing', 'strength', 'running'],
+          weeklySessionGoal: 5,
+          heightCm: 174,
+          currentWeightKg: 88.5,
+          biologicalSex: 'male',
+          birthDate: '1999-05-10',
+          primaryGoal: 'hybrid_athlete',
+          sportExperienceLevels: {
+            boxing: 'intermediate',
+            strength: 'advanced',
+            running: 'beginner',
+          },
+          initialInjuries: [
+            {
+              region: 'ombro',
+              side: 'right',
+              severity: 4,
+              category: 'joint_discomfort',
+            },
+          ],
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.profile.currentWeightKg).toBe(88.5);
+      expect(res.body.profile.primaryGoal).toBe('hybrid_athlete');
+      expect(res.body.talentTree).toBeDefined();
+      expect(res.body.talentTree.build.name).toBe('Combate Híbrido');
+
+      const activeUserSports = await UserSportModel.find({
+        userId: 'onboard-v2-athlete',
+        isActive: true,
+      }).lean();
+      expect(activeUserSports.map((s) => s.sportKey).sort()).toEqual(
+        ['boxing', 'running', 'strength']
+      );
+
+      const injuries = await InjuryModel.find({ userId: 'onboard-v2-athlete' }).lean();
+      expect(injuries).toHaveLength(1);
+      expect(injuries[0].region).toBe('ombro');
+      expect(injuries[0].severity).toBe(4);
+    });
+
 
     it('deleteAccountAndData deve remover também avaliações físicas do usuário', async () => {
       await ProfileModel.create({ userId: 'del-user', name: 'Delete Me' });

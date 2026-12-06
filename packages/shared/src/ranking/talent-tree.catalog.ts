@@ -64,7 +64,7 @@ export const CORE_TALENT_NODES: readonly TalentNodeCatalogItem[] = [
     metricKey: 'core_streak_weeks',
     metricUnit: 'semanas',
     accentColor: '#C8FF47',
-    levels: makeLevels([2, 4, 8, 16, 30], (v) => `${v} semanas seguidas`),
+    levels: makeLevels([3, 8, 16, 32, 52], (v) => `${v} semanas seguidas`),
   },
   {
     id: 'core_recovery',
@@ -77,7 +77,7 @@ export const CORE_TALENT_NODES: readonly TalentNodeCatalogItem[] = [
     metricKey: 'core_recovery_actions',
     metricUnit: 'registros',
     accentColor: '#34D399',
-    levels: makeLevels([4, 12, 25, 50, 90], (v) => `${v} ações de recuperação`),
+    levels: makeLevels([10, 30, 70, 130, 220], (v) => `${v} ações de recuperação`),
   },
   {
     id: 'core_load',
@@ -90,7 +90,7 @@ export const CORE_TALENT_NODES: readonly TalentNodeCatalogItem[] = [
     metricKey: 'core_productive_load_weeks',
     metricUnit: 'semanas',
     accentColor: '#C8FF47',
-    levels: makeLevels([2, 6, 12, 24, 42], (v) => `${v} semanas sustentadas`),
+    levels: makeLevels([4, 10, 20, 36, 60], (v) => `${v} semanas sustentadas`),
   },
 ];
 
@@ -111,7 +111,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_valid_days',
       metricUnit: 'treinos',
       accentColor: '#9B7BFF',
-      levels: makeLevels([6, 18, 40, 80, 140], (v) => `${v} treinos válidos`),
+      levels: makeLevels([10, 30, 70, 130, 220], (v) => `${v} treinos válidos`),
     },
     {
       id: 'strength_intensity',
@@ -124,7 +124,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'strength_power_score',
       metricUnit: 'marcos',
       accentColor: '#9B7BFF',
-      levels: makeLevels([5, 15, 32, 65, 110], (v) => `${v} marcos de força`),
+      levels: makeLevels([8, 24, 55, 100, 170], (v) => `${v} marcos de força`),
     },
     {
       id: 'strength_volume',
@@ -167,7 +167,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_valid_days',
       metricUnit: 'corridas',
       accentColor: '#34D399',
-      levels: makeLevels([6, 18, 40, 80, 140], (v) => `${v} corridas válidas`),
+      levels: makeLevels([10, 30, 70, 130, 220], (v) => `${v} corridas válidas`),
     },
     {
       id: 'running_intensity',
@@ -180,7 +180,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'running_speed_score',
       metricUnit: 'marcos',
       accentColor: '#34D399',
-      levels: makeLevels([4, 12, 26, 52, 90], (v) => `${v} marcos de velocidade`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} marcos de velocidade`),
     },
     {
       id: 'running_volume',
@@ -193,7 +193,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'running_distance_km',
       metricUnit: 'km',
       accentColor: '#34D399',
-      levels: makeLevels([40, 140, 350, 750, 1400], (v) => `${v} km acumulados`),
+      levels: makeLevels([80, 280, 650, 1300, 2400], (v) => `${v} km acumulados`),
     },
     {
       id: 'running_mastery',
@@ -206,7 +206,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'running_aerobic_sessions',
       metricUnit: 'sessões',
       accentColor: '#34D399',
-      levels: makeLevels([5, 16, 36, 72, 125], (v) => `${v} rodagens ≥ 40 min`),
+      levels: makeLevels([10, 28, 65, 120, 200], (v) => `${v} rodagens ≥ 40 min`),
     },
   ],
 
@@ -222,7 +222,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_valid_days',
       metricUnit: 'treinos',
       accentColor: '#FF6B4A',
-      levels: makeLevels([6, 18, 40, 80, 140], (v) => `${v} treinos válidos`),
+      levels: makeLevels([10, 30, 70, 130, 220], (v) => `${v} treinos válidos`),
     },
     {
       id: 'boxing_intensity',
@@ -235,7 +235,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_intense_sessions',
       metricUnit: 'sessões',
       accentColor: '#FF6B4A',
-      levels: makeLevels([4, 14, 30, 60, 105], (v) => `${v} sessões intensas`),
+      levels: makeLevels([8, 24, 55, 100, 170], (v) => `${v} sessões intensas`),
     },
     {
       id: 'boxing_volume',
@@ -261,7 +261,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'boxing_ring_craft',
       metricUnit: 'sessões',
       accentColor: '#FF6B4A',
-      levels: makeLevels([4, 12, 28, 56, 95], (v) => `${v} sessões técnicas/sparring`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} sessões técnicas/sparring`),
     },
   ],
 
@@ -277,7 +277,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_valid_days',
       metricUnit: 'treinos',
       accentColor: '#F59E0B',
-      levels: makeLevels([6, 18, 40, 80, 140], (v) => `${v} presenças no tatame`),
+      levels: makeLevels([10, 30, 70, 130, 220], (v) => `${v} presenças no tatame`),
     },
     {
       id: 'jiujitsu_intensity',
@@ -290,7 +290,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_intense_sessions',
       metricUnit: 'sessões',
       accentColor: '#F59E0B',
-      levels: makeLevels([4, 14, 30, 60, 105], (v) => `${v} treinos de pressão`),
+      levels: makeLevels([8, 24, 55, 100, 170], (v) => `${v} treinos de pressão`),
     },
     {
       id: 'jiujitsu_volume',
@@ -316,7 +316,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'jiujitsu_tech_sessions',
       metricUnit: 'sessões',
       accentColor: '#F59E0B',
-      levels: makeLevels([4, 12, 28, 56, 95], (v) => `${v} treinos técnicos`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} treinos técnicos`),
     },
   ],
 
@@ -332,7 +332,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_valid_days',
       metricUnit: 'pedais',
       accentColor: '#34D399',
-      levels: makeLevels([6, 18, 40, 80, 140], (v) => `${v} pedais válidos`),
+      levels: makeLevels([10, 30, 70, 130, 220], (v) => `${v} pedais válidos`),
     },
     {
       id: 'cycling_intensity',
@@ -345,7 +345,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_intense_sessions',
       metricUnit: 'sessões',
       accentColor: '#34D399',
-      levels: makeLevels([4, 14, 30, 60, 105], (v) => `${v} pedais fortes`),
+      levels: makeLevels([8, 24, 55, 100, 170], (v) => `${v} pedais fortes`),
     },
     {
       id: 'cycling_volume',
@@ -371,7 +371,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'cycling_long_sessions',
       metricUnit: 'pedais',
       accentColor: '#34D399',
-      levels: makeLevels([4, 12, 28, 56, 95], (v) => `${v} pedais ≥ 60 min`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} pedais ≥ 60 min`),
     },
   ],
 
@@ -387,7 +387,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_valid_days',
       metricUnit: 'treinos',
       accentColor: '#38BDF8',
-      levels: makeLevels([6, 18, 40, 80, 140], (v) => `${v} treinos na água`),
+      levels: makeLevels([10, 30, 70, 130, 220], (v) => `${v} treinos na água`),
     },
     {
       id: 'swimming_intensity',
@@ -400,7 +400,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_intense_sessions',
       metricUnit: 'sessões',
       accentColor: '#38BDF8',
-      levels: makeLevels([4, 14, 30, 60, 105], (v) => `${v} treinos fortes`),
+      levels: makeLevels([8, 24, 55, 100, 170], (v) => `${v} treinos fortes`),
     },
     {
       id: 'swimming_volume',
@@ -426,7 +426,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'swimming_efficiency_sessions',
       metricUnit: 'sessões',
       accentColor: '#38BDF8',
-      levels: makeLevels([4, 12, 28, 56, 95], (v) => `${v} sessões eficientes`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} sessões eficientes`),
     },
   ],
 
@@ -455,7 +455,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_intense_sessions',
       metricUnit: 'jogos',
       accentColor: '#C8FF47',
-      levels: makeLevels([4, 12, 28, 56, 95], (v) => `${v} jogos intensos`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} jogos intensos`),
     },
     {
       id: 'football_volume',
@@ -481,7 +481,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'football_competitive_sessions',
       metricUnit: 'jogos',
       accentColor: '#C8FF47',
-      levels: makeLevels([4, 12, 26, 52, 90], (v) => `${v} atuações completas`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} atuações completas`),
     },
   ],
 
@@ -510,7 +510,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_intense_sessions',
       metricUnit: 'sessões',
       accentColor: '#F59E0B',
-      levels: makeLevels([4, 12, 28, 56, 95], (v) => `${v} sessões explosivas`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} sessões explosivas`),
     },
     {
       id: 'futevolei_volume',
@@ -536,7 +536,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'futevolei_mastery_sessions',
       metricUnit: 'sessões',
       accentColor: '#F59E0B',
-      levels: makeLevels([4, 12, 26, 52, 90], (v) => `${v} sessões técnicas`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} sessões técnicas`),
     },
   ],
 
@@ -552,7 +552,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'sport_valid_days',
       metricUnit: 'aulas',
       accentColor: '#A78BFA',
-      levels: makeLevels([6, 18, 40, 80, 140], (v) => `${v} aulas concluídas`),
+      levels: makeLevels([10, 30, 70, 130, 220], (v) => `${v} aulas concluídas`),
     },
     {
       id: 'fitdance_intensity',
@@ -565,7 +565,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'fitdance_burn_sessions',
       metricUnit: 'aulas',
       accentColor: '#A78BFA',
-      levels: makeLevels([4, 14, 30, 60, 105], (v) => `${v} aulas intensas`),
+      levels: makeLevels([8, 24, 55, 100, 170], (v) => `${v} aulas intensas`),
     },
     {
       id: 'fitdance_volume',
@@ -591,7 +591,7 @@ export const SPORT_TALENT_BRANCHES_CATALOG: Record<SportKey, readonly TalentNode
       metricKey: 'fitdance_mastery_sessions',
       metricUnit: 'aulas',
       accentColor: '#A78BFA',
-      levels: makeLevels([4, 12, 28, 56, 95], (v) => `${v} aulas dominadas`),
+      levels: makeLevels([8, 22, 50, 95, 160], (v) => `${v} aulas dominadas`),
     },
   ],
 };

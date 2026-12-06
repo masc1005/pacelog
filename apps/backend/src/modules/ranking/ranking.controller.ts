@@ -21,6 +21,16 @@ export class RankingController {
       next(error);
     }
   }
+
+  async getTalentTree(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const bypassCache = req.query.refresh === 'true' || req.query.refresh === '1';
+      const talentTree = await rankingService.getTalentTree(req.userId!, { bypassCache });
+      res.status(200).json(talentTree);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const rankingController = new RankingController();
