@@ -106,6 +106,7 @@ export async function completeOnboarding(
         weeklySessionGoal: payload.weeklySessionGoal,
         unitSystem: payload.unitSystem,
         ...(payload.heightCm !== undefined ? { heightCm: payload.heightCm } : {}),
+        ...(payload.currentWeightKg !== undefined ? { currentWeightKg: payload.currentWeightKg } : {}),
         ...(payload.biologicalSex !== undefined ? { biologicalSex: payload.biologicalSex } : {}),
         ...(payload.birthDate !== undefined ? { birthDate: payload.birthDate } : {}),
         onboardingCompletedAt: new Date(),

@@ -41,6 +41,7 @@ export const onboardingSchema = z.object({
   weeklySessionGoal: z.number().int().min(1).max(30).default(4),
   unitSystem: z.enum(['metric', 'imperial']).default('metric'),
   heightCm: z.number().min(100, 'Altura mínima é 100 cm').max(250, 'Altura máxima é 250 cm').optional(),
+  currentWeightKg: z.number().min(20).max(350).optional(),
   biologicalSex: biologicalSexEnum.optional(),
   birthDate: birthDateSchema.optional(),
 });

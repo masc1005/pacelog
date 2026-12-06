@@ -98,12 +98,22 @@ describe('Profile Zod Schemas Unit Tests', () => {
         weeklySessionGoal: 4,
         unitSystem: 'metric',
         heightCm: 180,
+        currentWeightKg: 76.5,
         biologicalSex: 'male',
         birthDate: '1994-03-10',
       };
 
       const result = onboardingSchema.safeParse(validPayload);
       expect(result.success).toBe(true);
+    });
+
+    it('deve rejeitar peso fora do intervalo permitido', () => {
+      expect(onboardingSchema.safeParse({
+        name: 'Atleta Pro',
+        activeSports: ['running'],
+        primarySportKey: 'running',
+        currentWeightKg: 19,
+      }).success).toBe(false);
     });
 
     it('deve rejeitar onboarding sem nome', () => {
