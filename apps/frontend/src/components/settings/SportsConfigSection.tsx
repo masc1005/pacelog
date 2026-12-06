@@ -150,10 +150,13 @@ export const SportsConfigSection: React.FC = () => {
                     sport.isActive ? 'bg-[#C8FF47]' : 'bg-[#0E1520] border border-white/[0.06]'
                   }`}
                   aria-label={`Alternar esporte ${sport.displayName}`}
+                  aria-pressed={sport.isActive}
                 >
                   <div
-                    className={`w-5 h-5 rounded-full bg-[#0E1520] transition-transform ${
-                      sport.isActive ? 'translate-x-5' : 'translate-x-0'
+                    className={`w-5 h-5 rounded-full transition-transform ${
+                      sport.isActive
+                        ? 'bg-[#0E1520] translate-x-5'
+                        : 'bg-[#F1F5F9] translate-x-0'
                     }`}
                   />
                 </button>
