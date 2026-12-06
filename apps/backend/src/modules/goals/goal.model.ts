@@ -19,6 +19,7 @@ import {
 export interface IGoalDocument extends Document {
   userId: string;
   clientUuid?: string;
+  isOnboardingDefault?: boolean;
   title: string;
   scope: GoalScope;
   sportKey?: SportKey | null;
@@ -52,6 +53,11 @@ const goalSchema = new Schema<IGoalDocument>(
       required: false,
       sparse: true,
       index: true,
+    },
+    isOnboardingDefault: {
+      type: Boolean,
+      default: false,
+      select: false,
     },
     title: {
       type: String,
@@ -151,6 +157,7 @@ const goalSchema = new Schema<IGoalDocument>(
         ret.id = ret._id ? ret._id.toString() : ret.id;
         delete ret._id;
         delete ret.__v;
+        delete ret.isOnboardingDefault;
         return ret;
       },
     },
@@ -162,6 +169,10 @@ goalSchema.index({ userId: 1, status: 1 });
 goalSchema.index({ userId: 1, sportKey: 1 });
 goalSchema.index({ userId: 1, scope: 1 });
 goalSchema.index({ userId: 1, clientUuid: 1 });
+goalSchema.index(
+  { userId: 1, isOnboardingDefault: 1 },
+  { unique: true, partialFilterExpression: { isOnboardingDefault: true } }
+);
 
 export const GoalModel = mongoose.model<IGoalDocument>('Goal', goalSchema);
 

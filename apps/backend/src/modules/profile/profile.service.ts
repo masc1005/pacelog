@@ -21,7 +21,7 @@ import {
 } from '../ranking/ranking.service.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { HttpError } from '../../utils/httpError.js';
-import { SPORT_KEYS, type TalentTreeDTO } from '@pacelog/shared';
+import type { RankingSummary, SportKey, TalentTreeDTO } from '@pacelog/shared';
 import type { UpdateProfileInput, UpdateSportsInput, OnboardingInput } from './profile.schemas.js';
 
 const settingsService = new SettingsService();
@@ -57,6 +57,13 @@ export async function updateProfile(
     { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true }
   );
 
+  if (
+    payload.convergenceFocusDomains !== undefined ||
+    payload.equippedSynergyTitleId !== undefined
+  ) {
+    await invalidateUserRankingCache(userId);
+  }
+
   return profile;
 }
 
@@ -91,13 +98,27 @@ export async function updateActiveSports(
     { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true }
   );
 
+  await syncUserSportActivity(userId, payload.activeSports);
+  await invalidateUserRankingCache(userId);
+
   return profile;
+}
+
+async function syncUserSportActivity(userId: string, activeSports: SportKey[]): Promise<void> {
+  await settingsService.getUserSports(userId);
+  await UserSportModel.updateMany({ userId }, { $set: { isActive: false } });
+  if (activeSports.length > 0) {
+    await UserSportModel.updateMany(
+      { userId, sportKey: { $in: activeSports } },
+      { $set: { isActive: true } }
+    );
+  }
 }
 
 export async function completeOnboarding(
   userId: string,
   payload: OnboardingInput
-): Promise<{ profile: IProfile; talentTree: TalentTreeDTO }> {
+): Promise<{ profile: IProfile; talentTree: TalentTreeDTO; ranking: RankingSummary }> {
   const primarySportKey = payload.primarySportKey ?? payload.activeSports[0];
 
   if (!payload.activeSports.includes(primarySportKey)) {
@@ -106,7 +127,7 @@ export async function completeOnboarding(
     });
   }
 
-  // 1. Atualiza o perfil unificado do atleta (biometria + esportes + objetivo + carimbo)
+  // 1. Atualiza o perfil unificado do atleta (biometria + esportes + foco de convergência + carimbo)
   const profile = await ProfileModel.findOneAndUpdate(
     scopedFilter(userId),
     {
@@ -117,6 +138,7 @@ export async function completeOnboarding(
         primarySportKey,
         weeklySessionGoal: payload.weeklySessionGoal,
         unitSystem: payload.unitSystem,
+        convergenceFocusDomains: payload.convergenceFocusDomains ?? [],
         ...(payload.heightCm !== undefined ? { heightCm: payload.heightCm } : {}),
         ...(payload.currentWeightKg !== undefined
           ? { currentWeightKg: payload.currentWeightKg }
@@ -127,66 +149,54 @@ export async function completeOnboarding(
         ...(payload.sportExperienceLevels !== undefined
           ? { sportExperienceLevels: payload.sportExperienceLevels }
           : {}),
-        onboardingCompletedAt: new Date(),
       },
     },
     { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
   );
 
-  // 2. Sincroniza UserSportModel para que a Árvore de Talentos e o Rank exibam exatamente as modalidades escolhidas
-  await settingsService.getUserSports(userId);
-  const selectedSet = new Set(payload.activeSports);
-  await Promise.all(
-    SPORT_KEYS.map((sportKey) =>
-      UserSportModel.updateOne(
-        { userId, sportKey },
-        { $set: { isActive: selectedSet.has(sportKey) } }
-      )
-    )
-  );
+  // 2. Sincroniza UserSportModel estritamente com as modalidades escolhidas
+  await syncUserSportActivity(userId, payload.activeSports);
 
   // 3. Registra dores/lesões atuais opcionais informadas no Passo 4
-  if (payload.initialInjuries && payload.initialInjuries.length > 0) {
-    await Promise.all(
-      payload.initialInjuries.map((inj) =>
-        injuryService.create(userId, {
-          region: inj.region,
-          side: inj.side ?? 'center',
-          severity: inj.severity,
-          category: inj.category ?? 'joint_discomfort',
-          notes: inj.notes ?? 'Registrado na calibração inicial do Onboarding',
-        })
-      )
-    );
-  }
+  await injuryService.replaceOnboardingEntries(userId, payload.initialInjuries ?? []);
 
   // 4. Cria meta semanal inicial de consistência caso o usuário ainda não tenha metas ativas
   const existingGoals = await GoalModel.countDocuments(scopedFilter(userId, { status: 'active' }));
   if (existingGoals === 0 && payload.weeklySessionGoal >= 1) {
-    await GoalModel.create({
-      userId,
-      title: `Ritmo Semanal (${payload.weeklySessionGoal}x/semana)`,
-      scope: payload.activeSports.length === 1 ? 'sport' : 'overall',
-      sportKey: payload.activeSports.length === 1 ? payload.activeSports[0] : null,
-      metricType: 'sessions_count',
-      direction: 'increase',
-      type: 'frequency',
-      targetValue: payload.weeklySessionGoal,
-      currentValue: 0,
-      startValue: 0,
-      progressPercent: 0,
-      unit: 'sessões',
-      period: 'weekly',
-      startDate: new Date(),
-      status: 'active',
-    }).catch(() => {});
+    await GoalModel.findOneAndUpdate(
+      scopedFilter(userId, { isOnboardingDefault: true }),
+      {
+        $set: {
+          title: `Ritmo Semanal (${payload.weeklySessionGoal}x/semana)`,
+          scope: payload.activeSports.length === 1 ? 'sport' : 'overall',
+          sportKey: payload.activeSports.length === 1 ? payload.activeSports[0] : null,
+          metricType: 'sessions_count',
+          direction: 'increase',
+          type: 'frequency',
+          targetValue: payload.weeklySessionGoal,
+          startValue: 0,
+          unit: 'sessões',
+          period: 'weekly',
+          startDate: new Date(),
+          status: 'active',
+          isOnboardingDefault: true,
+        },
+      },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+    );
   }
 
-  // 5. Invalida caches e retorna a Árvore de Talentos recém-forjada
+  // 5. Invalida caches e retorna o Ranking/Convergência e Árvore recém-forjados
   await invalidateUserRankingCache(userId);
-  const talentTree = await rankingService.getTalentTree(userId, { bypassCache: true });
+  const [ranking, talentTree] = await Promise.all([
+    rankingService.getUserRanking(userId, { bypassCache: true }),
+    rankingService.getTalentTree(userId, { bypassCache: true }),
+  ]);
 
-  return { profile, talentTree };
+  profile.onboardingCompletedAt = new Date();
+  await profile.save();
+
+  return { profile, talentTree, ranking };
 }
 
 export async function deleteAccountAndData(userId: string): Promise<void> {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  ATHLETIC_DOMAINS,
   BIOLOGICAL_SEX_VALUES,
   PRIMARY_GOALS,
   SPORT_KEYS,
@@ -29,6 +30,8 @@ export const updateProfileSchema = z.object({
   aiInsightsEnabled: z.boolean().optional(),
   primarySportKey: sportKeyEnum.optional(),
   primaryGoal: z.enum(PRIMARY_GOALS).optional(),
+  convergenceFocusDomains: z.array(z.enum(ATHLETIC_DOMAINS)).max(2).optional(),
+  equippedSynergyTitleId: z.string().max(80).nullable().optional(),
 });
 
 export const updateSportsSchema = z.object({

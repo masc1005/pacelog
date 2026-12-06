@@ -17,6 +17,7 @@ export interface InjuryHistoryPoint {
 
 export interface IInjuryDocument extends Document {
   userId: string;
+  source: 'manual' | 'onboarding';
   region: string;
   side: InjurySide;
   severity: number;
@@ -43,6 +44,7 @@ const historySchema = new Schema<InjuryHistoryPoint>(
 const injurySchema = new Schema<IInjuryDocument>(
   {
     userId: { type: String, required: true, index: true },
+    source: { type: String, enum: ['manual', 'onboarding'], default: 'manual' },
     region: { type: String, required: true, trim: true, maxlength: 80 },
     side: { type: String, required: true, enum: INJURY_SIDES },
     severity: { type: Number, required: true, min: 1, max: 10 },
