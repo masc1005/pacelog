@@ -20,7 +20,7 @@ import { apiClient, ApiError } from '../../lib/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSyncQueue } from '../../pwa/hooks/useSyncQueue';
-import { CheckCircle, ChevronRight, ChevronLeft, ChevronDown, AlertTriangle, Bike, Watch } from 'lucide-react';
+import { CheckCircle, ChevronRight, ChevronLeft, ChevronDown, AlertTriangle, Watch } from 'lucide-react';
 import { GearPicker } from '../../components/gear/GearPicker';
 import { TechniqueSelector } from '../../components/sessions/TechniqueSelector';
 import { toLocalInputDateTime } from '../../lib/utils';

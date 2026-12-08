@@ -13,12 +13,11 @@ import {
   calculateAvgMinutesPerSong,
   calculateFitDanceIntensityIndex,
   type SessionDTO,
-  type SportKey,
   type FitDanceClassFormat,
   type FitDanceChoreographyMastery,
 } from '@pacelog/shared';
 import { formatDuration } from '../../lib/utils';
-import { Pencil, Trash2, ArrowLeft, Bike, BookOpen } from 'lucide-react';
+import { Pencil, Trash2, ArrowLeft, BookOpen } from 'lucide-react';
 import type { AIInsightDTO } from '@pacelog/shared';
 import { TelemetryInsightCard } from '../../components/ui/TelemetryInsightCard';
 import { SPORT_META } from '../../config/sportMeta';

@@ -21,7 +21,7 @@ import {
   type FitDanceChoreographyMastery,
 } from '@pacelog/shared';
 import { apiClient, ApiError } from '../../lib/api';
-import { Activity, CheckCircle, ChevronRight, ChevronLeft, ChevronDown, Bike, Watch } from 'lucide-react';
+import { Activity, CheckCircle, ChevronRight, ChevronLeft, ChevronDown, Watch } from 'lucide-react';
 import { GearPicker } from '../../components/gear/GearPicker';
 import { TechniqueSelector } from '../../components/sessions/TechniqueSelector';
 import { toLocalInputDateTime } from '../../lib/utils';
@@ -30,7 +30,7 @@ import { useSyncQueue } from '../../pwa/hooks/useSyncQueue';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useSettings } from '../../hooks/useSettings';
-import { SPORT_META, getSportMeta } from '../../config/sportMeta';
+import { SPORT_META, getSportMeta, type SportMetaItem } from '../../config/sportMeta';
 
 type NonStrengthSportKey = Exclude<SportKey, 'strength'>;
 
@@ -38,7 +38,7 @@ const NEW_SESSION_SPORT_KEYS = SPORT_KEYS.filter(
   (key): key is NonStrengthSportKey => key !== 'strength'
 );
 
-const sportMeta = SPORT_META;
+const sportMeta: Record<string, SportMetaItem> = SPORT_META;
 
 export const NewSessionPage: React.FC = () => {
   const navigate = useNavigate();
