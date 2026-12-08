@@ -11,6 +11,7 @@ const envSchema = z
     PORT: z.coerce.number().default(3333),
     MONGODB_URI: z.string().default(DEV_DEFAULT_MONGO_URI),
     APP_ORIGIN: z.string().default('http://localhost:5173'),
+    ALLOWED_ORIGINS: z.string().optional(),
     BETTER_AUTH_SECRET: z
       .string()
       .min(16, 'BETTER_AUTH_SECRET deve ter no mínimo 16 caracteres'),
@@ -45,3 +46,32 @@ if (!_env.success) {
 }
 
 export const env = _env.data;
+
+const normalizeOrigin = (origin: string): string => origin.trim().replace(/\/+$/, '');
+
+export function getAllowedOrigins(): string[] {
+  const configured = [
+    env.APP_ORIGIN,
+    ...(env.ALLOWED_ORIGINS ? env.ALLOWED_ORIGINS.split(',') : []),
+  ]
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
+  if (env.NODE_ENV === 'production') {
+    return Array.from(new Set(configured));
+  }
+
+  if (env.NODE_ENV === 'staging') {
+    return Array.from(new Set([...configured, 'https://pacelog-staging.pages.dev']));
+  }
+
+  return Array.from(
+    new Set([
+      ...configured,
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      'http://localhost:4173',
+      'http://localhost:3000',
+    ])
+  );
+}

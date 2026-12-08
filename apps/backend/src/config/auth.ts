@@ -1,10 +1,15 @@
 import { betterAuth } from 'better-auth';
 import { mongodbAdapter } from 'better-auth/adapters/mongodb';
 import { MongoClient } from 'mongodb';
-import { env } from './env.js';
+import { env, getAllowedOrigins } from './env.js';
 
 const client = new MongoClient(env.MONGODB_URI);
 const db = client.db();
+
+const trustedOrigins =
+  env.NODE_ENV === 'production' || env.NODE_ENV === 'staging'
+    ? getAllowedOrigins()
+    : [...getAllowedOrigins(), 'http://192.168.*'];
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -27,16 +32,5 @@ export const auth = betterAuth({
       httpOnly: true,
     },
   },
-  trustedOrigins: [
-    env.APP_ORIGIN,
-    'https://pacelog-staging.pages.dev',
-    'https://*.pages.dev',
-    'https://*.onrender.com',
-    'https://*.railway.app',
-    'https://*.vercel.app',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://localhost:3000',
-    'http://192.168.*',
-  ],
+  trustedOrigins,
 });

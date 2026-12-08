@@ -21,6 +21,7 @@ export interface ICache {
   set(key: string, value: string, options: { ex: number }): Promise<any>;
   del(key: string): Promise<any>;
   keys(pattern: string): Promise<string[]>;
+  incr(key: string, ttlSeconds: number): Promise<number>;
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -53,6 +54,18 @@ class InMemoryCache implements ICache {
     const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
     const regex = new RegExp('^' + escaped + '$');
     return [...this.store.keys()].filter((k) => regex.test(k));
+  }
+
+  async incr(key: string, ttlSeconds: number): Promise<number> {
+    const now = Date.now();
+    const existing = this.store.get(key);
+    if (!existing || now > existing.expiresAt) {
+      this.store.set(key, { value: '1', expiresAt: now + ttlSeconds * 1000 });
+      return 1;
+    }
+    const next = (Number(existing.value) || 0) + 1;
+    this.store.set(key, { value: String(next), expiresAt: existing.expiresAt });
+    return next;
   }
 }
 
@@ -102,6 +115,19 @@ class UpstashCache implements ICache {
     } catch (err) {
       console.warn('[cache] keys falhou:', (err as Error).message);
       return [];
+    }
+  }
+
+  async incr(key: string, ttlSeconds: number): Promise<number> {
+    try {
+      const count = await this.client.incr(key);
+      if (count === 1) {
+        await this.client.expire(key, ttlSeconds);
+      }
+      return count;
+    } catch (err) {
+      console.warn('[cache] incr falhou:', (err as Error).message);
+      return 1;
     }
   }
 }

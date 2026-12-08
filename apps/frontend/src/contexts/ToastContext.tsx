@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import { CheckCircle, XCircle, AlertTriangle, X } from 'lucide-react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { CheckCircle, XCircle, AlertTriangle, Info, X } from 'lucide-react';
 
-type ToastVariant = 'success' | 'error' | 'warning';
+type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
 interface Toast {
   id: string;
@@ -10,8 +10,8 @@ interface Toast {
 }
 
 interface ToastContextType {
-  toast: (message: string, variant?: ToastVariant | 'info') => void;
-  addToast: (message: string, variant?: ToastVariant | 'info') => void;
+  toast: (message: string, variant?: ToastVariant) => void;
+  addToast: (message: string, variant?: ToastVariant) => void;
   success: (message: string) => void;
   error: (message: string) => void;
   warning: (message: string) => void;
@@ -24,12 +24,14 @@ const ICON_MAP = {
   success: CheckCircle,
   error: XCircle,
   warning: AlertTriangle,
+  info: Info,
 };
 
 const COLOR_MAP = {
   success: { bg: '#0D2B1A', border: '#C8FF47', icon: '#C8FF47', text: '#F1F5F9' },
   error: { bg: '#2B0D0D', border: '#FF6B4A', icon: '#FF6B4A', text: '#F1F5F9' },
   warning: { bg: '#2B1F0D', border: '#FFB800', icon: '#FFB800', text: '#F1F5F9' },
+  info: { bg: '#0D1E2B', border: '#38BDF8', icon: '#38BDF8', text: '#F1F5F9' },
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -39,25 +41,34 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  const addToast = useCallback((message: string, variant: ToastVariant | 'info' = 'success') => {
+  const addToast = useCallback((message: string, variant: ToastVariant = 'success') => {
     const id = crypto.randomUUID();
-    const actualVariant: ToastVariant = variant === 'info' ? 'success' : variant;
-    setToasts(prev => [...prev.slice(-2), { id, message, variant: actualVariant }]);
+    setToasts(prev => [...prev.slice(-2), { id, message, variant }]);
     setTimeout(() => removeToast(id), 4000);
   }, [removeToast]);
 
-  return (
-    <ToastContext.Provider value={{
+  const contextValue = useMemo<ToastContextType>(
+    () => ({
       toast: addToast,
       addToast,
       success: (m) => addToast(m, 'success'),
       error: (m) => addToast(m, 'error'),
       warning: (m) => addToast(m, 'warning'),
       info: (m) => addToast(m, 'info'),
-    }}>
+    }),
+    [addToast]
+  );
+
+  return (
+    <ToastContext.Provider value={contextValue}>
       {children}
       {/* Toast Container */}
-      <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92vw] max-w-sm pointer-events-none">
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="false"
+        className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92vw] max-w-sm pointer-events-none"
+      >
         {toasts.map(t => {
           const colors = COLOR_MAP[t.variant];
           const Icon = ICON_MAP[t.variant];
@@ -69,7 +80,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             >
               <Icon className="h-4 w-4 shrink-0" style={{ color: colors.icon }} />
               <span className="font-mono text-xs flex-1" style={{ color: colors.text }}>{t.message}</span>
-              <button onClick={() => removeToast(t.id)} className="ml-2 opacity-60 hover:opacity-100 transition-opacity">
+              <button
+                type="button"
+                aria-label="Fechar notificação"
+                onClick={() => removeToast(t.id)}
+                className="ml-2 opacity-60 hover:opacity-100 transition-opacity"
+              >
                 <X className="h-3.5 w-3.5" style={{ color: colors.text }} />
               </button>
             </div>

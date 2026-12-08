@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useToast } from '../../contexts/ToastContext';
+import { API_BASE_URL } from '../../lib/api';
 import { Download, FileSpreadsheet, FileJson, Database, X } from 'lucide-react';
 
 interface ExportDataModalProps {
@@ -24,10 +25,7 @@ export const ExportDataModal: React.FC<ExportDataModalProps> = ({ onClose }) => 
         filename = `pacelog-backup-${new Date().toISOString().slice(0, 10)}.json`;
       }
 
-      const response = await fetch(url, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('pacelog_token') || ''}`,
-        },
+      const response = await fetch(`${API_BASE_URL}${url}`, {
         credentials: 'include',
       });
 

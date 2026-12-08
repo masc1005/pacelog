@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { authClient } from '../lib/authClient';
 import { dbPurgeUser } from '../pwa/services/indexedDb.service';
 
 export const TOKEN_KEY = 'pacelog_auth_token';
 export const USER_CACHE_KEY = 'pacelog_user_cache';
+export const SETTINGS_CACHE_KEY = 'pacelog_user_settings_cache';
 
 export interface AuthUser {
   id: string;
@@ -34,15 +35,11 @@ export function getCachedUser(): AuthUser | null {
   }
 }
 
-export function persistToken(resData: any) {
+export function persistToken(_resData?: unknown) {
   try {
     if (typeof localStorage === 'undefined') return;
-    const token =
-      resData?.token ||
-      resData?.session?.token ||
-      resData?.session?.id ||
-      'active';
-    localStorage.setItem(TOKEN_KEY, token);
+    // Armazena apenas flag booleana de sessão ativa (nunca expõe o token real no localStorage)
+    localStorage.setItem(TOKEN_KEY, 'active');
   } catch {
     // ignora falha de armazenamento
   }
@@ -53,6 +50,7 @@ export function clearUserCache() {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(USER_CACHE_KEY);
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(SETTINGS_CACHE_KEY);
     }
   } catch {
     // ignora falha
@@ -195,7 +193,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     const currentUserId = user?.id || getCachedUser()?.id;
     try {
       await authClient.signOut();
@@ -213,20 +211,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
       }
     }
-  };
+  }, [user?.id]);
+
+  const contextValue = useMemo<AuthContextType>(
+    () => ({
+      user,
+      session,
+      isLoading,
+      signIn: handleSignIn,
+      signUp: handleSignUp,
+      signOut: handleSignOut,
+      refreshSession: fetchSession,
+    }),
+    [user, session, isLoading, handleSignIn, handleSignUp, handleSignOut, fetchSession]
+  );
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        isLoading,
-        signIn: handleSignIn,
-        signUp: handleSignUp,
-        signOut: handleSignOut,
-        refreshSession: fetchSession,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

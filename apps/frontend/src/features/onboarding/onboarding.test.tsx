@@ -62,6 +62,16 @@ describe('Onboarding Guiado & Build Preview Dinâmico', () => {
     );
     expect(soloStrengthHtml).toContain('BUILD: FORJADOR DE FERRO');
     expect(soloStrengthHtml).toContain('1 Ramo + 2 Sinergias Desbloqueáveis');
+
+    const strengthRunningHtml = renderToStaticMarkup(
+      <BuildPreviewCard selectedSports={['strength', 'running']} />
+    );
+    expect(strengthRunningHtml).toContain('ATLETA HÍBRIDO');
+    expect(strengthRunningHtml).toContain('2 Ramos');
+
+    const deduplicatedTree = buildInitialClientTalentTree(['strength', 'strength']);
+    expect(deduplicatedTree.activeBranches).toHaveLength(1);
+    expect(deduplicatedTree.build.name).toBe('Forjador de Ferro');
   });
 
   it('monta a Árvore de Talentos inicial Nv. 0 para o Passo 5 e renderiza na TalentTreeView', () => {

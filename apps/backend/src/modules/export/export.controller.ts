@@ -5,7 +5,7 @@ import { importBackupSchema } from '@pacelog/shared';
 export class ExportController {
   exportSessionsCSV = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = (req as any).user?.userId || req.userId!;
+      const userId = req.userId!;
       const { from, to } = req.query;
 
       const startDate = from ? new Date(String(from)) : undefined;
@@ -23,7 +23,7 @@ export class ExportController {
 
   exportSessionsJSON = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = (req as any).user?.userId || req.userId!;
+      const userId = req.userId!;
       const { from, to } = req.query;
 
       const startDate = from ? new Date(String(from)) : undefined;
@@ -41,7 +41,7 @@ export class ExportController {
 
   exportBackup = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = (req as any).user?.userId || req.userId!;
+      const userId = req.userId!;
       const backup = await exportService.exportBackupJSON(userId);
 
       res.setHeader('Content-Type', 'application/json');
@@ -54,7 +54,7 @@ export class ExportController {
 
   importBackup = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = (req as any).user?.userId || req.userId!;
+      const userId = req.userId!;
       const validated = importBackupSchema.parse(req.body);
 
       const result = await exportService.importBackupData(userId, validated);
@@ -66,7 +66,7 @@ export class ExportController {
 
   getWeeklyReport = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = (req as any).user?.userId || req.userId!;
+      const userId = req.userId!;
       const report = await exportService.generateWeeklyReport(userId);
 
       res.status(200).json({ data: report });

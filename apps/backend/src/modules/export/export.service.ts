@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { SessionModel } from '../sessions/session.model.js';
 import { GoalModel } from '../goals/goal.model.js';
 import { GearModel } from '../gear/gear.model.js';
@@ -14,6 +15,62 @@ import { progressService } from '../progress/progress.service.js';
 import { goalService } from '../goals/goal.service.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import type { WeeklyReportDTO } from '@pacelog/shared';
+
+const ALLOWED_SETTINGS_FIELDS = [
+  'distanceUnit',
+  'weightUnit',
+  'timeFormat',
+  'timezone',
+  'language',
+  'theme',
+  'weekStart',
+  'weeklyVolumeGoalMinutes',
+  'streakGraceDays',
+  'weeklyDigestEnabled',
+  'notificationsEnabled',
+  'trainingReminders',
+  'achievementNotificationsEnabled',
+] as const;
+
+const ALLOWED_PROFILE_FIELDS = [
+  'name',
+  'bio',
+  'currentWeightKg',
+  'heightCm',
+  'biologicalSex',
+  'birthDate',
+  'avatarUrl',
+  'unitSystem',
+  'timezone',
+  'firstDayOfWeek',
+  'theme',
+  'weeklySessionGoal',
+  'streakEnabled',
+  'aiInsightsEnabled',
+  'activeSports',
+] as const;
+
+function pickAllowed<T extends readonly string[]>(
+  source: Record<string, any>,
+  allowed: T
+): Record<string, any> {
+  const result: Record<string, any> = {};
+  for (const key of allowed) {
+    if (source[key] !== undefined) {
+      result[key] = source[key];
+    }
+  }
+  return result;
+}
+
+function isReplicaSetTransactionUnsupported(err: unknown): boolean {
+  const anyErr = err as { code?: number; message?: string };
+  return (
+    anyErr?.code === 20 ||
+    typeof anyErr?.message === 'string' &&
+      anyErr.message.includes('Transaction numbers are only allowed on a replica set')
+  );
+}
 
 export class ExportService {
   /**
@@ -132,215 +189,301 @@ export class ExportService {
     let importedShoesCount = 0;
     let importedPhysiqueAssessmentsCount = 0;
 
-    // Se o modo for REPLACE, limpa dados anteriores do usuário
-    if (mode === 'replace') {
-      await Promise.all([
-        SessionModel.deleteMany({ userId }),
-        GoalModel.deleteMany({ userId }),
-        GearModel.deleteMany({ userId }),
-        PhysiqueAssessmentModel.deleteMany({ userId }),
-        ...(userSports.length > 0 ? [UserSportModel.deleteMany({ userId })] : []),
-        ...(dailyReadiness.length > 0 ? [DailyReadinessModel.deleteMany({ userId })] : []),
-        ...(strengthRoutines.length > 0 ? [StrengthRoutineModel.deleteMany({ userId })] : []),
-        ...(strengthSessions.length > 0 ? [ActiveStrengthSessionModel.deleteMany({ userId })] : []),
-        ...(injuries.length > 0 ? [InjuryModel.deleteMany(scopedFilter(userId))] : []),
-      ]);
-    }
+    const runImport = async (txSession?: mongoose.ClientSession) => {
+      const sessionOpt = txSession ? { session: txSession } : {};
 
-    // Importa/Atualiza Settings se fornecido
-    if (settings) {
-      const { _id: _sId, __v: _sV, ...cleanSettings } = settings;
-      await UserSettingsModel.findOneAndUpdate(
-        { userId },
-        { $set: { ...cleanSettings, userId } },
-        { upsert: true, new: true }
-      );
-    }
+      // Se o modo for REPLACE, limpa dados anteriores do usuário
+      if (mode === 'replace') {
+        await Promise.all([
+          SessionModel.deleteMany({ userId }, sessionOpt),
+          GoalModel.deleteMany({ userId }, sessionOpt),
+          GearModel.deleteMany({ userId }, sessionOpt),
+          PhysiqueAssessmentModel.deleteMany({ userId }, sessionOpt),
+          ...(userSports.length > 0 ? [UserSportModel.deleteMany({ userId }, sessionOpt)] : []),
+          ...(dailyReadiness.length > 0 ? [DailyReadinessModel.deleteMany({ userId }, sessionOpt)] : []),
+          ...(strengthRoutines.length > 0 ? [StrengthRoutineModel.deleteMany({ userId }, sessionOpt)] : []),
+          ...(strengthSessions.length > 0
+            ? [ActiveStrengthSessionModel.deleteMany({ userId }, sessionOpt)]
+            : []),
+          ...(injuries.length > 0 ? [InjuryModel.deleteMany(scopedFilter(userId), sessionOpt)] : []),
+        ]);
+      }
 
-    // Importa/Atualiza Profile se fornecido
-    if (profile) {
-      const { _id: _pId, __v: _pV, ...cleanProfile } = profile;
-      await ProfileModel.findOneAndUpdate(
-        { userId },
-        { $set: { ...cleanProfile, userId } },
-        { upsert: true, new: true }
-      );
-    }
+      // Importa/Atualiza Settings com allowlist explícita (evita mass-assignment)
+      if (settings && typeof settings === 'object') {
+        const safeSettings = pickAllowed(settings, ALLOWED_SETTINGS_FIELDS);
+        if (Object.keys(safeSettings).length > 0) {
+          await UserSettingsModel.findOneAndUpdate(
+            { userId },
+            { $set: { ...safeSettings, userId } },
+            { upsert: true, new: true, ...sessionOpt }
+          );
+        }
+      }
 
-    // Importa/Atualiza Esportes do Usuário se fornecido
-    for (const sportData of userSports) {
-      if (!sportData.sportKey) continue;
-      const { _id: _spId, __v: _spV, ...cleanSport } = sportData;
-      await UserSportModel.findOneAndUpdate(
-        { userId, sportKey: sportData.sportKey },
-        { $set: { ...cleanSport, userId } },
-        { upsert: true, new: true }
-      );
-    }
+      // Importa/Atualiza Profile com allowlist explícita (evita mass-assignment de gamificação/avatar inseguro)
+      if (profile && typeof profile === 'object') {
+        const safeProfile = pickAllowed(profile, ALLOWED_PROFILE_FIELDS);
+        if (
+          typeof safeProfile.avatarUrl === 'string' &&
+          safeProfile.avatarUrl !== '' &&
+          !/^https?:\/\//i.test(safeProfile.avatarUrl) &&
+          !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(safeProfile.avatarUrl)
+        ) {
+          delete safeProfile.avatarUrl;
+        }
+        if (Object.keys(safeProfile).length > 0) {
+          await ProfileModel.findOneAndUpdate(
+            { userId },
+            { $set: { ...safeProfile, userId } },
+            { upsert: true, new: true, ...sessionOpt }
+          );
+        }
+      }
 
-    // Importa Cronograma Semanal se fornecido
-    if (weeklySchedule && Array.isArray(weeklySchedule.days)) {
-      await WeeklyScheduleModel.findOneAndUpdate(
-        { userId },
-        { $set: { userId, days: weeklySchedule.days } },
-        { upsert: true, new: true }
-      );
-    }
+      // Importa/Atualiza Esportes do Usuário se fornecido
+      for (const sportData of userSports) {
+        if (!sportData.sportKey) continue;
+        const { _id: _spId, __v: _spV, ...cleanSport } = sportData;
+        await UserSportModel.findOneAndUpdate(
+          { userId, sportKey: sportData.sportKey },
+          { $set: { ...cleanSport, userId } },
+          { upsert: true, new: true, ...sessionOpt }
+        );
+      }
 
-    // Importa Sessões
-    for (const sessionData of sessions) {
-      if (!sessionData.startedAt || !sessionData.sportKey) continue;
+      // Importa Cronograma Semanal se fornecido
+      if (weeklySchedule && Array.isArray(weeklySchedule.days)) {
+        await WeeklyScheduleModel.findOneAndUpdate(
+          { userId },
+          { $set: { userId, days: weeklySchedule.days } },
+          { upsert: true, new: true, ...sessionOpt }
+        );
+      }
 
-      // No modo merge, previne duplicatas pelo clientUuid ou pela combinação startedAt + sportKey
-      if (mode === 'merge') {
-        const query: any = { userId };
-        if (sessionData.clientUuid) {
-          query.clientUuid = sessionData.clientUuid;
-        } else {
-          query.startedAt = new Date(sessionData.startedAt);
-          query.sportKey = sessionData.sportKey;
+      // Importa Sessões
+      for (const sessionData of sessions) {
+        if (!sessionData.startedAt || !sessionData.sportKey) continue;
+
+        if (mode === 'merge') {
+          const query: any = { userId };
+          if (sessionData.clientUuid) {
+            query.clientUuid = sessionData.clientUuid;
+          } else {
+            query.startedAt = new Date(sessionData.startedAt);
+            query.sportKey = sessionData.sportKey;
+          }
+
+          const exists = await SessionModel.findOne(query, null, sessionOpt);
+          if (exists) continue;
         }
 
-        const exists = await SessionModel.findOne(query);
-        if (exists) continue; // Pula duplicata
+        const { _id: _sessId, __v: _sessV, ...cleanSession } = sessionData;
+        await SessionModel.create(
+          [
+            {
+              ...cleanSession,
+              userId,
+              startedAt: new Date(sessionData.startedAt),
+              endedAt: sessionData.endedAt ? new Date(sessionData.endedAt) : undefined,
+            },
+          ],
+          sessionOpt
+        );
+        importedSessionsCount++;
       }
 
-      const { _id: _sessId, __v: _sessV, ...cleanSession } = sessionData;
-      await SessionModel.create({
-        ...cleanSession,
-        userId,
-        startedAt: new Date(sessionData.startedAt),
-        endedAt: sessionData.endedAt ? new Date(sessionData.endedAt) : undefined,
-      });
-      importedSessionsCount++;
-    }
-
-    // Importa Metas
-    for (const goalData of goals) {
-      if (!goalData.title) continue;
-      if (mode === 'merge') {
-        const exists = await GoalModel.findOne({ userId, title: goalData.title });
-        if (exists) continue;
+      // Importa Metas
+      for (const goalData of goals) {
+        if (!goalData.title) continue;
+        if (mode === 'merge') {
+          const exists = await GoalModel.findOne({ userId, title: goalData.title }, null, sessionOpt);
+          if (exists) continue;
+        }
+        const { _id: _gId, __v: _gV, ...cleanGoal } = goalData;
+        const deadlineVal = goalData.deadline || goalData.targetDate;
+        await GoalModel.create(
+          [
+            {
+              ...cleanGoal,
+              userId,
+              startDate: goalData.startDate ? new Date(goalData.startDate) : new Date(),
+              deadline: deadlineVal ? new Date(deadlineVal) : undefined,
+              completedAt: goalData.completedAt ? new Date(goalData.completedAt) : undefined,
+              pausedAt: goalData.pausedAt ? new Date(goalData.pausedAt) : undefined,
+            },
+          ],
+          sessionOpt
+        );
+        importedGoalsCount++;
       }
-      const { _id: _gId, __v: _gV, ...cleanGoal } = goalData;
-      const deadlineVal = goalData.deadline || goalData.targetDate;
-      await GoalModel.create({
-        ...cleanGoal,
-        userId,
-        startDate: goalData.startDate ? new Date(goalData.startDate) : new Date(),
-        deadline: deadlineVal ? new Date(deadlineVal) : undefined,
-        completedAt: goalData.completedAt ? new Date(goalData.completedAt) : undefined,
-        pausedAt: goalData.pausedAt ? new Date(goalData.pausedAt) : undefined,
-      });
-      importedGoalsCount++;
-    }
 
-    // Importa Equipamentos / Tênis (suporta modelo atual `model` e formato legado `name`)
-    for (const shoeData of shoes) {
-      const modelName = shoeData.model || shoeData.name;
-      if (!modelName) continue;
-      if (mode === 'merge') {
-        const exists = await GearModel.findOne({
-          userId,
-          model: modelName,
-          ...(shoeData.brand ? { brand: shoeData.brand } : {}),
+      // Importa Equipamentos / Tênis (suporta modelo atual `model` e formato legado `name`)
+      for (const shoeData of shoes) {
+        const modelName = shoeData.model || shoeData.name;
+        if (!modelName) continue;
+        if (mode === 'merge') {
+          const exists = await GearModel.findOne(
+            {
+              userId,
+              model: modelName,
+              ...(shoeData.brand ? { brand: shoeData.brand } : {}),
+            },
+            null,
+            sessionOpt
+          );
+          if (exists) continue;
+        }
+        const { _id: _shId, __v: _shV, name: _legacyName, ...cleanShoe } = shoeData;
+        const purchaseDateVal = shoeData.purchaseDate || shoeData.purchasedAt;
+        await GearModel.create(
+          [
+            {
+              ...cleanShoe,
+              model: modelName,
+              category: shoeData.category || 'running_shoe',
+              userId,
+              purchaseDate: purchaseDateVal ? new Date(purchaseDateVal) : undefined,
+              startedUsingAt: shoeData.startedUsingAt ? new Date(shoeData.startedUsingAt) : undefined,
+              initialDistanceKm: Number(shoeData.initialDistanceKm ?? 0),
+              accumulatedDistanceKm: Number(
+                shoeData.accumulatedDistanceKm ?? shoeData.currentDistanceKm ?? 0
+              ),
+              distanceLimitKm: shoeData.distanceLimitKm ?? shoeData.maxDistanceKm ?? undefined,
+            },
+          ],
+          sessionOpt
+        );
+        importedShoesCount++;
+      }
+
+      // Importa Avaliações Físicas (nunca importa campos de imagem)
+      for (const assessmentData of physiqueAssessments) {
+        if (!assessmentData.heightCm || !assessmentData.weightKg || !assessmentData.result) continue;
+        const createdAt = assessmentData.createdAt ? new Date(assessmentData.createdAt) : new Date();
+        if (mode === 'merge') {
+          const exists = await PhysiqueAssessmentModel.findOne(
+            { userId, createdAt },
+            null,
+            sessionOpt
+          );
+          if (exists) continue;
+        }
+        const {
+          images: _ignoredImages,
+          poses: _ignoredPoses,
+          _id: _ignoredId,
+          __v: _ignoredV,
+          ...cleanAssessment
+        } = assessmentData;
+        await PhysiqueAssessmentModel.create(
+          [
+            {
+              ...cleanAssessment,
+              userId,
+              createdAt,
+            },
+          ],
+          sessionOpt
+        );
+        importedPhysiqueAssessmentsCount++;
+      }
+
+      // Importa Prontidão Diária
+      for (const readinessData of dailyReadiness) {
+        if (!readinessData.dateKey) continue;
+        const { _id: _rId, __v: _rV, ...cleanReadiness } = readinessData;
+        await DailyReadinessModel.findOneAndUpdate(
+          { userId, dateKey: readinessData.dateKey },
+          { $set: { ...cleanReadiness, userId } },
+          { upsert: true, new: true, ...sessionOpt }
+        );
+      }
+
+      // Importa Fichas de Musculação
+      for (const routineData of strengthRoutines) {
+        if (!routineData.name) continue;
+        if (mode === 'merge') {
+          const exists = await StrengthRoutineModel.findOne(
+            { userId, name: routineData.name },
+            null,
+            sessionOpt
+          );
+          if (exists) continue;
+        }
+        const { _id: _rtId, __v: _rtV, ...cleanRoutine } = routineData;
+        await StrengthRoutineModel.create([{ ...cleanRoutine, userId }], sessionOpt);
+      }
+
+      // Importa Sessões de Musculação Detalhadas
+      for (const ssData of strengthSessions) {
+        if (!ssData.startedAt) continue;
+        if (mode === 'merge') {
+          const exists = await ActiveStrengthSessionModel.findOne(
+            {
+              userId,
+              startedAt: new Date(ssData.startedAt),
+            },
+            null,
+            sessionOpt
+          );
+          if (exists) continue;
+        }
+        const { _id: _ssId, __v: _ssV, ...cleanSs } = ssData;
+        await ActiveStrengthSessionModel.create(
+          [
+            {
+              ...cleanSs,
+              userId,
+              startedAt: new Date(ssData.startedAt),
+              finishedAt: ssData.finishedAt ? new Date(ssData.finishedAt) : undefined,
+            },
+          ],
+          sessionOpt
+        );
+      }
+
+      for (const injuryData of injuries) {
+        if (!injuryData.region || !injuryData.side || !injuryData.severity) continue;
+        const { _id: _injuryId, __v: _injuryVersion, id: _injuryLegacyId, ...cleanInjury } = injuryData;
+        await InjuryModel.findOneAndUpdate(
+          {
+            userId,
+            region: injuryData.region,
+            side: injuryData.side,
+            occurredAt: injuryData.occurredAt ? new Date(injuryData.occurredAt) : undefined,
+          },
+          { $set: { ...cleanInjury, userId } },
+          { upsert: true, new: true, setDefaultsOnInsert: true, ...sessionOpt }
+        );
+      }
+    };
+
+    if (mode === 'replace') {
+      const txSession = await mongoose.startSession();
+      try {
+        await txSession.withTransaction(async () => {
+          importedSessionsCount = 0;
+          importedGoalsCount = 0;
+          importedShoesCount = 0;
+          importedPhysiqueAssessmentsCount = 0;
+          await runImport(txSession);
         });
-        if (exists) continue;
+      } catch (err) {
+        if (isReplicaSetTransactionUnsupported(err)) {
+          importedSessionsCount = 0;
+          importedGoalsCount = 0;
+          importedShoesCount = 0;
+          importedPhysiqueAssessmentsCount = 0;
+          await runImport();
+        } else {
+          throw err;
+        }
+      } finally {
+        await txSession.endSession();
       }
-      const { _id: _shId, __v: _shV, name: _legacyName, ...cleanShoe } = shoeData;
-      const purchaseDateVal = shoeData.purchaseDate || shoeData.purchasedAt;
-      await GearModel.create({
-        ...cleanShoe,
-        model: modelName,
-        category: shoeData.category || 'running_shoe',
-        userId,
-        purchaseDate: purchaseDateVal ? new Date(purchaseDateVal) : undefined,
-        startedUsingAt: shoeData.startedUsingAt ? new Date(shoeData.startedUsingAt) : undefined,
-        initialDistanceKm: Number(shoeData.initialDistanceKm ?? 0),
-        accumulatedDistanceKm: Number(shoeData.accumulatedDistanceKm ?? shoeData.currentDistanceKm ?? 0),
-        distanceLimitKm: shoeData.distanceLimitKm ?? shoeData.maxDistanceKm ?? undefined,
-      });
-      importedShoesCount++;
-    }
-
-    // Importa Avaliações Físicas (nunca importa campos de imagem)
-    for (const assessmentData of physiqueAssessments) {
-      if (!assessmentData.heightCm || !assessmentData.weightKg || !assessmentData.result) continue;
-      const createdAt = assessmentData.createdAt ? new Date(assessmentData.createdAt) : new Date();
-      if (mode === 'merge') {
-        const exists = await PhysiqueAssessmentModel.findOne({
-          userId,
-          createdAt,
-        });
-        if (exists) continue;
-      }
-      const {
-        images: _ignoredImages,
-        poses: _ignoredPoses,
-        _id: _ignoredId,
-        __v: _ignoredV,
-        ...cleanAssessment
-      } = assessmentData;
-      await PhysiqueAssessmentModel.create({
-        ...cleanAssessment,
-        userId,
-        createdAt,
-      });
-      importedPhysiqueAssessmentsCount++;
-    }
-
-    // Importa Prontidão Diária
-    for (const readinessData of dailyReadiness) {
-      if (!readinessData.dateKey) continue;
-      const { _id: _rId, __v: _rV, ...cleanReadiness } = readinessData;
-      await DailyReadinessModel.findOneAndUpdate(
-        { userId, dateKey: readinessData.dateKey },
-        { $set: { ...cleanReadiness, userId } },
-        { upsert: true, new: true }
-      );
-    }
-
-    // Importa Fichas de Musculação
-    for (const routineData of strengthRoutines) {
-      if (!routineData.name) continue;
-      if (mode === 'merge') {
-        const exists = await StrengthRoutineModel.findOne({ userId, name: routineData.name });
-        if (exists) continue;
-      }
-      const { _id: _rtId, __v: _rtV, ...cleanRoutine } = routineData;
-      await StrengthRoutineModel.create({
-        ...cleanRoutine,
-        userId,
-      });
-    }
-
-    // Importa Sessões de Musculação Detalhadas
-    for (const ssData of strengthSessions) {
-      if (!ssData.startedAt) continue;
-      if (mode === 'merge') {
-        const exists = await ActiveStrengthSessionModel.findOne({
-          userId,
-          startedAt: new Date(ssData.startedAt),
-        });
-        if (exists) continue;
-      }
-      const { _id: _ssId, __v: _ssV, ...cleanSs } = ssData;
-      await ActiveStrengthSessionModel.create({
-        ...cleanSs,
-        userId,
-        startedAt: new Date(ssData.startedAt),
-        finishedAt: ssData.finishedAt ? new Date(ssData.finishedAt) : undefined,
-      });
-    }
-
-    for (const injuryData of injuries) {
-      if (!injuryData.region || !injuryData.side || !injuryData.severity) continue;
-      const { _id: _injuryId, __v: _injuryVersion, id: _injuryLegacyId, ...cleanInjury } = injuryData;
-      await InjuryModel.findOneAndUpdate(
-        { userId, region: injuryData.region, side: injuryData.side, occurredAt: injuryData.occurredAt ? new Date(injuryData.occurredAt) : undefined },
-        { $set: { ...cleanInjury, userId } },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
-      );
+    } else {
+      await runImport();
     }
 
     return {

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validate, validateQuery } from '../../middleware/validate.js';
+import { createUserRateLimit } from '../../middleware/aiRateLimit.js';
 import {
   generateWorkoutWithAIController,
   applyWorkoutTemplateController,
@@ -58,8 +59,21 @@ strengthRoutes.use(requireAuth);
 // ROTINAS / FICHAS DE TREINO & IA PERSONAL
 // ==========================================
 
+const aiBuilderLimiter = createUserRateLimit({
+  scope: 'ai:strength-builder',
+  maxRequests: 15,
+  windowSeconds: 60 * 60,
+});
+
+const strengthInsightLimiter = createUserRateLimit({
+  scope: 'ai:strength-insight',
+  maxRequests: 20,
+  windowSeconds: 60 * 60,
+});
+
 strengthRoutes.post(
   '/ai-builder',
+  aiBuilderLimiter,
   validate(generateStrengthWorkoutInputSchema),
   generateWorkoutWithAIController
 );
@@ -123,7 +137,11 @@ strengthRoutes.post('/sessions/:id/cancel', cancelSessionController);
 // GET: retorna insight já gerado (404 se ainda não existe)
 strengthRoutes.get('/sessions/:id/insight', getStrengthInsightController);
 // POST: gera ou regenera o insight (?force=true para forçar regeração)
-strengthRoutes.post('/sessions/:id/insight/generate', generateStrengthInsightController);
+strengthRoutes.post(
+  '/sessions/:id/insight/generate',
+  strengthInsightLimiter,
+  generateStrengthInsightController
+);
 
 // Exercícios dentro da sessão
 strengthRoutes.post(

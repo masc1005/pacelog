@@ -141,10 +141,19 @@ export async function processQueue(
     }
 
     // Processar cada grupo sequencialmente
+    let authPaused = false;
     for (const [, group] of groups) {
+      if (authPaused) break;
+
       for (const item of group) {
         const latestItem = await dbGetQueueItem(item.id);
         if (!latestItem || latestItem.status === 'synced' || latestItem.status === 'failed') {
+          result.skipped++;
+          continue;
+        }
+
+        // Respeitar janela de backoff antes de reenviar
+        if (latestItem.nextRetryAt && Date.now() < new Date(latestItem.nextRetryAt).getTime()) {
           result.skipped++;
           continue;
         }
@@ -165,6 +174,17 @@ export async function processQueue(
             // Sucesso — remover da fila
             await dbDeleteQueueItem(latestItem.id);
             result.synced++;
+          } else if (response.status === 401 || response.status === 403) {
+            // Sessão expirada offline — preservar item como pending para sincronizar após re-login
+            await dbPutQueueItem({
+              ...latestItem,
+              status: 'pending',
+              lastError: 'AUTH_REQUIRED',
+              lastAttemptAt: new Date().toISOString(),
+            });
+            result.skipped++;
+            authPaused = true;
+            break;
           } else if (response.status === 409) {
             // Conflito — detectar e notificar
             const data = await response.json().catch(() => ({}));
@@ -200,21 +220,24 @@ export async function processQueue(
               attempts: newAttempts,
               lastError,
               lastAttemptAt: new Date().toISOString(),
+              nextRetryAt: undefined,
             });
             result.failed++;
           } else {
-            // Devolver para pending com backoff
+            // Devolver para pending com backoff exponencial real via nextRetryAt
             const delay = backoffDelay(newAttempts);
+            const now = Date.now();
             await dbPutQueueItem({
               ...latestItem,
               status: 'pending',
               attempts: newAttempts,
               lastError,
-              lastAttemptAt: new Date().toISOString(),
+              lastAttemptAt: new Date(now).toISOString(),
+              nextRetryAt: new Date(now + delay).toISOString(),
             });
             result.skipped++;
-            // Aguardar backoff antes do próximo item do mesmo grupo
-            await new Promise((r) => setTimeout(r, Math.min(delay, 500)));
+            // Encerra o grupo atual para preservar ordem FIFO até a janela de backoff expirar
+            break;
           }
         }
       }

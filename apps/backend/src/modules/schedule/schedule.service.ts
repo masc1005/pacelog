@@ -1,7 +1,11 @@
 import { randomUUID } from 'crypto';
-import { GoogleGenAI } from '@google/genai';
+import type { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
+import {
+  getSharedGeminiClient,
+  generateGeminiWithFallback,
+} from '../../config/gemini.js';
 import {
   getValidGeminiModel,
   FALLBACK_GEMINI_MODEL,
@@ -227,9 +231,7 @@ export class WeeklyScheduleService {
   private ai: GoogleGenAI | null = null;
 
   constructor() {
-    if (env.GEMINI_API_KEY) {
-      this.ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-    }
+    this.ai = getSharedGeminiClient();
   }
 
   async getSchedule(userId: string): Promise<IWeeklyScheduleDocument> {
@@ -491,38 +493,16 @@ ${routinesDesc}
 
       const primaryModel = getValidGeminiModel(env.GEMINI_MODEL);
       const fallbackModel = FALLBACK_GEMINI_MODEL;
-      let response: any = null;
-      let modelUsed = primaryModel;
-      let isFallback = false;
-
-      try {
-        response = await this.ai.models.generateContent({
-          model: primaryModel,
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-          },
-        });
-        modelUsed = response?.modelVersion
-          ? `${primaryModel} (${response.modelVersion})`
-          : primaryModel;
-      } catch (primaryErr) {
-        console.warn(
-          `[WeeklyScheduleService] Primary model ${primaryModel} failed, trying fallback ${fallbackModel}:`,
-          primaryErr
-        );
-        isFallback = true;
-        response = await this.ai.models.generateContent({
-          model: fallbackModel,
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-          },
-        });
-        modelUsed = response?.modelVersion
-          ? `${fallbackModel} (${response.modelVersion})`
-          : fallbackModel;
-      }
+      const { response, modelUsed, isFallback } = await generateGeminiWithFallback(this.ai, {
+        primaryModel,
+        fallbackModel,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+        },
+        timeoutMs: 35_000,
+        traceLabel: 'WeeklyScheduleService',
+      });
       console.info('[WeeklyScheduleService] Plan generated', {
         model: formatAiModelLabel(modelUsed),
         isFallback,
