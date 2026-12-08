@@ -110,14 +110,17 @@ export const SessionTimer: React.FC<SessionTimerProps> = ({
 }) => {
   return (
     <div
-      className={`flex items-center gap-2 font-mono text-sm tracking-wider ${isPaused ? 'text-[#94A3B8]' : 'text-[#C8FF47]'}`}
+      className={`flex items-center gap-2 font-mono tabular-nums text-sm tracking-wider ${isPaused ? 'text-[#94A3B8]' : 'text-[#C8FF47]'}`}
       aria-label={`Duração da sessão: ${formatDuration(seconds)}${isPaused ? ' — pausado' : ''}`}
       aria-live="polite"
     >
-      <span className="font-bold">{formatDuration(seconds)}</span>
+      <span className="font-mono tabular-nums font-bold">{formatDuration(seconds)}</span>
       {isPaused && (
-        <span className="text-[10px] uppercase bg-[#FFB800]/20 text-[#FFB800] px-2 py-0.5 rounded-[2px] font-bold" aria-hidden="true">
-          Pausado
+        <span
+          className="text-[10px] uppercase bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 px-2 py-0.5 rounded-[2px] font-bold tracking-widest"
+          aria-hidden="true"
+        >
+          PAUSADO
         </span>
       )}
     </div>

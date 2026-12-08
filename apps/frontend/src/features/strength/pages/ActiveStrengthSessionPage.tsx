@@ -2,7 +2,11 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useActiveStrengthSession } from '../hooks/useActiveStrengthSession';
-import { useSessionTimer, formatDuration } from '../hooks/useSessionTimer';
+import {
+  useSessionTimer,
+  formatDuration,
+  clearSessionTimerStorage,
+} from '../hooks/useSessionTimer';
 import { useRestTimer } from '../hooks/useRestTimer';
 import { useStrengthMutations } from '../hooks/useStrengthMutations';
 import { ActiveSessionHeader } from '../components/ActiveSessionHeader';
@@ -207,6 +211,10 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         notes: finishNotes.trim() || undefined,
       });
 
+      clearSessionTimerStorage(finishedSessionId);
+      restTimerHook.dismiss();
+      restTimerHook.clearStorage();
+
       setShowFinishModal(false);
       if (completed) {
         navigate('/strength/review', {
@@ -226,12 +234,19 @@ export const ActiveStrengthSessionPage: React.FC = () => {
 
   async function handleConfirmDiscard() {
     if (!session) return;
+    const discardedSessionId = session.id;
     setIsDiscarding(true);
     try {
       await mutations.cancel();
+      clearSessionTimerStorage(discardedSessionId);
+      restTimerHook.dismiss();
+      restTimerHook.clearStorage();
       navigate('/sessions?tab=strength', { replace: true });
     } catch (err) {
       console.error('Erro ao descartar sessão:', err);
+      clearSessionTimerStorage(discardedSessionId);
+      restTimerHook.dismiss();
+      restTimerHook.clearStorage();
       setSession(null);
       navigate('/sessions?tab=strength', { replace: true });
     } finally {
@@ -257,12 +272,13 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         />
       </div>
 
-      {/* Timer de descanso (sobreposto quando ativo) */}
+      {/* Timer de descanso (sobreposto acima da BottomNav quando ativo) */}
       <RestTimer
         timer={restTimerHook.timer}
         onPause={restTimerHook.pause}
         onResume={restTimerHook.resume}
-        onReset={restTimerHook.reset}
+        onAdjust={restTimerHook.adjustSeconds}
+        onReset={() => restTimerHook.reset()}
         onDismiss={restTimerHook.dismiss}
       />
 
@@ -285,7 +301,11 @@ export const ActiveStrengthSessionPage: React.FC = () => {
       )}
 
       {/* Lista de exercícios */}
-      <div className="flex flex-col gap-4 p-4 max-w-2xl mx-auto w-full">
+      <div
+        className={`flex flex-col gap-4 p-4 max-w-2xl mx-auto w-full ${
+          restTimerHook.timer.isOpen ? 'pb-40 md:pb-28' : 'pb-16 md:pb-8'
+        }`}
+      >
         {exercisesList.length === 0 && (
           <>
             <div className="flex flex-col items-center justify-center p-6 border border-dashed border-white/[0.06] rounded-[4px] gap-1.5 text-center text-[#94A3B8]">
@@ -393,7 +413,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           <div className="grid grid-cols-3 gap-2 p-3 bg-[#0E1520] border border-white/[0.06] rounded-lg">
             <div className="flex flex-col items-center">
               <span className="font-mono text-[9px] text-[#94A3B8] uppercase">Tempo</span>
-              <span className="font-sans text-base font-bold text-[#F1F5F9]">
+              <span className="font-mono tabular-nums text-base font-bold text-[#F1F5F9]">
                 {formatDuration(elapsedSeconds)}
               </span>
             </div>

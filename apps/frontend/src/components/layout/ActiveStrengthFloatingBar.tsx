@@ -60,7 +60,7 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
               {isPaused ? 'Treino Pausado' : 'Treino em Andamento'}
             </span>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-sm font-bold text-[#F1F5F9]">
+              <span className="font-mono tabular-nums text-sm font-bold text-[#F1F5F9]">
                 {formatDuration(elapsedSeconds)}
               </span>
               <span className="font-mono text-[10px] text-[#94A3B8] truncate">
