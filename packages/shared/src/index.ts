@@ -8,6 +8,7 @@ export * from './strength/strength.types.js';
 export * from './strength/strength.schemas.js';
 export * from './strength/strength.metrics.js';
 export * from './strength/strength.session.js';
+export * from './strength/strength-insight.js';
 
 // ==========================================
 // MÓDULO DE EXERCÍCIOS

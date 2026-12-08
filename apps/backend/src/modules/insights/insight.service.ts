@@ -7,6 +7,10 @@ import { SessionModel } from '../sessions/session.model.js';
 import { LOAD_DISCLAIMER } from '../progress/baseline.service.js';
 import { HttpError } from '../../utils/httpError.js';
 import { z } from 'zod';
+import { strengthInsightSchema, type StrengthInsight } from '@pacelog/shared';
+import { InjuryModel } from '../injuries/injury.model.js';
+import { WeeklyScheduleModel } from '../schedule/schedule.model.js';
+import { scopedFilter } from '../../utils/scopedQuery.js';
 
 export const aiProgressInsightSchema = z.object({
   headline: z.string().describe('string, máximo 60 caracteres, foco na maior evolução do período'),
@@ -234,10 +238,47 @@ export class InsightService {
       throw new HttpError(400, 'SESSION_NOT_COMPLETED', { sessionId, status: current.status });
     }
 
+    const [exerciseHistory, activeInjuries, fatigueMap, schedule] = await Promise.all([
+      ActiveStrengthSessionModel.find({
+        userId,
+        status: 'completed',
+        startedAt: { $lt: current.startedAt },
+        'exercises.exerciseKey': {
+          $in: (current.exercises ?? []).map((exercise: any) => exercise.exerciseKey),
+        },
+      })
+        .sort({ startedAt: -1 })
+        .lean(),
+      InjuryModel.find(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+        .select('region side severity status')
+        .lean(),
+      progressService.getMuscleFatigueMap(userId),
+      WeeklyScheduleModel.findOne({ userId }).lean(),
+    ]);
     const previous = await this.findPreviousMatchingStrengthSession(userId, current);
 
+    const todayWeekday = (new Date().getDay() + 6) % 7;
+    const upcomingStrengthWorkouts = (schedule?.days ?? [])
+      .flatMap((day) => {
+        const daysUntil = (day.weekday - todayWeekday + 7) % 7;
+        if (day.isRestDay || daysUntil > 7) return [];
+        return (day.workouts ?? [])
+          .filter((workout) => workout.sportKey === 'strength')
+          .map((workout) => ({
+            daysUntil,
+            title: workout.title ?? workout.routineName ?? 'Musculação',
+          }));
+      })
+      .sort((a, b) => a.daysUntil - b.daysUntil)
+      .slice(0, 3);
+
     this.lastModelUsed = undefined;
-    const content = await this.generateStrengthInsightFromGemini(current, previous);
+    const content = await this.generateStrengthInsightFromGemini(current, previous, {
+      exerciseHistory,
+      activeInjuries,
+      fatigueMap,
+      upcomingStrengthWorkouts,
+    });
     const modelUsed = this.lastModelUsed;
 
     const newInsight = await InsightModel.create({
@@ -364,119 +405,237 @@ export class InsightService {
   }
 
   /**
-   * Gera o texto do insight via Gemini com dados estruturados de força.
-   * A IA interpreta — não calcula — volume, séries e 1RM já computados pelo backend.
+   * Gera um insight estruturado; a IA interpreta métricas já calculadas pelo backend.
    */
-  private async generateStrengthInsightFromGemini(current: any, previous: any | null): Promise<string> {
-    const formatSession = (session: any) => {
-      const durationMin = session.durationSeconds ? Math.round(session.durationSeconds / 60) : null;
-      const { groups, label } = this.getMuscleGroupsFromSession(session);
-      const exercises = (session.exercises ?? []).map((ex: any) => {
-        const completed = ex.sets.filter((s: any) => s.status === 'completed');
-        const volume = completed.reduce((acc: number, s: any) => {
-          if (s.load != null && s.reps != null && s.loadUnit === 'kg') {
-            return acc + s.load * s.reps;
-          }
-          return acc;
-        }, 0);
-        return {
-          name: ex.exerciseNameSnapshot,
-          muscleGroup: ex.primaryMuscleGroup ?? 'geral',
-          completedSets: completed.length,
-          totalSets: ex.sets.length,
-          volumeKg: volume > 0 ? volume : null,
-        };
-      });
+  private async generateStrengthInsightFromGemini(
+    current: any,
+    previous: any | null,
+    context: {
+      exerciseHistory: any[];
+      activeInjuries: any[];
+      fatigueMap: { regions: Array<{ region: string; fatigueScore: number }> };
+      upcomingStrengthWorkouts: Array<{ daysUntil: number; title: string }>;
+    }
+  ): Promise<string> {
+    const getExerciseMetrics = (exercise: any) => {
+      const completedSets = (exercise.sets ?? []).filter(
+        (set: any) =>
+          set.status === 'completed' && set.type !== 'warmup' && set.type !== 'prep'
+      );
+      const volumeKg = completedSets.reduce((sum: number, set: any) => {
+        return set.loadUnit === 'kg' && set.load != null && set.reps != null
+          ? sum + set.load * set.reps
+          : sum;
+      }, 0);
+      const bestLoad = completedSets.reduce(
+        (best: number | null, set: any) =>
+          set.loadUnit === 'kg' && set.load != null ? Math.max(best ?? 0, set.load) : best,
+        null
+      );
       return {
-        date: new Date(session.startedAt).toLocaleDateString('pt-BR'),
-        durationMinutes: durationMin,
-        totalVolumeKg: session.totalVolumeKg ?? null,
-        completedSets: session.completedSets ?? null,
-        totalSets: session.totalSets ?? null,
-        estimatedOneRepMax: session.estimatedOneRepMax ?? null,
-        muscleGroups: groups,
-        muscleGroupsLabel: label,
-        exercises,
-        notes: session.notes ?? null,
+        volumeKg: volumeKg || null,
+        bestLoad,
+        totalReps: completedSets.reduce((sum: number, set: any) => sum + (set.reps ?? 0), 0),
+        completedSets,
       };
     };
 
-    const currentData = formatSession(current);
-    const previousData = previous ? formatSession(previous) : null;
-
-    try {
-      const strengthRules = AI_SYSTEM_RULES_V2.replace(
-        '- Retorne estritamente um objeto JSON estruturado. Não adicione markdown ou textos antes/depois do JSON.',
-        '- Retorne a interpretação em texto simples e direto, em até 3 frases curtas, sem markdown ou JSON.'
+    const durationMinutes = Math.max(1, Math.round((current.durationSeconds ?? 0) / 60));
+    const currentVolume = current.totalVolumeKg ?? null;
+    const density = currentVolume != null ? currentVolume / durationMinutes : null;
+    const srpe = current.rpe != null ? Math.round(current.rpe * durationMinutes) : null;
+    const previousDuration = previous?.durationSeconds
+      ? Math.max(1, Math.round(previous.durationSeconds / 60))
+      : null;
+    const previousSrpe =
+      previous?.rpe != null && previousDuration != null
+        ? Math.round(previous.rpe * previousDuration)
+        : null;
+    const { label: muscleGroupsLabel } = this.getMuscleGroupsFromSession(current);
+    const currentExercises = (current.exercises ?? []).map((exercise: any) => {
+      const previousSession = context.exerciseHistory.find((session) =>
+        session.exercises?.some((prior: any) => prior.exerciseKey === exercise.exerciseKey)
+      );
+      const previousExercise = previousSession?.exercises?.find(
+        (prior: any) => prior.exerciseKey === exercise.exerciseKey
       );
 
-      const prompt = `Você é um assistente especialista em treino de musculação do aplicativo Pacelog.
-${strengthRules}
+      return {
+        exerciseKey: exercise.exerciseKey,
+        exerciseName: exercise.exerciseNameSnapshot,
+        muscleGroup: exercise.primaryMuscleGroup ?? 'geral',
+        sets: (exercise.sets ?? []).map((set: any) => ({
+          type: set.type === 'warmup' || set.type === 'prep' ? 'AQ' : 'VÁLIDA',
+          status: set.status,
+          load: set.load ?? null,
+          loadUnit: set.loadUnit,
+          reps: set.reps ?? null,
+          rpe: set.rpe ?? null,
+        })),
+        metrics: getExerciseMetrics(exercise),
+        previous: previousExercise
+          ? {
+              date: new Date(previousSession.startedAt).toLocaleDateString('pt-BR'),
+              metrics: getExerciseMetrics(previousExercise),
+            }
+          : null,
+      };
+    });
+    const fatigueContext = context.fatigueMap.regions.map(({ region, fatigueScore }) => ({
+      region,
+      fatigueScore: Math.round(fatigueScore),
+    }));
+    const injuryContext = context.activeInjuries.map((injury) => ({
+      region: injury.region,
+      side: injury.side,
+      severity: injury.severity,
+      status: injury.status,
+    }));
+    const validCompletedSets = currentExercises.flatMap((exercise: any) =>
+      exercise.sets.filter((set: any) => set.type !== 'AQ' && set.status === 'completed')
+    );
+    const recordedRpe = validCompletedSets
+      .map((set: any) => set.rpe)
+      .filter((rpe: number | null) => rpe != null);
+    const averageRpe =
+      recordedRpe.length > 0
+        ? (recordedRpe.reduce((sum: number, rpe: number) => sum + rpe, 0) / recordedRpe.length).toFixed(1)
+        : null;
+    const previousVolume = previous?.totalVolumeKg ?? null;
+    const fallback: StrengthInsight = {
+      headline: previous ? 'Sessão consistente, progresso em observação' : 'Primeiro registro deste padrão',
+      verdictTag: previous ? 'manutencao' : 'retorno',
+      executiveSummary: previous
+        ? `A sessão acumulou ${currentVolume != null ? `${currentVolume.toFixed(0)} kg` : 'volume não calculado'} a ${density != null ? `${density.toFixed(1)} kg/min` : 'densidade indisponível'}, em ${durationMinutes} min. Em relação à sessão comparável (${previousVolume != null ? `${previousVolume.toFixed(0)} kg` : 'volume indisponível'}, ${previousDuration ?? '?'} min), o esforço interno foi ${srpe != null ? `${srpe} UA` : 'não informado'}${previousSrpe != null ? ` versus ${previousSrpe} UA` : ''}.`
+        : `O treino de ${muscleGroupsLabel} registrou ${currentVolume != null ? `${currentVolume.toFixed(0)} kg` : 'volume não calculado'} a ${density != null ? `${density.toFixed(1)} kg/min` : 'densidade indisponível'} em ${durationMinutes} min. A carga interna foi ${srpe != null ? `${srpe} UA` : 'não informada'}; ainda não há sessão comparável para estimar tendência.`,
+      exerciseBreakdown:
+        currentExercises.length > 0
+          ? currentExercises.slice(0, 4).map((exercise: any) => {
+              const priorVolume = exercise.previous?.metrics.volumeKg;
+              const currentExerciseVolume = exercise.metrics.volumeKg;
+              return {
+                exerciseName: exercise.exerciseName,
+                status:
+                  currentExerciseVolume == null || priorVolume == null
+                    ? 'stable'
+                    : currentExerciseVolume > priorVolume
+                      ? 'up'
+                      : currentExerciseVolume < priorVolume
+                        ? 'down'
+                        : 'stable',
+                detail: exercise.previous
+                  ? `${exercise.metrics.completedSets.length} séries válidas; volume ${currentExerciseVolume ?? 'não calculado'} kg versus ${priorVolume ?? 'não calculado'} kg na última execução.`
+                  : `${exercise.metrics.completedSets.length} séries válidas; sem execução anterior deste exercício para comparar.`,
+              };
+            })
+          : [
+              {
+                exerciseName: 'Sem exercício registrado',
+                status: 'stable',
+                detail: 'Não há dados de exercício para comparar nesta sessão.',
+              },
+            ],
+      physiologyAndRecovery: [
+        `Séries válidas: ${validCompletedSets.length}; aquecimentos/preparação: ${currentExercises.reduce((sum: number, exercise: any) => sum + exercise.sets.filter((set: any) => set.type === 'AQ').length, 0)}. RPE preenchido em ${recordedRpe.length}/${validCompletedSets.length} séries válidas${averageRpe ? ` (média ${averageRpe}/10)` : ''}.`,
+        `${fatigueContext.length ? `Mapa de fadiga 72h: ${fatigueContext.map((item) => `${item.region} ${item.fatigueScore}/100`).join(', ')}.` : 'Sem regiões de fadiga estimada nas últimas 72h.'} ${injuryContext.length ? `${injuryContext.length} região(ões) com lesão ativa/em recuperação registradas.` : 'Nenhuma lesão ativa/em recuperação registrada.'} ${context.upcomingStrengthWorkouts[0] ? `Próximo treino na agenda em ${context.upcomingStrengthWorkouts[0].daysUntil} dia(s).` : 'Sem próximo treino de musculação na agenda.'}`,
+      ],
+      nextSessionActions: [
+        'Mantenha a carga atual e registre RPE em todas as séries válidas para orientar a próxima progressão.',
+        'Descanse 90–150 s nos exercícios compostos e compare carga, reps e volume na próxima execução.',
+      ],
+    };
 
-Você recebeu dados de uma sessão de musculação para interpretar o desempenho ou evolução do atleta.
-IMPORTANTE: Avalie o treino com base estrita no grupo muscular trabalhado. NUNCA compare métricas (como volume ou 1RM) com treinos de grupos musculares diferentes (ex: não compare pernas com peito).
+    if (!this.ai) return JSON.stringify(fallback);
 
-SESSÃO ATUAL (${currentData.date}) - Foco: ${currentData.muscleGroupsLabel}:
-- Duração: ${currentData.durationMinutes != null ? `${currentData.durationMinutes} min` : 'não informada'}
-- Volume total: ${currentData.totalVolumeKg != null ? `${currentData.totalVolumeKg.toFixed(1)} kg` : 'não calculado'}
-- Séries: ${currentData.completedSets ?? '?'}/${currentData.totalSets ?? '?'} completas
-- 1RM estimado: ${currentData.estimatedOneRepMax != null ? `${currentData.estimatedOneRepMax.toFixed(1)} kg` : 'não calculado'}
-- Exercícios: ${JSON.stringify(currentData.exercises)}
-${currentData.notes ? `- Notas do atleta: "${currentData.notes}"` : ''}
+    const prompt = `Você é um analista de performance de musculação do Pacelog. Produza uma análise técnica, objetiva e acionável no padrão PRECISION TELEMETRY.
+Regras: use exclusivamente os dados fornecidos; não invente métricas nem causalidade; não faça diagnóstico nem recomende tratamento. Compare cada exercício apenas com a última execução do mesmo exerciseKey. Nunca compare exercícios ou sessões de grupamentos diferentes.
+Retorne somente JSON válido conforme o contrato:
+{"headline":"até 45 caracteres","verdictTag":"progressao|alta_densidade|manutencao|fadiga_alta|retorno","executiveSummary":"2 a 3 frases conectando volume total, densidade kg/min, duração vs sessão comparável e carga interna UA","exerciseBreakdown":[{"exerciseName":"...","status":"up|stable|down","detail":"comparação objetiva de volume, carga, reps ou 1RM estimado"}],"physiologyAndRecovery":["bullet curto sobre séries válidas vs AQ e preenchimento/RPE","bullet curto sobre fadiga muscular estimada em 72h e lesões/agenda quando aplicável"],"nextSessionActions":["ação mensurável para próxima sessão","ação mensurável para próxima sessão"]}
+- Inclua 2 a 4 exercícios no breakdown quando houver dados; se houver menos exercícios, inclua todos.
+- Inclua exatamente 2 bullets em physiologyAndRecovery e 2 a 3 ações mensuráveis em nextSessionActions.
+- Não trate séries AQ como séries válidas. A densidade e a carga interna abaixo já foram calculadas: não as recalcule.
+- Lesões são contexto de cautela, sem orientação clínica. Não mencione regiões sem suporte nos dados.
+- Sugestões de carga devem respeitar a unidade registrada. Sem comparativo anterior, use verdictTag "retorno".
+- Grupo muscular da sessão: ${muscleGroupsLabel}
+- Sessão atual: ${JSON.stringify({
+      date: new Date(current.startedAt).toLocaleDateString('pt-BR'),
+      durationMinutes,
+      totalVolumeKg: currentVolume,
+      densityKgPerMinute: density,
+      completedSets: current.completedSets ?? null,
+      validCompletedSets: validCompletedSets.length,
+      warmupSets: currentExercises.reduce(
+        (sum: number, exercise: any) =>
+          sum + exercise.sets.filter((set: any) => set.type === 'AQ' && set.status === 'completed').length,
+        0
+      ),
+      rpeFilledSets: recordedRpe.length,
+      averageSetRpe: averageRpe,
+      totalSets: current.totalSets ?? null,
+      estimatedOneRepMax: current.estimatedOneRepMax ?? null,
+      rpe: current.rpe ?? null,
+      srpeUa: srpe,
+      exercises: currentExercises,
+      notes: current.notes ?? null,
+    })}
+- Sessão comparável anterior: ${JSON.stringify(
+      previous
+        ? {
+            date: new Date(previous.startedAt).toLocaleDateString('pt-BR'),
+            durationMinutes: previousDuration,
+            totalVolumeKg: previousVolume,
+            srpeUa: previousSrpe,
+            estimatedOneRepMax: previous.estimatedOneRepMax ?? null,
+          }
+        : null
+    )}
+- Fadiga estimada nas últimas 72h: ${JSON.stringify(fatigueContext)}
+- Lesões ativas/em recuperação: ${JSON.stringify(injuryContext)}
+- Próximos treinos de musculação na agenda: ${JSON.stringify(context.upcomingStrengthWorkouts)}
+- Comparativos por exerciseKey com a última execução: ${JSON.stringify(
+      currentExercises.map(({ exerciseName, previous: prior, metrics }: any) => ({
+        exerciseName,
+        current: metrics,
+        previous: prior,
+      }))
+    )}`;
 
-${previousData
-  ? `SESSÃO ANTERIOR COMPARÁVEL (${previousData.date}) - Foco: ${previousData.muscleGroupsLabel}:
-- Duração: ${previousData.durationMinutes != null ? `${previousData.durationMinutes} min` : 'não informada'}
-- Volume total: ${previousData.totalVolumeKg != null ? `${previousData.totalVolumeKg.toFixed(1)} kg` : 'não calculado'}
-- Séries: ${previousData.completedSets ?? '?'}/${previousData.totalSets ?? '?'} completas
-- 1RM estimado: ${previousData.estimatedOneRepMax != null ? `${previousData.estimatedOneRepMax.toFixed(1)} kg` : 'não calculado'}
-- Exercícios: ${JSON.stringify(previousData.exercises)}
-${previousData.notes ? `- Notas do atleta: "${previousData.notes}"` : ''}
-
-Instrução de Análise:
-Ambos os treinos possuem foco muscular compatível (${currentData.muscleGroupsLabel}). Compare as sessões destacando evolução de volume, sobrecarga progressiva nos exercícios, séries completas ou 1RM.`
-  : `Esta é a primeira sessão registrada para este foco muscular (${currentData.muscleGroupsLabel}).
-Não há sessão anterior de mesmo grupo muscular no histórico para comparação direta.
-Instrução de Análise:
-Analise a sessão atual de forma individual, destacando o volume realizado, exercícios principais e consistência de séries. NÃO compare volume ou cargas com treinos anteriores de outros grupos musculares.`}
-
-Interpretação:`;
-
-      if (!this.ai) {
-        return previousData
-          ? `Treino de ${currentData.muscleGroupsLabel}: volume de ${previousData.totalVolumeKg?.toFixed(0) ?? '?'} kg para ${currentData.totalVolumeKg?.toFixed(0) ?? '?'} kg em relação ao treino anterior do mesmo grupo. Continue progredindo!`
-          : `Primeira sessão de ${currentData.muscleGroupsLabel} registrada. Volume total: ${currentData.totalVolumeKg?.toFixed(0) ?? 'não calculado'} kg com ${currentData.completedSets ?? 0} séries concluídas. Excelente início!`;
-      }
-
+    try {
       const primaryModel = getValidGeminiModel(env.GEMINI_MODEL);
-      const fallbackModel = FALLBACK_GEMINI_MODEL;
-      let response: any = null;
-
+      let response: any;
       try {
         response = await this.ai.models.generateContent({
           model: primaryModel,
           contents: prompt,
+          config: { responseMimeType: 'application/json' },
         });
-        const resolvedModel = response?.modelVersion ? `${primaryModel} (${response.modelVersion})` : primaryModel;
-        this.lastModelUsed = resolvedModel;
-        console.info(`[InsightService] Strength insight generated using primary model: ${resolvedModel}`);
+        this.lastModelUsed = response?.modelVersion
+          ? `${primaryModel} (${response.modelVersion})`
+          : primaryModel;
       } catch (primaryErr) {
-        console.warn(`[InsightService] Primary model ${primaryModel} failed, trying fallback ${fallbackModel}:`, primaryErr);
+        console.warn(
+          `[InsightService] Primary model ${primaryModel} failed, trying fallback ${FALLBACK_GEMINI_MODEL}:`,
+          primaryErr
+        );
         response = await this.ai.models.generateContent({
-          model: fallbackModel,
+          model: FALLBACK_GEMINI_MODEL,
           contents: prompt,
+          config: { responseMimeType: 'application/json' },
         });
-        const resolvedModel = response?.modelVersion ? `${fallbackModel} (${response.modelVersion}) [fallback]` : `${fallbackModel} [fallback]`;
-        this.lastModelUsed = resolvedModel;
-        console.info(`[InsightService] Strength insight generated using fallback model: ${resolvedModel}`);
+        this.lastModelUsed = FALLBACK_GEMINI_MODEL;
       }
 
-      return response?.text || 'Sessão de musculação registrada. Acompanhe sua evolução de volume e séries.';
+      let generated: unknown;
+      try {
+        generated = JSON.parse(response?.text ?? '');
+      } catch {
+        generated = null;
+      }
+      const parsed = strengthInsightSchema.safeParse(generated);
+      return JSON.stringify(parsed.success ? parsed.data : fallback);
     } catch (error) {
       console.error('[InsightService] Gemini Strength Generation Failed:', error);
-      return previousData
-        ? `Treino de ${currentData.muscleGroupsLabel}: volume de ${previousData.totalVolumeKg?.toFixed(0) ?? '?'} kg para ${currentData.totalVolumeKg?.toFixed(0) ?? '?'} kg em relação ao treino anterior do mesmo grupo. Continue progredindo!`
-        : `Primeira sessão de ${currentData.muscleGroupsLabel} registrada. Volume total: ${currentData.totalVolumeKg?.toFixed(0) ?? 'não calculado'} kg com ${currentData.completedSets ?? 0} séries concluídas. Excelente início!`;
+      return JSON.stringify(fallback);
     }
   }
 
