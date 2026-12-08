@@ -13,7 +13,7 @@ import { ActiveStrengthSessionModel } from '../strength/strength-session.model.j
 import { DailyReadinessModel } from '../readiness/readiness.model.js';
 import { InjuryModel } from '../injuries/injury.model.js';
 import { hasFitDanceSensitiveInjury } from '../injuries/fitdance-injury.rules.js';
-import { SPORT_KEYS, type SportKey } from '@pacelog/shared';
+import { formatAiModelLabel, SPORT_KEYS, type SportKey } from '@pacelog/shared';
 import type {
   WeeklyScheduleDayPlan,
   WeeklyScheduleWorkoutItem,
@@ -493,6 +493,7 @@ ${routinesDesc}
       const fallbackModel = FALLBACK_GEMINI_MODEL;
       let response: any = null;
       let modelUsed = primaryModel;
+      let isFallback = false;
 
       try {
         response = await this.ai.models.generateContent({
@@ -510,6 +511,7 @@ ${routinesDesc}
           `[WeeklyScheduleService] Primary model ${primaryModel} failed, trying fallback ${fallbackModel}:`,
           primaryErr
         );
+        isFallback = true;
         response = await this.ai.models.generateContent({
           model: fallbackModel,
           contents: prompt,
@@ -518,9 +520,13 @@ ${routinesDesc}
           },
         });
         modelUsed = response?.modelVersion
-          ? `${fallbackModel} (${response.modelVersion}) [fallback]`
-          : `${fallbackModel} [fallback]`;
+          ? `${fallbackModel} (${response.modelVersion})`
+          : fallbackModel;
       }
+      console.info('[WeeklyScheduleService] Plan generated', {
+        model: formatAiModelLabel(modelUsed),
+        isFallback,
+      });
 
       const rawText = (response?.text || '').trim();
       const jsonMatch =
@@ -545,7 +551,7 @@ ${routinesDesc}
 
       return {
         rationale: validated.rationale,
-        modelUsed,
+        modelUsed: formatAiModelLabel(modelUsed),
         days: enforcedDays,
       };
     } catch (err) {

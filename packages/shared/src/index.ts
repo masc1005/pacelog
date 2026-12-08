@@ -457,7 +457,7 @@ export interface WeeklyReportDTO {
 export interface AIInsightDTO extends BaseEntity {
   userId: string;
   content: string;
-  type: 'daily_coach' | 'daily_progress' | 'recovery_warning' | 'milestone_celebration' | 'session_analysis' | 'strength_session_analysis';
+  type: 'daily_coach' | 'daily_progress' | 'weekly_progress' | 'recovery_warning' | 'milestone_celebration' | 'session_analysis' | 'strength_session_analysis';
   sessionId?: string;
   modelUsed?: string;
 }

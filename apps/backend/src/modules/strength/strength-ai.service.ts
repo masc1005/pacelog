@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
+import { formatAiModelLabel } from '@pacelog/shared';
 import { env } from '../../config/env.js';
 import {
   getValidGeminiModel,
@@ -1235,8 +1236,10 @@ Retorne APENAS um JSON válido com a estrutura:
             const resolvedModel = response?.modelVersion
               ? `${modelName} (${response.modelVersion})`
               : modelName;
+            const modelLabel = formatAiModelLabel(resolvedModel);
             console.log(
-              `[StrengthAIService] Generated workout with ${resolvedModel} in ${elapsedMs}ms`
+              `[StrengthAIService] Generated workout with ${modelLabel} in ${elapsedMs}ms`,
+              { isFallback: modelName === FALLBACK_GEMINI_MODEL }
             );
             return {
               name: validated.name,
@@ -1246,7 +1249,7 @@ Retorne APENAS um JSON válido com a estrutura:
                 ...exercise,
                 order: index,
               })),
-              modelUsed: resolvedModel,
+              modelUsed: modelLabel,
             };
           }
         } catch (err: any) {

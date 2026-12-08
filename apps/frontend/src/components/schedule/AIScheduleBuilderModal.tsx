@@ -31,6 +31,7 @@ import type {
   GeneratedWeeklyScheduleDTO,
   AIScheduleActivityPreference,
 } from '@pacelog/shared';
+import { formatAiModelLabel } from '@pacelog/shared';
 
 interface AIScheduleBuilderModalProps {
   onScheduleApplied: (updated: WeeklyScheduleDTO) => void;
@@ -641,7 +642,7 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
                 </div>
                 {generatedPlan.modelUsed && (
                   <Badge variant="ai" size="sm">
-                    {generatedPlan.modelUsed}
+                    {formatAiModelLabel(generatedPlan.modelUsed)}
                   </Badge>
                 )}
               </div>
