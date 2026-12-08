@@ -1,12 +1,29 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 
 import {
   getValidGeminiModel,
+  InsightService,
   PRIMARY_GEMINI_MODEL,
   aiProgressInsightSchema,
   insightService,
 } from './insight.service.js';
-import { parseStrengthInsightContent } from '@pacelog/shared';
+import {
+  formatAiModelLabel,
+  getAiModelMetadata,
+  parseStrengthInsightContent,
+  parseTelemetryInsightContent,
+  telemetryInsightSchema,
+} from '@pacelog/shared';
+import { progressService } from '../progress/progress.service.js';
+import { DailyReadinessModel } from '../readiness/readiness.model.js';
+import { WeeklyScheduleModel } from '../schedule/schedule.model.js';
+import { InjuryModel } from '../injuries/injury.model.js';
+import { SessionModel } from '../sessions/session.model.js';
+import { compareSportSessions } from '../progress/comparison/compare-sport-sessions.js';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('AI Insight Zod Schema', () => {
   it('should accept valid JSON payload with string values', () => {
@@ -104,6 +121,213 @@ describe('parseStrengthInsightContent', () => {
   it('falls back to legacy content when JSON does not match the contract', () => {
     const invalid = JSON.stringify({ ...validInsight, verdictTag: 'unknown' });
     expect(parseStrengthInsightContent(invalid)).toEqual({ kind: 'legacy', content: invalid });
+  });
+});
+
+describe('shared telemetry insight contract', () => {
+  const validInsight = {
+    headline: 'Rounds em alta com esforço estável',
+    verdictTag: 'progressao',
+    executiveSummary: 'A duração aumentou mantendo a carga interna estável.',
+    highlights: [
+      { label: 'Rounds', status: 'up', detail: '12 vs 10 rounds no comparativo.' },
+      { label: 'Duração', status: 'stable', detail: 'A duração média permaneceu estável.' },
+    ],
+    physiologyAndRecovery: ['Carga de 420 AU; fadiga moderada nas próximas 72h.', 'Sem lesões ativas registradas.'],
+    actions: ['Mantenha 12 rounds com RPE até 7.', 'Descanse 90 s entre blocos técnicos.'],
+  };
+
+  it('parses structured JSON and fenced JSON without exposing the source JSON as legacy text', () => {
+    expect(parseTelemetryInsightContent(JSON.stringify(validInsight))).toEqual({
+      kind: 'structured',
+      insight: telemetryInsightSchema.parse(validInsight),
+    });
+    expect(parseTelemetryInsightContent(`\`\`\`json\n${JSON.stringify(validInsight)}\n\`\`\``).kind)
+      .toBe('structured');
+    expect(parseTelemetryInsightContent('{"headline":"broken" }')).toEqual({
+      kind: 'legacy',
+      content: 'Esta análise antiga não pôde ser interpretada.',
+      needsRefresh: true,
+    });
+  });
+
+  it('preserves plain-text legacy insights and asks for refresh', () => {
+    expect(parseTelemetryInsightContent('Sessão registrada. Continue acompanhando sua carga.')).toEqual({
+      kind: 'legacy',
+      content: 'Sessão registrada. Continue acompanhando sua carga.',
+      needsRefresh: true,
+    });
+  });
+
+  it('normalizes duplicate model names and hides fallback markers from visible labels', () => {
+    const raw = 'GEMINI-3.5-FLASH-LITE (GEMINI-3.5-FLASH-LITE) [FALLBACK]';
+    const label = formatAiModelLabel(raw);
+    expect(label).toBe('GEMINI 3.5 FLASH LITE');
+    expect(label).not.toContain('FALLBACK');
+    expect(getAiModelMetadata(raw).isFallback).toBe(true);
+  });
+
+  it('accepts structured session, coach, and weekly output through the shared contract', () => {
+    for (const verdictTag of ['progressao', 'pronto_para_intensidade', 'fadiga_alta'] as const) {
+      expect(
+        telemetryInsightSchema.parse({ ...validInsight, verdictTag }).verdictTag
+      ).toBe(verdictTag);
+    }
+  });
+});
+
+describe('sport session comparisons', () => {
+  it('uses the boxing comparator and compares numeric custom-sport metrics neutrally', () => {
+    const previous = {
+      startedAt: new Date('2025-01-01'),
+      metrics: { roundsCount: 8, punchesThrownEstimate: 300 },
+    } as any;
+    const current = {
+      startedAt: new Date('2025-01-08'),
+      metrics: { roundsCount: 10, punchesThrownEstimate: 350 },
+    } as any;
+    const boxing = compareSportSessions('boxing', [current], [previous]);
+    expect(boxing.find((metric) => metric.key === 'roundsCount')?.status).toBe('improved');
+
+    const custom = compareSportSessions(
+      'custom_boxing_drills',
+      [{ metrics: { drillCount: 6 } } as any],
+      [{ metrics: { drillCount: 4 } } as any]
+    );
+    expect(custom).toEqual([
+      expect.objectContaining({
+        label: 'drill Count',
+        currentValue: 6,
+        baselineValue: 4,
+        direction: 'neutral',
+        status: 'changed',
+      }),
+    ]);
+  });
+});
+
+describe('structured insight generation', () => {
+  it('returns a parsed structured model response and records a clean model label', async () => {
+    const service = new InsightService();
+    const response = { text: JSON.stringify({
+      headline: 'Rounds em alta com esforço estável',
+      verdictTag: 'progressao',
+      executiveSummary: 'A duração aumentou mantendo a carga interna estável.',
+      highlights: [
+        { label: 'Rounds', status: 'up', detail: '12 vs 10 rounds.' },
+        { label: 'Duração', status: 'stable', detail: '45 min vs 45 min.' },
+      ],
+      physiologyAndRecovery: ['Carga interna de 420 AU.', 'Sem lesões ativas registradas.'],
+      actions: ['Mantenha 12 rounds com RPE até 7.', 'Descanse 90 s entre blocos técnicos.'],
+    }) };
+    Object.assign(service, {
+      ai: { models: { generateContent: vi.fn().mockResolvedValue(response) } },
+    });
+    const generate = (service as any).generateStructuredInsight.bind(service);
+    const fallback = telemetryInsightSchema.parse({
+      headline: 'Treino estável',
+      verdictTag: 'manutencao',
+      executiveSummary: 'A sessão manteve métricas estáveis.',
+      highlights: [
+        { label: 'Rounds', status: 'stable', detail: '12 rounds.' },
+        { label: 'Duração', status: 'stable', detail: '45 min.' },
+      ],
+      physiologyAndRecovery: ['Carga interna controlada.', 'Sem lesões registradas.'],
+      actions: ['Mantenha a técnica.', 'Registre o RPE no próximo treino.'],
+    });
+    const result = await generate('Boxe: comparar rounds e duração', fallback, 'Boxe test');
+    expect(JSON.parse(result).headline).toBe('Rounds em alta com esforço estável');
+  });
+
+  it('builds a structured daily coach insight from readiness, schedule, fatigue, and injuries', async () => {
+    const leanQuery = (value: unknown) => ({
+      sort: () => ({ lean: async () => value }),
+      lean: async () => value,
+    });
+    const findQuery = (value: unknown) => ({
+      select: () => ({ lean: async () => value }),
+    });
+    vi.spyOn(DailyReadinessModel, 'findOne').mockReturnValue(leanQuery({
+      readinessScore: 82,
+      sleepHours: 8,
+      energyLevel: 4,
+      muscleRecovery: 4,
+      bodyWeightKg: 72,
+    }) as any);
+    vi.spyOn(WeeklyScheduleModel, 'findOne').mockReturnValue(leanQuery({
+      days: [],
+    }) as any);
+    vi.spyOn(InjuryModel, 'find').mockReturnValue(findQuery([]) as any);
+    vi.spyOn(progressService, 'getMuscleFatigueMap').mockResolvedValue({
+      generatedAt: new Date().toISOString(),
+      regions: [{ region: 'ombros', fatigueScore: 20 }],
+    } as any);
+    vi.spyOn(progressService, 'getLoadTimeline').mockResolvedValue({
+      current: { srpe: 800, sessionsCount: 4 },
+      baseline: { fourWeekAvg: 700, lastWeek: 650 },
+      weekly: [],
+    } as any);
+    vi.spyOn(SessionModel, 'find').mockReturnValue({
+      sort: () => ({
+        limit: () => ({
+          select: () => ({ lean: async () => [] }),
+        }),
+      }),
+    } as any);
+    const service = new InsightService();
+    Object.assign(service, { ai: null });
+    const generate = (service as any).generateDailyCoachInsight.bind(service);
+
+    const result = await generate('athlete-1');
+    const parsed = telemetryInsightSchema.parse(JSON.parse(result));
+    expect(parsed.highlights).toHaveLength(3);
+    expect(parsed.executiveSummary).toContain('800 AU');
+  });
+
+  it('builds a structured weekly progress insight with load and sport comparisons', async () => {
+    vi.spyOn(progressService, 'getComparison').mockResolvedValue({
+      sports: [{
+        sportKey: 'boxing',
+        sportLabel: 'Boxe',
+        primaryMetric: {
+          label: 'Rounds',
+          currentValue: 12,
+          baselineValue: 10,
+          status: 'improved',
+        },
+      }],
+    } as any);
+    vi.spyOn(progressService, 'getLoadTimeline').mockResolvedValue({
+      current: { srpe: 900, sessionsCount: 5 },
+      baseline: { fourWeekAvg: 700, lastWeek: 680 },
+      weekly: [],
+    } as any);
+    vi.spyOn(progressService, 'getMuscleFatigueMap').mockResolvedValue({
+      generatedAt: new Date().toISOString(),
+      regions: [{ region: 'pernas', fatigueScore: 35 }],
+    } as any);
+    vi.spyOn(progressService, 'checkDeloadNeed').mockResolvedValue({
+      needed: false,
+      reasons: [],
+      score: 0,
+    });
+    vi.spyOn(SessionModel, 'find').mockReturnValue({
+      sort: () => ({
+        limit: () => ({
+          select: () => ({
+            lean: async () => [{ sportKey: 'boxing' }, { sportKey: 'running' }],
+          }),
+        }),
+      }),
+    } as any);
+    const service = new InsightService();
+    Object.assign(service, { ai: null });
+    const generate = (service as any).generateWeeklyProgressInsight.bind(service);
+
+    const result = await generate('athlete-1');
+    const parsed = telemetryInsightSchema.parse(JSON.parse(result));
+    expect(parsed.highlights.some((item) => item.label.includes('Rounds'))).toBe(true);
+    expect(parsed.executiveSummary).toContain('900 AU');
   });
 });
 

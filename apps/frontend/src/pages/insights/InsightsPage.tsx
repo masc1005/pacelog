@@ -2,35 +2,51 @@ import React, { useEffect, useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { apiClient } from '../../lib/api';
-import type { AIInsightDTO } from '@pacelog/shared';
+import {
+  formatAiModelLabel,
+  parseTelemetryInsightContent,
+  type AIInsightDTO,
+} from '@pacelog/shared';
 import { Sparkles, ArrowRight, BrainCircuit, LineChart, Target } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-const RenderProgressInsight: React.FC<{ content: string }> = ({ content }) => {
-  try {
-    const data = JSON.parse(content);
+const RenderInsight: React.FC<{ content: string }> = ({ content }) => {
+  const parsed = parseTelemetryInsightContent(content);
+  if (parsed.kind === 'structured') {
+    const data = parsed.insight;
     return (
       <div className="flex flex-col gap-3 mt-1">
-        <p className="text-sm text-[#CBD5E1] leading-relaxed">{data.summary}</p>
-        {data.topProgress && data.topProgress.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2 border-t border-white/[0.06] pt-3">
-            {data.topProgress.map((item: any, idx: number) => (
-              <div key={idx} className="flex flex-col gap-1 bg-[#0E1520] p-3 rounded-[2px] border border-white/[0.06]">
-                <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest">
-                  {item.sportKey} • {item.metric}
-                </span>
-                <span className="text-sm font-medium text-[#F1F5F9]">
-                  {item.description}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        <p className="text-sm text-[#CBD5E1] leading-relaxed">{data.executiveSummary}</p>
+        <ul className="flex flex-col gap-2">
+          {data.highlights.map((item, index) => (
+            <li key={`${item.label}-${index}`} className="text-xs leading-relaxed text-[#CBD5E1]">
+              <span className="font-semibold text-[#F1F5F9]">{item.label}</span>
+              {' — '}
+              {item.detail}
+            </li>
+          ))}
+        </ul>
+        <ul className="flex flex-col gap-1">
+          {data.physiologyAndRecovery.map((item, index) => (
+            <li key={index} className="text-xs leading-relaxed text-[#94A3B8]">• {item}</li>
+          ))}
+        </ul>
+        <ul className="flex flex-col gap-1">
+          {data.actions.map((item, index) => (
+            <li key={index} className="text-xs leading-relaxed text-[#C8FF47]">{index + 1}. {item}</li>
+          ))}
+        </ul>
       </div>
     );
-  } catch (e) {
-    return <div className="text-sm text-[#CBD5E1] leading-relaxed font-sans mt-1">{content}</div>;
   }
+  return (
+    <div className="text-sm text-[#CBD5E1] leading-relaxed font-sans mt-1">
+      {parsed.content}
+      {parsed.needsRefresh && (
+        <p className="mt-2 text-xs text-[#94A3B8]">Análise em formato legado.</p>
+      )}
+    </div>
+  );
 };
 
 export const InsightsPage: React.FC = () => {
@@ -71,6 +87,7 @@ export const InsightsPage: React.FC = () => {
       case 'session_analysis': return 'Análise Tática de Sessão';
       case 'daily_coach': return 'Coach Diário';
       case 'daily_progress': return 'Insight de Evolução';
+      case 'weekly_progress': return 'Progresso Semanal';
       case 'milestone_celebration': return 'Marco Alcançado';
       case 'recovery_warning': return 'Alerta de Recuperação';
       default: return 'Insight de IA';
@@ -131,25 +148,19 @@ export const InsightsPage: React.FC = () => {
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-sans text-lg font-bold text-[#F1F5F9]">
-                        {insight.type === 'daily_progress' && (
-                          <span className="block text-[#F1F5F9]">
-                            {(() => {
-                              try {
-                                return JSON.parse(insight.content).headline;
-                              } catch {
-                                return getTitleForType(insight.type);
-                              }
-                            })()}
-                          </span>
-                        )}
-                        {insight.type !== 'daily_progress' && getTitleForType(insight.type)}
+                        {(() => {
+                          const parsed = parseTelemetryInsightContent(insight.content);
+                          return parsed.kind === 'structured'
+                            ? parsed.insight.headline
+                            : getTitleForType(insight.type);
+                        })()}
                       </span>
                       <Badge variant={getBadgeVariant(insight.type)} size="sm">
                         {new Date(insight.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}
                       </Badge>
                       {insight.modelUsed && (
                         <span className="font-mono text-[9px] text-[#94A3B8] uppercase tracking-wider">
-                          • {insight.modelUsed}
+                          • {formatAiModelLabel(insight.modelUsed)}
                         </span>
                       )}
                     </div>
@@ -164,13 +175,7 @@ export const InsightsPage: React.FC = () => {
                   )}
                 </div>
 
-                {insight.type === 'daily_progress' ? (
-                  <RenderProgressInsight content={insight.content} />
-                ) : (
-                  <div className="text-sm text-[#CBD5E1] leading-relaxed font-sans mt-1">
-                    {insight.content}
-                  </div>
-                )}
+                <RenderInsight content={insight.content} />
               </Card>
             </div>
           ))}

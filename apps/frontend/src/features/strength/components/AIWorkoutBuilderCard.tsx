@@ -21,6 +21,7 @@ import type {
   StrengthRoutineDTO,
   StrengthWorkoutGoal,
 } from '@pacelog/shared';
+import { formatAiModelLabel } from '@pacelog/shared';
 import { useInjuries } from '../../injuries/hooks/useInjuries';
 
 interface AIWorkoutBuilderCardProps {
@@ -412,7 +413,7 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
                     </h3>
                     {generatedWorkout.modelUsed && (
                       <Badge variant="ai" size="sm">
-                        {generatedWorkout.modelUsed}
+                        {formatAiModelLabel(generatedWorkout.modelUsed)}
                       </Badge>
                     )}
                   </div>
