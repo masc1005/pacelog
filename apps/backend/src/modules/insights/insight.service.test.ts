@@ -236,7 +236,7 @@ describe('structured insight generation', () => {
       actions: ['Mantenha a técnica.', 'Registre o RPE no próximo treino.'],
     });
     const result = await generate('Boxe: comparar rounds e duração', fallback, 'Boxe test');
-    expect(JSON.parse(result).headline).toBe('Rounds em alta com esforço estável');
+    expect(JSON.parse(result.content).headline).toBe('Rounds em alta com esforço estável');
   });
 
   it('builds a structured daily coach insight from readiness, schedule, fatigue, and injuries', async () => {
@@ -279,7 +279,7 @@ describe('structured insight generation', () => {
     const generate = (service as any).generateDailyCoachInsight.bind(service);
 
     const result = await generate('athlete-1');
-    const parsed = telemetryInsightSchema.parse(JSON.parse(result));
+    const parsed = telemetryInsightSchema.parse(JSON.parse(result.content));
     expect(parsed.highlights).toHaveLength(3);
     expect(parsed.executiveSummary).toContain('800 AU');
   });
@@ -325,7 +325,7 @@ describe('structured insight generation', () => {
     const generate = (service as any).generateWeeklyProgressInsight.bind(service);
 
     const result = await generate('athlete-1');
-    const parsed = telemetryInsightSchema.parse(JSON.parse(result));
+    const parsed = telemetryInsightSchema.parse(JSON.parse(result.content));
     expect(parsed.highlights.some((item) => item.label.includes('Rounds'))).toBe(true);
     expect(parsed.executiveSummary).toContain('900 AU');
   });

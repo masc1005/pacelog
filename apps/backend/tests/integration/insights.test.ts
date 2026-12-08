@@ -56,32 +56,27 @@ describe('Insights API', () => {
 
   it('should generate a new daily insight if none exists', async () => {
     const res = await request(app).get('/api/insights/daily');
-    
+
     expect(res.status).toBe(200);
-    expect(res.body.data.type).toBe('daily_progress');
-    
-    // As we mock Gemini or use the fallback (if env is empty), we just check it returns a string
+    expect(res.body.data.type).toBe('daily_coach');
     expect(res.body.data.content).toBeDefined();
-    
-    // The test environment doesn't have GEMINI_API_KEY so it uses the fallback:
-    // '{"headline":"Acompanhe sua evolução","summary":"Continue registrando seus treinos para construir seu histórico de evolução.","topProgress":[],"hasEvolution":false}'
-    // This string contains 'Acompanhe sua evolução' which triggers `isErrorOrInsufficient = true` and skips saving to the DB.
+
     const count = await InsightModel.countDocuments({ userId });
-    expect(count).toBe(0);
+    expect(count).toBe(1);
   });
 
   it('should return the cached insight if one was already generated today', async () => {
     await InsightModel.create({
       userId,
       content: JSON.stringify({ headline: 'CACHED', summary: 'CACHED', topProgress: [] }),
-      type: 'daily_progress',
+      type: 'daily_coach',
     });
 
     const res = await request(app).get('/api/insights/daily');
-    
+
     expect(res.status).toBe(200);
     expect(res.body.data.content).toContain('CACHED');
-    
+
     const count = await InsightModel.countDocuments({ userId });
     expect(count).toBe(1); // Should not create a new one
   });
