@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import {
   MUSCLE_GROUPS,
+  formatAiModelLabel,
   PHYSIQUE_CAPTURE_SLOTS,
   PHYSIQUE_IMAGE_REJECTION_REASONS,
   PhysiqueAssessmentResultSchema,
@@ -538,9 +539,10 @@ Se a imagem NÃO for avaliável, retorne:
           }
 
           assessmentResult = validated;
-          modelUsed = response?.modelVersion
+          const resolvedModel = response?.modelVersion
             ? `${modelName} (${response.modelVersion})`
             : modelName;
+          modelUsed = formatAiModelLabel(resolvedModel);
           break;
         } catch (err: any) {
           if (err instanceof HttpError && err.status === 422) {

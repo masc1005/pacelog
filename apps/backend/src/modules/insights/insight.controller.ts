@@ -14,6 +14,18 @@ export class InsightController {
     }
   };
 
+  getWeeklyProgressInsight = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const insight = await insightService.getWeeklyProgressInsight(
+        req.userId!,
+        req.query.force === 'true'
+      );
+      res.status(200).json({ data: insight });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   getSessionInsight = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const userId = req.userId!;

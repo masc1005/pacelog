@@ -18,8 +18,9 @@ import {
   type FitDanceChoreographyMastery,
 } from '@pacelog/shared';
 import { formatDuration } from '../../lib/utils';
-import { Activity, Zap, Sun, Dumbbell, Flame, Pencil, Trash2, ArrowLeft, Sparkles, RefreshCw, Waves, Bike, Shield, BookOpen, Music } from 'lucide-react';
+import { Activity, Zap, Sun, Dumbbell, Flame, Pencil, Trash2, ArrowLeft, Waves, Bike, Shield, BookOpen, Music } from 'lucide-react';
 import type { AIInsightDTO } from '@pacelog/shared';
+import { TelemetryInsightCard } from '../../components/ui/TelemetryInsightCard';
 
 const sportMeta: Record<SportKey, { name: string; color: string; icon: any; badge: 'cyan'|'amber'|'crimson'|'purple'|'green'|'blue' }> = {
   running: { name: 'Corrida', color: '#5CA9E6', icon: Activity, badge: 'cyan' },
@@ -201,65 +202,16 @@ export const SessionDetailPage: React.FC = () => {
         ))}
       </div>
 
-      {/* AI Coach Insight */}
-      <Card className="p-5 border-white/[0.06] bg-gradient-to-br from-[#151E2C] to-[#0A1624] relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-4 opacity-10">
-          <Sparkles className="h-24 w-24 text-[#9B7BFF]" />
-        </div>
-        <div className="relative z-10 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-[#9B7BFF]" />
-              <h2 className="font-mono text-[10px] text-[#9B7BFF] uppercase tracking-widest font-bold">
-                Coach de IA{insight?.modelUsed ? ` • ${insight.modelUsed}` : ''}
-              </h2>
-            </div>
-            {insight && (
-              <button 
-                onClick={() => handleGenerateInsight(true)}
-                disabled={isGeneratingInsight}
-                className="text-[#94A3B8] hover:text-[#9B7BFF] transition-colors p-1 rounded hover:bg-[#9B7BFF]/10 disabled:opacity-50"
-                title="Regerar análise"
-              >
-                <RefreshCw className={`h-4 w-4 ${isGeneratingInsight ? 'animate-spin' : ''}`} />
-              </button>
-            )}
-          </div>
-          
-          {insight ? (
-            <p className="text-sm text-[#F1F5F9] leading-relaxed font-sans">
-              {(() => {
-                let text = insight.content;
-                if (text.startsWith('```')) {
-                  text = text.replace(/```(json)?\n?/g, '').trim();
-                }
-                try {
-                  const data = JSON.parse(text);
-                  return data.interpretacao || data.summary || data.headline || insight.content;
-                } catch {
-                  return text;
-                }
-              })()}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-3 items-start">
-              <p className="text-sm text-[#CBD5E1] leading-relaxed">
-                Quer saber como esta sessão se compara com a sua anterior? Peça uma análise tática ao Coach.
-              </p>
-              <Button 
-                variant="tactile" 
-                size="sm" 
-                className="bg-[#9B7BFF]/10 text-[#9B7BFF] border-[#9B7BFF]/30 hover:bg-[#9B7BFF]/20"
-                onClick={() => handleGenerateInsight(false)}
-                isLoading={isGeneratingInsight}
-                leftIcon={<Sparkles className="h-4 w-4" />}
-              >
-                Gerar Análise Tática
-              </Button>
-            </div>
-          )}
-        </div>
-      </Card>
+      <TelemetryInsightCard
+        contextLabel="Análise IA"
+        content={insight?.content}
+        modelUsed={insight?.modelUsed}
+        defaultExpanded
+        isRegenerating={isGeneratingInsight}
+        onRegenerate={() => void handleGenerateInsight(Boolean(insight))}
+        actionTitle="Próxima Sessão"
+        emptyMessage="Gere uma comparação técnica com a sessão anterior."
+      />
 
       {/* Sport Specific Metrics */}
       {session.metrics && Object.keys(session.metrics).length > 0 && (
