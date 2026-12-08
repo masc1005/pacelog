@@ -6,7 +6,7 @@ import * as Sentry from '@sentry/node';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './config/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
-import { env } from './config/env.js';
+import { env, getAllowedOrigins } from './config/env.js';
 import { HttpError } from './utils/httpError.js';
 import { sportRoutes } from './modules/sports/sport.routes.js';
 import { profileRoutes } from './modules/profile/profile.routes.js';
@@ -39,23 +39,24 @@ app.use(
     crossOriginOpenerPolicy: false,
   })
 );
+const allowedOrigins = getAllowedOrigins();
+const isDevOrTest = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      const allowedOrigins = [
-        env.APP_ORIGIN,
-        'http://localhost:5173',
-        'http://localhost:4173',
-        'http://localhost:3000',
-      ].filter(Boolean);
+      // Permite requisições sem origin (apps mobile, curl, server-to-server)
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
 
-      // Permite requisições sem origin (mobile apps, curl, postman), origens permitidas, ou ambiente dev/test
+      const normalizedOrigin = origin.replace(/\/+$/, '');
       if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        origin.startsWith('http://localhost:') ||
-        origin.endsWith('.pages.dev') ||
-        env.NODE_ENV !== 'production'
+        allowedOrigins.includes(normalizedOrigin) ||
+        (isDevOrTest &&
+          (normalizedOrigin.startsWith('http://localhost:') ||
+            normalizedOrigin.startsWith('http://127.0.0.1:')))
       ) {
         callback(null, true);
       } else {
@@ -66,7 +67,7 @@ app.use(
   })
 );
 
-// Rate limiting (não bloqueia rotas de teste/health/ping)
+// Rate limiting global (não bloqueia rotas de teste/health/ping)
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 300,
@@ -81,8 +82,23 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
+// Rate limiting dedicado para rotas de autenticação (proteção contra brute force)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => env.NODE_ENV === 'test',
+  message: {
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Muitas tentativas de autenticação. Aguarde alguns minutos e tente novamente.',
+    },
+  },
+});
+
 // Better Auth processa o stream de requisição bruto antes do express.json()
-app.all('/api/auth/*', toNodeHandler(auth));
+app.all('/api/auth/*', authLimiter, toNodeHandler(auth));
 
 const defaultJsonParser = express.json({ limit: '5mb' });
 app.use((req, res, next) => {

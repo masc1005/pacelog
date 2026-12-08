@@ -32,6 +32,8 @@ export interface SyncQueueItem {
   attempts: number;
   /** ISO timestamp da última tentativa */
   lastAttemptAt?: string;
+  /** ISO timestamp mínimo para a próxima tentativa (backoff exponencial) */
+  nextRetryAt?: string;
   /** Mensagem do último erro */
   lastError?: string;
   /** Status atual da operação */

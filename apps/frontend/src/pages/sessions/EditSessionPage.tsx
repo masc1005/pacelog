@@ -10,9 +10,7 @@ import {
   FITDANCE_CLASS_FORMAT_LABELS,
   FITDANCE_CHOREOGRAPHY_MASTERY_LEVELS,
   FITDANCE_MASTERY_LABELS,
-  calculateKcalPerMinute,
-  calculateAvgMinutesPerSong,
-  calculateFitDanceIntensityIndex,
+  buildSessionMetrics,
   type SportKey,
   type SessionDTO,
   type FitDanceClassFormat,
@@ -22,23 +20,14 @@ import { apiClient, ApiError } from '../../lib/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSyncQueue } from '../../pwa/hooks/useSyncQueue';
-import { Activity, Zap, Sun, Dumbbell, Flame, CheckCircle, ChevronRight, ChevronLeft, ChevronDown, AlertTriangle, Waves, Bike, Shield, Music, Watch } from 'lucide-react';
+import { CheckCircle, ChevronRight, ChevronLeft, ChevronDown, AlertTriangle, Bike, Watch } from 'lucide-react';
 import { GearPicker } from '../../components/gear/GearPicker';
 import { TechniqueSelector } from '../../components/sessions/TechniqueSelector';
 import { toLocalInputDateTime } from '../../lib/utils';
 import { RpeSelector } from '../../components/ui/RpeSelector';
+import { SPORT_META } from '../../config/sportMeta';
 
-const sportMeta: Record<SportKey, { name: string; color: string; icon: any }> = {
-  running: { name: 'Corrida', color: '#5CA9E6', icon: Activity },
-  football: { name: 'Futebol', color: '#C8FF47', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield },
-  strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
-};
+const sportMeta = SPORT_META;
 
 export const EditSessionPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -67,10 +56,16 @@ export const EditSessionPage: React.FC = () => {
   const [showFitDanceWatchExtras, setShowFitDanceWatchExtras] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+    let isActive = true;
+
     async function loadSession() {
       try {
         setLoading(true);
-        const data = await apiClient<SessionDTO>(`/api/sessions/${id}`);
+        const data = await apiClient<SessionDTO>(`/api/sessions/${id}`, {
+          signal: controller.signal,
+        });
+        if (!isActive) return;
         setSportKey(data.sportKey as SportKey);
         
         // Formatar startedAt para input datetime-local no fuso local (YYYY-MM-DDTHH:mm)
@@ -129,12 +124,17 @@ export const EditSessionPage: React.FC = () => {
 
         setMetrics(m);
       } catch (err: any) {
+        if (!isActive || err?.name === 'AbortError') return;
         setError(err.message || 'Erro ao carregar sessão.');
       } finally {
-        setLoading(false);
+        if (isActive) setLoading(false);
       }
     }
     loadSession();
+    return () => {
+      isActive = false;
+      controller.abort();
+    };
   }, [id]);
 
   const handleNext = () => {
@@ -158,93 +158,20 @@ export const EditSessionPage: React.FC = () => {
   const handleSubmit = async () => {
     setIsSubmitting(true);
     try {
-      const finalMetrics = { ...metrics };
-      finalMetrics.durationSeconds = durationMinutes * 60;
+      const built = buildSessionMetrics({
+        sportKey,
+        metrics,
+        durationMinutes,
+        rpe,
+      });
 
-      if (sportKey === 'running' && finalMetrics.distanceKm) {
-        finalMetrics.distanceMeters = Math.round(Number(finalMetrics.distanceKm) * 1000);
-        if (finalMetrics.paceMin !== undefined || finalMetrics.paceSec !== undefined) {
-          finalMetrics.paceSecondsPerKm =
-            Number(finalMetrics.paceMin || 0) * 60 + Number(finalMetrics.paceSec || 0);
-        }
+      if (!built.ok) {
+        addToast(built.error, 'error');
+        setIsSubmitting(false);
+        return;
       }
 
-      if (sportKey === 'cycling') {
-        const dist = Number(metrics.distanceKm || 0);
-        const durMin = Number(durationMinutes || 0);
-        if (dist > 0) {
-          finalMetrics.distanceKm = dist;
-          finalMetrics.distanceMeters = Math.round(dist * 1000);
-          if (durMin > 0) {
-            finalMetrics.averageSpeedKmh = Number((dist / (durMin / 60)).toFixed(1));
-            finalMetrics.paceSecondsPerKm = Math.round((durMin * 60) / dist);
-          }
-        }
-      }
-
-      if (finalMetrics.averageHeartRate !== undefined && finalMetrics.avgHeartRate === undefined) {
-        finalMetrics.avgHeartRate = finalMetrics.averageHeartRate;
-      } else if (finalMetrics.avgHeartRate !== undefined && finalMetrics.averageHeartRate === undefined) {
-        finalMetrics.averageHeartRate = finalMetrics.avgHeartRate;
-      }
-
-      if (sportKey === 'jiujitsu') {
-        finalMetrics.giType = finalMetrics.gi === false ? 'nogi' : 'gi';
-        if (finalMetrics.trainingType) {
-          finalMetrics.sessionType = finalMetrics.trainingType;
-        }
-      }
-
-      if (sportKey === 'fitdance') {
-        finalMetrics.classFormat = finalMetrics.classFormat || 'academy_class';
-        const cleanPositiveNumber = (val: unknown): number | undefined => {
-          if (val === '' || val === null || val === undefined) return undefined;
-          const n = Number(val);
-          return Number.isFinite(n) && n > 0 ? n : undefined;
-        };
-
-        const songs = cleanPositiveNumber(finalMetrics.songsCount);
-        const kcal = cleanPositiveNumber(finalMetrics.caloriesBurned);
-        const avgHr = cleanPositiveNumber(finalMetrics.avgHeartRate ?? finalMetrics.averageHeartRate);
-        const maxHr = cleanPositiveNumber(finalMetrics.maxHeartRate);
-        const steps = cleanPositiveNumber(finalMetrics.stepsCount);
-        const mastery = cleanPositiveNumber(finalMetrics.choreographyMastery);
-
-        if (avgHr !== undefined && maxHr !== undefined && maxHr < avgHr) {
-          addToast('A FC máxima não pode ser menor que a FC média.', 'error');
-          setIsSubmitting(false);
-          return;
-        }
-
-        delete finalMetrics.songsCount;
-        delete finalMetrics.caloriesBurned;
-        delete finalMetrics.avgHeartRate;
-        delete finalMetrics.averageHeartRate;
-        delete finalMetrics.maxHeartRate;
-        delete finalMetrics.stepsCount;
-        delete finalMetrics.choreographyMastery;
-        delete finalMetrics.kcalPerMinute;
-        delete finalMetrics.avgMinutesPerSong;
-        delete finalMetrics.intensityIndex;
-
-        if (songs !== undefined) finalMetrics.songsCount = Math.round(songs);
-        if (kcal !== undefined) finalMetrics.caloriesBurned = Math.round(kcal);
-        if (avgHr !== undefined) finalMetrics.avgHeartRate = Math.round(avgHr);
-        if (maxHr !== undefined) finalMetrics.maxHeartRate = Math.round(maxHr);
-        if (steps !== undefined) finalMetrics.stepsCount = Math.round(steps);
-        if (mastery !== undefined) finalMetrics.choreographyMastery = Math.round(mastery);
-
-        if (kcal !== undefined && durationMinutes > 0) {
-          finalMetrics.kcalPerMinute = calculateKcalPerMinute(kcal, durationMinutes);
-        }
-        if (songs !== undefined && durationMinutes > 0) {
-          finalMetrics.avgMinutesPerSong = calculateAvgMinutesPerSong(durationMinutes, songs);
-        }
-        const intensity = calculateFitDanceIntensityIndex(rpe, avgHr);
-        if (intensity) {
-          finalMetrics.intensityIndex = intensity;
-        }
-      }
+      const finalMetrics = built.metrics;
 
       const payload = {
         sportKey,

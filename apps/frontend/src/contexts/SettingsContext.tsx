@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { apiClient, ApiError } from '../lib/api';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
@@ -342,27 +342,31 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     });
   };
 
+  const contextValue = useMemo<SettingsContextType>(
+    () => ({
+      settings,
+      userSports,
+      isLoading,
+      updateSettings,
+      addReminder,
+      deleteReminder,
+      toggleReminder,
+      loadUserSports,
+      createCustomSport,
+      updateSport,
+      restoreSportMetrics,
+      formatDistance,
+      formatWeight,
+      formatSpeed,
+      formatPace,
+      formatTime,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings, userSports, isLoading]
+  );
+
   return (
-    <SettingsContext.Provider
-      value={{
-        settings,
-        userSports,
-        isLoading,
-        updateSettings,
-        addReminder,
-        deleteReminder,
-        toggleReminder,
-        loadUserSports,
-        createCustomSport,
-        updateSport,
-        restoreSportMetrics,
-        formatDistance,
-        formatWeight,
-        formatSpeed,
-        formatPace,
-        formatTime,
-      }}
-    >
+    <SettingsContext.Provider value={contextValue}>
       {children}
     </SettingsContext.Provider>
   );

@@ -13,13 +13,15 @@ import {
   calculateKcalPerMinute,
   calculateAvgMinutesPerSong,
   calculateFitDanceIntensityIndex,
+  buildSessionMetrics,
+  getDefaultSessionMetrics,
   type SportKey,
   type SessionDTO,
   type FitDanceClassFormat,
   type FitDanceChoreographyMastery,
 } from '@pacelog/shared';
 import { apiClient, ApiError } from '../../lib/api';
-import { Activity, Zap, Sun, Flame, CheckCircle, ChevronRight, ChevronLeft, ChevronDown, Waves, Bike, Shield, Music, Watch } from 'lucide-react';
+import { Activity, CheckCircle, ChevronRight, ChevronLeft, ChevronDown, Bike, Watch } from 'lucide-react';
 import { GearPicker } from '../../components/gear/GearPicker';
 import { TechniqueSelector } from '../../components/sessions/TechniqueSelector';
 import { toLocalInputDateTime } from '../../lib/utils';
@@ -28,6 +30,7 @@ import { useSyncQueue } from '../../pwa/hooks/useSyncQueue';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useSettings } from '../../hooks/useSettings';
+import { SPORT_META, getSportMeta } from '../../config/sportMeta';
 
 type NonStrengthSportKey = Exclude<SportKey, 'strength'>;
 
@@ -35,16 +38,7 @@ const NEW_SESSION_SPORT_KEYS = SPORT_KEYS.filter(
   (key): key is NonStrengthSportKey => key !== 'strength'
 );
 
-const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
-  running: { name: 'Corrida', color: '#5CA9E6', icon: Activity },
-  football: { name: 'Futebol', color: '#C8FF47', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield },
-  swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
-};
+const sportMeta = SPORT_META;
 
 export const NewSessionPage: React.FC = () => {
   const navigate = useNavigate();
@@ -91,14 +85,17 @@ export const NewSessionPage: React.FC = () => {
     }));
   }, [userSports]);
 
-  const resolveSportMeta = (key: string) => {
-    const found = userSports.find((s) => s.sportKey === key);
-    const base = sportMeta[key];
-    return {
-      name: found?.displayName || base?.name || key,
-      color: base?.color || '#38BDF8',
-      icon: base?.icon || Activity,
-    };
+  const resolveSportMeta = (key: string) => getSportMeta(key, userSports);
+
+  const handleSportChange = (nextKey: NonStrengthSportKey) => {
+    setSportKey(nextKey);
+    // Reseta métricas para evitar vazamento de campos de outra modalidade
+    setMetrics(getDefaultSessionMetrics(nextKey));
+    setShowFitDanceWatchExtras(false);
+    if (nextKey === 'fitdance') {
+      setDurationMinutes(50);
+      setRpe(7);
+    }
   };
 
   // Redireciona diretamente caso chegue com sportKey === 'strength' e prepara defaults dos demais esportes
@@ -108,16 +105,10 @@ export const NewSessionPage: React.FC = () => {
       return;
     }
     if (stateKey) {
-      if (stateKey === 'running') setMetrics({ distanceKm: 5, paceMin: 5, paceSec: 30 });
-      if (stateKey === 'cycling') setMetrics({ cyclingType: 'road', distanceKm: 25, elevationGainMeters: 150 });
-      if (stateKey === 'boxing') setMetrics({ roundsCount: 12, punchesThrownEstimate: 0, roundDurationSeconds: 180, restDurationSeconds: 60 });
-      if (stateKey === 'jiujitsu') setMetrics({ trainingType: 'technique', gi: true, roundsCount: 5, beltRank: 'white', beltDegree: 0 });
-      if (stateKey === 'football') setMetrics({ matchResult: 'win' });
-      if (stateKey === 'futevolei') setMetrics({ setsCount: 3, setsWon: 2, setsLost: 1 });
+      setMetrics(getDefaultSessionMetrics(stateKey));
       if (stateKey === 'fitdance') {
         setDurationMinutes(50);
         setRpe(7);
-        setMetrics({ classFormat: 'academy_class' });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,17 +120,9 @@ export const NewSessionPage: React.FC = () => {
 
   const handleNext = () => {
     if (step === 1 && sportKey) {
-      // Setup initial metrics defaults
-      if (sportKey === 'running' && !metrics.distanceKm) setMetrics({ distanceKm: 5, paceMin: 5, paceSec: 30 });
-      if (sportKey === 'cycling' && !metrics.distanceKm) setMetrics({ cyclingType: 'road', distanceKm: 25, elevationGainMeters: 150 });
-      if (sportKey === 'boxing' && !metrics.roundsCount) setMetrics({ roundsCount: 12, punchesThrownEstimate: 0, roundDurationSeconds: 180, restDurationSeconds: 60 });
-      if (sportKey === 'jiujitsu' && !metrics.trainingType) setMetrics({ trainingType: 'technique', gi: true, roundsCount: 5, beltRank: 'white', beltDegree: 0 });
-      if (sportKey === 'football' && !metrics.matchResult) setMetrics({ matchResult: 'win' });
-      if (sportKey === 'futevolei' && !metrics.setsCount) setMetrics({ setsCount: 3, setsWon: 2, setsLost: 1 });
-      if (sportKey === 'fitdance' && !metrics.classFormat) {
-        setMetrics({ ...metrics, classFormat: 'academy_class' });
+      if (Object.keys(metrics).length === 0) {
+        setMetrics(getDefaultSessionMetrics(sportKey));
       }
-      
       setStep(2);
     } else if (step === 2) {
       setStep(3);
@@ -156,72 +139,20 @@ export const NewSessionPage: React.FC = () => {
     if (!sportKey) return;
     setIsSubmitting(true);
     try {
-      // Pre-process metrics
-      const finalMetrics = { ...metrics };
+      const built = buildSessionMetrics({
+        sportKey,
+        metrics,
+        durationMinutes,
+        rpe,
+      });
 
-      // Injeta durationSeconds dentro de metrics, já que vários schemas (como futevolei e football) exigem isso
-      finalMetrics.durationSeconds = durationMinutes * 60;
-
-      if (sportKey === 'running' && finalMetrics.distanceKm) {
-        finalMetrics.distanceMeters = finalMetrics.distanceKm * 1000;
-        finalMetrics.paceSecondsPerKm = ((finalMetrics.paceMin || 0) * 60) + (finalMetrics.paceSec || 0);
+      if (!built.ok) {
+        addToast(built.error, 'error');
+        setIsSubmitting(false);
+        return;
       }
 
-      if (sportKey === 'cycling' && finalMetrics.distanceKm) {
-        finalMetrics.distanceKm = Number(finalMetrics.distanceKm);
-        if (durationMinutes > 0) {
-          finalMetrics.averageSpeedKmh = Math.round((finalMetrics.distanceKm / (durationMinutes / 60)) * 10) / 10;
-          finalMetrics.paceSecondsPerKm = Math.round((durationMinutes * 60) / finalMetrics.distanceKm);
-        }
-      }
-
-      if (sportKey === 'fitdance') {
-        finalMetrics.classFormat = finalMetrics.classFormat || 'academy_class';
-        const cleanPositiveNumber = (val: unknown): number | undefined => {
-          if (val === '' || val === null || val === undefined) return undefined;
-          const n = Number(val);
-          return Number.isFinite(n) && n > 0 ? n : undefined;
-        };
-
-        const songs = cleanPositiveNumber(finalMetrics.songsCount);
-        const kcal = cleanPositiveNumber(finalMetrics.caloriesBurned);
-        const avgHr = cleanPositiveNumber(finalMetrics.avgHeartRate ?? finalMetrics.averageHeartRate);
-        const maxHr = cleanPositiveNumber(finalMetrics.maxHeartRate);
-        const steps = cleanPositiveNumber(finalMetrics.stepsCount);
-        const mastery = cleanPositiveNumber(finalMetrics.choreographyMastery);
-
-        if (avgHr !== undefined && maxHr !== undefined && maxHr < avgHr) {
-          addToast('A FC máxima não pode ser menor que a FC média.', 'error');
-          setIsSubmitting(false);
-          return;
-        }
-
-        delete finalMetrics.songsCount;
-        delete finalMetrics.caloriesBurned;
-        delete finalMetrics.avgHeartRate;
-        delete finalMetrics.averageHeartRate;
-        delete finalMetrics.maxHeartRate;
-        delete finalMetrics.stepsCount;
-        delete finalMetrics.choreographyMastery;
-
-        if (songs !== undefined) finalMetrics.songsCount = Math.round(songs);
-        if (kcal !== undefined) finalMetrics.caloriesBurned = Math.round(kcal);
-        if (avgHr !== undefined) finalMetrics.avgHeartRate = Math.round(avgHr);
-        if (maxHr !== undefined) finalMetrics.maxHeartRate = Math.round(maxHr);
-        if (steps !== undefined) finalMetrics.stepsCount = Math.round(steps);
-        if (mastery !== undefined) finalMetrics.choreographyMastery = Math.round(mastery);
-
-        if (kcal !== undefined && durationMinutes > 0) {
-          finalMetrics.kcalPerMinute = calculateKcalPerMinute(kcal, durationMinutes);
-        }
-        if (songs !== undefined && durationMinutes > 0) {
-          finalMetrics.avgMinutesPerSong = calculateAvgMinutesPerSong(durationMinutes, songs);
-        }
-        const intensity = calculateFitDanceIntensityIndex(rpe, avgHr);
-        if (intensity) {
-          finalMetrics.intensityIndex = intensity;
-        }
-      }
+      const finalMetrics = built.metrics;
 
       const clientUuid = crypto.randomUUID();
       const payload: Partial<SessionDTO> = {
@@ -311,7 +242,7 @@ export const NewSessionPage: React.FC = () => {
                 <select
                   id="select-sport-key"
                   value={sportKey}
-                  onChange={(e) => setSportKey(e.target.value as NonStrengthSportKey)}
+                  onChange={(e) => handleSportChange(e.target.value as NonStrengthSportKey)}
                   className="w-full pl-11 pr-10 py-3 bg-[#0E1520] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm rounded-[4px] outline-none transition-colors appearance-none cursor-pointer hover:border-[#454839]"
                 >
                   {availableSports.map((sport) => (

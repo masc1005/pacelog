@@ -1,7 +1,11 @@
 import { InsightModel, type IInsight } from './insight.model.js';
 import { progressService } from '../progress/progress.service.js';
 import { env } from '../../config/env.js';
-import { GoogleGenAI } from '@google/genai';
+import type { GoogleGenAI } from '@google/genai';
+import {
+  getSharedGeminiClient,
+  generateGeminiWithFallback,
+} from '../../config/gemini.js';
 import type { AIInsightDTO } from '@pacelog/shared';
 import { SessionModel } from '../sessions/session.model.js';
 import { LOAD_DISCLAIMER } from '../progress/baseline.service.js';
@@ -98,13 +102,9 @@ export function getValidGeminiModel(model?: string): string {
 
 export class InsightService {
   private ai: GoogleGenAI | null = null;
-  private lastModelUsed?: string;
-  private lastModelIsFallback = false;
 
   constructor() {
-    if (env.GEMINI_API_KEY) {
-      this.ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-    }
+    this.ai = getSharedGeminiClient();
   }
 
   /**
@@ -133,10 +133,7 @@ export class InsightService {
       await InsightModel.deleteOne({ _id: existingInsight._id });
     }
 
-    this.lastModelUsed = undefined;
-    this.lastModelIsFallback = false;
-    const insightContent = await this.generateDailyCoachInsight(userId);
-    const modelUsed = this.lastModelUsed;
+    const { content: insightContent, modelUsed } = await this.generateDailyCoachInsight(userId);
 
     const newInsight = await InsightModel.create({
       userId,
@@ -161,14 +158,12 @@ export class InsightService {
     }).sort({ createdAt: -1 });
     if (existing && !force) return this.mapToDTO(existing);
 
-    this.lastModelUsed = undefined;
-    this.lastModelIsFallback = false;
-    const content = await this.generateWeeklyProgressInsight(userId);
+    const { content, modelUsed } = await this.generateWeeklyProgressInsight(userId);
     const saved = await InsightModel.create({
       userId,
       content,
       type: 'weekly_progress',
-      modelUsed: this.lastModelUsed,
+      modelUsed,
     });
     return this.mapToDTO(saved);
   }
@@ -216,14 +211,11 @@ export class InsightService {
       WeeklyScheduleModel.findOne({ userId }).lean(),
     ]);
 
-    this.lastModelUsed = undefined;
-    this.lastModelIsFallback = false;
-    const insightContent = await this.generateSessionInsightFromGemini(
+    const { content: insightContent, modelUsed } = await this.generateSessionInsightFromGemini(
       currentSession,
       previousSession,
       { fatigueMap, activeInjuries, upcomingWorkouts: getUpcomingWorkouts(schedule, 3) }
     );
-    const modelUsed = this.lastModelUsed;
 
     const newInsight = await InsightModel.create({
       userId,
@@ -240,55 +232,53 @@ export class InsightService {
     prompt: string,
     fallback: TelemetryInsight,
     traceLabel: string
-  ): Promise<string> {
+  ): Promise<{ content: string; modelUsed?: string }> {
     const safeFallback = telemetryInsightSchema.parse(fallback);
-    if (!this.ai) return JSON.stringify(safeFallback);
+    if (!this.ai) return { content: JSON.stringify(safeFallback) };
 
     const primaryModel = getValidGeminiModel(env.GEMINI_MODEL);
-    const modelCandidates = [primaryModel, FALLBACK_GEMINI_MODEL];
     let response: any;
+    let modelUsed: string | undefined;
     let isFallback = false;
+
     try {
-      response = await this.ai.models.generateContent({
-        model: primaryModel,
+      const result = await generateGeminiWithFallback(this.ai, {
+        primaryModel,
+        fallbackModel: FALLBACK_GEMINI_MODEL,
         contents: prompt,
         config: { responseMimeType: 'application/json' },
+        timeoutMs: 30_000,
+        traceLabel,
       });
-    } catch (primaryError) {
-      console.warn(`[InsightService] ${traceLabel}: primary AI model failed; trying fallback`, primaryError);
-      isFallback = true;
-      try {
-        response = await this.ai.models.generateContent({
-          model: modelCandidates[1],
-          contents: prompt,
-          config: { responseMimeType: 'application/json' },
-        });
-      } catch (fallbackError) {
-        console.error(`[InsightService] ${traceLabel}: fallback AI model failed; returning deterministic analysis`, fallbackError);
-        this.lastModelIsFallback = true;
-        return JSON.stringify(safeFallback);
-      }
+      response = result.response;
+      modelUsed = result.modelUsed;
+      isFallback = result.isFallback;
+    } catch (fallbackError) {
+      console.error(
+        `[InsightService] ${traceLabel}: fallback AI model failed; returning deterministic analysis`,
+        fallbackError
+      );
+      return { content: JSON.stringify(safeFallback) };
     }
 
-    const selectedModel = modelCandidates[isFallback ? 1 : 0];
-    this.lastModelUsed = response?.modelVersion
-      ? `${selectedModel} (${response.modelVersion})`
-      : selectedModel;
-    this.lastModelIsFallback = isFallback;
     const metadata = getAiModelMetadata(
-      `${this.lastModelUsed}${isFallback ? ' [fallback]' : ''}`
+      `${modelUsed}${isFallback ? ' [fallback]' : ''}`
     );
-    console.info(`[InsightService] ${traceLabel} generated with ${formatAiModelLabel(this.lastModelUsed)}`, {
+    console.info(`[InsightService] ${traceLabel} generated with ${formatAiModelLabel(modelUsed)}`, {
       isFallback: metadata.isFallback,
     });
 
     const parsed = parseTelemetryInsightContent((response?.text ?? '').trim());
-    if (parsed.kind === 'structured') return JSON.stringify(parsed.insight);
+    if (parsed.kind === 'structured') {
+      return { content: JSON.stringify(parsed.insight), modelUsed };
+    }
     console.warn(`[InsightService] ${traceLabel}: response was not valid structured telemetry; using deterministic fallback`);
-    return JSON.stringify(safeFallback);
+    return { content: JSON.stringify(safeFallback), modelUsed };
   }
 
-  private async generateDailyCoachInsight(userId: string): Promise<string> {
+  private async generateDailyCoachInsight(
+    userId: string
+  ): Promise<{ content: string; modelUsed?: string }> {
     const [readiness, schedule, fatigueMap, injuries, loadTimeline, recentSessions] =
       await Promise.all([
         DailyReadinessModel.findOne({ userId }).sort({ dateKey: -1 }).lean(),
@@ -378,7 +368,9 @@ RASCUNHO DETERMINÍSTICO: ${JSON.stringify(fallback)}`;
     return this.generateStructuredInsight(prompt, fallback, 'Daily coach insight');
   }
 
-  private async generateWeeklyProgressInsight(userId: string): Promise<string> {
+  private async generateWeeklyProgressInsight(
+    userId: string
+  ): Promise<{ content: string; modelUsed?: string }> {
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const [comparison, loadTimeline, fatigueMap, sessions] = await Promise.all([
       progressService.getComparison(userId, 7),
@@ -548,14 +540,12 @@ RASCUNHO DETERMINÍSTICO: ${JSON.stringify(fallback)}`;
       .sort((a, b) => a.daysUntil - b.daysUntil)
       .slice(0, 3);
 
-    this.lastModelUsed = undefined;
-    const content = await this.generateStrengthInsightFromGemini(current, previous, {
+    const { content, modelUsed } = await this.generateStrengthInsightFromGemini(current, previous, {
       exerciseHistory,
       activeInjuries,
       fatigueMap,
       upcomingStrengthWorkouts,
     });
-    const modelUsed = this.lastModelUsed;
 
     const newInsight = await InsightModel.create({
       userId,
@@ -692,7 +682,7 @@ RASCUNHO DETERMINÍSTICO: ${JSON.stringify(fallback)}`;
       fatigueMap: { regions: Array<{ region: string; fatigueScore: number }> };
       upcomingStrengthWorkouts: Array<{ daysUntil: number; title: string }>;
     }
-  ): Promise<string> {
+  ): Promise<{ content: string; modelUsed?: string }> {
     const getExerciseMetrics = (exercise: any) => {
       const completedSets = (exercise.sets ?? []).filter(
         (set: any) =>
@@ -876,7 +866,7 @@ Retorne somente JSON válido conforme o contrato:
       return await this.generateStructuredInsight(prompt, fallback, 'Strength session');
     } catch (error) {
       console.error('[InsightService] Strength insight context failed:', error);
-      return JSON.stringify(fallback);
+      return { content: JSON.stringify(fallback) };
     }
   }
 
@@ -891,7 +881,7 @@ Retorne somente JSON válido conforme o contrato:
       activeInjuries: any[];
       upcomingWorkouts: Array<Record<string, unknown>>;
     }
-  ): Promise<string> {
+  ): Promise<{ content: string; modelUsed?: string }> {
     const sportKey = current.sportKey;
     const durationMinutes = Math.round((current.durationSeconds ?? 0) / 60);
     const currentSrpe = current.load?.srpe ?? current.sessionalLoad ?? 0;
@@ -1088,31 +1078,17 @@ Agenda dos próximos 3 dias: ${JSON.stringify(context.upcomingWorkouts)}`;
 
       const model = getValidGeminiModel(env.GEMINI_MODEL);
       const fallbackModel = FALLBACK_GEMINI_MODEL;
-      let response: any;
-      try {
-        response = await this.ai.models.generateContent({
-          model,
-          contents: prompt,
-        });
-        const resolvedModel = response?.modelVersion ? `${model} (${response.modelVersion})` : model;
-        this.lastModelUsed = resolvedModel;
-        this.lastModelIsFallback = false;
-        console.info(`[InsightService] Session insight (${sportName}) generated using ${formatAiModelLabel(resolvedModel)}`, {
-          isFallback: false,
-        });
-      } catch (primaryErr) {
-        console.warn(`[InsightService] Primary model ${model} failed, trying ${fallbackModel}:`, primaryErr);
-        response = await this.ai.models.generateContent({
-          model: fallbackModel,
-          contents: prompt,
-        });
-        const resolvedModel = response?.modelVersion ? `${fallbackModel} (${response.modelVersion})` : fallbackModel;
-        this.lastModelUsed = resolvedModel;
-        this.lastModelIsFallback = true;
-        console.info(`[InsightService] Session insight (${sportName}) generated using ${formatAiModelLabel(resolvedModel)}`, {
-          isFallback: true,
-        });
-      }
+      const { response, modelUsed, isFallback } = await generateGeminiWithFallback(this.ai, {
+        primaryModel: model,
+        fallbackModel,
+        contents: prompt,
+        timeoutMs: 30_000,
+        traceLabel: `Session insight (${sportName})`,
+      });
+      console.info(
+        `[InsightService] Session insight (${sportName}) generated using ${formatAiModelLabel(modelUsed)}`,
+        { isFallback }
+      );
 
       return response?.text || 'Sessão finalizada. Continue acompanhando suas métricas de carga e desempenho.';
     } catch (error) {
@@ -1249,37 +1225,20 @@ Apenas o JSON. Nenhum texto antes ou depois.`;
 
       const primaryModel = getValidGeminiModel(env.GEMINI_MODEL);
       const fallbackModel = FALLBACK_GEMINI_MODEL;
-      let response: any;
-      try {
-        response = await this.ai.models.generateContent({
-          model: primaryModel,
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-          },
-        });
-        const resolvedModel = response?.modelVersion ? `${primaryModel} (${response.modelVersion})` : primaryModel;
-        this.lastModelUsed = resolvedModel;
-        this.lastModelIsFallback = false;
-        console.info(`[InsightService] Daily insight generated using ${formatAiModelLabel(resolvedModel)}`, {
-          isFallback: false,
-        });
-      } catch (primaryErr) {
-        console.warn(`[InsightService] Primary model ${primaryModel} failed, trying fallback ${fallbackModel}:`, primaryErr);
-        response = await this.ai.models.generateContent({
-          model: fallbackModel,
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-          },
-        });
-        const resolvedModel = response?.modelVersion ? `${fallbackModel} (${response.modelVersion})` : fallbackModel;
-        this.lastModelUsed = resolvedModel;
-        this.lastModelIsFallback = true;
-        console.info(`[InsightService] Daily insight generated using ${formatAiModelLabel(resolvedModel)}`, {
-          isFallback: true,
-        });
-      }
+      const { response, modelUsed, isFallback } = await generateGeminiWithFallback(this.ai, {
+        primaryModel,
+        fallbackModel,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+        },
+        timeoutMs: 30_000,
+        traceLabel: 'Daily insight',
+      });
+      console.info(
+        `[InsightService] Daily insight generated using ${formatAiModelLabel(modelUsed)}`,
+        { isFallback }
+      );
 
       const responseText = (response?.text || '').trim();
       let parsedData: any;

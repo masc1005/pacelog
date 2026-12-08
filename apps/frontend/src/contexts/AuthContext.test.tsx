@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   TOKEN_KEY,
   USER_CACHE_KEY,
+  SETTINGS_CACHE_KEY,
   cacheUser,
   getCachedUser,
   clearUserCache,
@@ -78,39 +79,36 @@ describe('AuthContext Offline & Cache Helpers', () => {
   });
 
   describe('persistToken', () => {
-    it('deve persistir token direto de resData.token', () => {
+    it('deve persistir apenas a flag "active" sem expor o token de sessão no localStorage', () => {
       persistToken({ token: 'bearer-token-direct' });
-      expect(storageMap.get(TOKEN_KEY)).toBe('bearer-token-direct');
-    });
+      expect(storageMap.get(TOKEN_KEY)).toBe('active');
 
-    it('deve persistir token a partir de resData.session.token', () => {
       persistToken({ session: { token: 'session-bearer-123' } });
-      expect(storageMap.get(TOKEN_KEY)).toBe('session-bearer-123');
-    });
+      expect(storageMap.get(TOKEN_KEY)).toBe('active');
 
-    it('deve persistir session.id como fallback de token', () => {
       persistToken({ session: { id: 'sess_abc456' } });
-      expect(storageMap.get(TOKEN_KEY)).toBe('sess_abc456');
-    });
+      expect(storageMap.get(TOKEN_KEY)).toBe('active');
 
-    it('deve salvar "active" se nenhum token explícito for retornado', () => {
       persistToken({});
       expect(storageMap.get(TOKEN_KEY)).toBe('active');
     });
   });
 
   describe('clearUserCache', () => {
-    it('deve remover tanto USER_CACHE_KEY quanto TOKEN_KEY do localStorage', () => {
+    it('deve remover USER_CACHE_KEY, TOKEN_KEY e SETTINGS_CACHE_KEY do localStorage', () => {
       cacheUser(mockUser);
       persistToken({ token: 'active-session-token' });
+      storageMap.set(SETTINGS_CACHE_KEY, JSON.stringify({ theme: 'light' }));
 
       expect(storageMap.get(USER_CACHE_KEY)).toBeDefined();
       expect(storageMap.get(TOKEN_KEY)).toBeDefined();
+      expect(storageMap.get(SETTINGS_CACHE_KEY)).toBeDefined();
 
       clearUserCache();
 
       expect(storageMap.get(USER_CACHE_KEY)).toBeUndefined();
       expect(storageMap.get(TOKEN_KEY)).toBeUndefined();
+      expect(storageMap.get(SETTINGS_CACHE_KEY)).toBeUndefined();
       expect(getCachedUser()).toBeNull();
     });
   });

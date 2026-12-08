@@ -592,20 +592,81 @@ export const deleteAccountSchema = z.object({
   }),
 });
 
+const safeAvatarUrlSchema = z
+  .string()
+  .max(2048)
+  .refine(
+    (val) =>
+      val === '' ||
+      /^https?:\/\//i.test(val) ||
+      /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val),
+    'URL de avatar inválida'
+  );
+
+const backupSettingsSchema = z
+  .object({
+    distanceUnit: z.enum(['km', 'mi']).optional(),
+    weightUnit: z.enum(['kg', 'lb']).optional(),
+    timeFormat: z.enum(['24h', '12h']).optional(),
+    timezone: z.string().max(64).optional(),
+    language: z.enum(['pt-BR', 'en-US']).optional(),
+    theme: z.enum(['dark', 'light', 'system']).optional(),
+    weekStart: z.enum(['monday', 'sunday']).optional(),
+    weeklyVolumeGoalMinutes: z.number().min(0).max(10080).optional(),
+    streakGraceDays: z.number().int().min(0).max(3).optional(),
+    weeklyDigestEnabled: z.boolean().optional(),
+    notificationsEnabled: z.boolean().optional(),
+    trainingReminders: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(64),
+          weekday: z.number().int().min(0).max(6),
+          time: z.string().max(10),
+          sportKey: z.string().max(40).optional(),
+          enabled: z.boolean().optional(),
+        })
+      )
+      .max(50)
+      .optional(),
+    achievementNotificationsEnabled: z.boolean().optional(),
+  })
+  .strip();
+
+const backupProfileSchema = z
+  .object({
+    name: z.string().min(1).max(120).optional(),
+    bio: z.string().max(500).optional(),
+    currentWeightKg: z.number().min(20).max(350).optional(),
+    heightCm: z.number().min(100).max(250).optional(),
+    biologicalSex: z.enum(['male', 'female']).optional(),
+    birthDate: z.string().max(32).optional(),
+    avatarUrl: safeAvatarUrlSchema.optional(),
+    unitSystem: z.enum(['metric', 'imperial']).optional(),
+    timezone: z.string().max(64).optional(),
+    firstDayOfWeek: z.union([z.literal(0), z.literal(1)]).optional(),
+    theme: z.enum(['dark', 'light', 'system']).optional(),
+    weeklySessionGoal: z.number().int().min(0).max(30).optional(),
+    streakEnabled: z.boolean().optional(),
+    aiInsightsEnabled: z.boolean().optional(),
+    activeSports: z.array(z.string().max(40)).max(30).optional(),
+  })
+  .strip();
+
 export const importBackupSchema = z.object({
   mode: z.enum(['merge', 'replace']).default('merge'),
   data: z.object({
-    sessions: z.array(z.record(z.any())).optional().nullable(),
-    goals: z.array(z.record(z.any())).optional().nullable(),
-    shoes: z.array(z.record(z.any())).optional().nullable(),
-    physiqueAssessments: z.array(z.record(z.any())).optional().nullable(),
-    settings: z.record(z.any()).optional().nullable(),
-    profile: z.record(z.any()).optional().nullable(),
-    userSports: z.array(z.record(z.any())).optional().nullable(),
+    sessions: z.array(z.record(z.any())).max(5000).optional().nullable(),
+    goals: z.array(z.record(z.any())).max(500).optional().nullable(),
+    shoes: z.array(z.record(z.any())).max(200).optional().nullable(),
+    physiqueAssessments: z.array(z.record(z.any())).max(200).optional().nullable(),
+    settings: backupSettingsSchema.optional().nullable(),
+    profile: backupProfileSchema.optional().nullable(),
+    userSports: z.array(z.record(z.any())).max(50).optional().nullable(),
     weeklySchedule: z.record(z.any()).optional().nullable(),
-    dailyReadiness: z.array(z.record(z.any())).optional().nullable(),
-    strengthRoutines: z.array(z.record(z.any())).optional().nullable(),
-    strengthSessions: z.array(z.record(z.any())).optional().nullable(),
+    dailyReadiness: z.array(z.record(z.any())).max(2000).optional().nullable(),
+    strengthRoutines: z.array(z.record(z.any())).max(200).optional().nullable(),
+    strengthSessions: z.array(z.record(z.any())).max(5000).optional().nullable(),
+    injuries: z.array(z.record(z.any())).max(200).optional().nullable(),
   }),
 });
 
@@ -772,3 +833,5 @@ export const upsertDailyReadinessSchema = z.object({
   notes: z.string().max(300).optional(),
 });
 export type UpsertDailyReadinessInput = z.infer<typeof upsertDailyReadinessSchema>;
+
+export * from './metrics/session-metrics.builder.js';

@@ -12,38 +12,20 @@ import { DeleteGoalModal } from '../../components/goals/DeleteGoalModal';
 import type { GoalDTO } from '@pacelog/shared';
 import {
   Target,
-  Activity,
-  Flame,
-  Sun,
-  Zap,
-  Dumbbell,
   ArrowLeft,
   CheckCircle2,
   PauseCircle,
   Play,
   Trash2,
   Calendar,
-  Waves,
-  Bike,
-  Shield,
   TrendingUp,
   Edit3,
   ListOrdered,
   ChevronRight,
-  Music,
 } from 'lucide-react';
+import { SPORT_META, type SportMetaItem } from '../../config/sportMeta';
 
-const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
-  running: { name: 'Corrida', color: '#5CA9E6', icon: Activity },
-  football: { name: 'Futebol', color: '#C8FF47', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield },
-  strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
-};
+const sportMeta: Record<string, SportMetaItem> = SPORT_META;
 
 export const GoalDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();

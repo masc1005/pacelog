@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import mongoose from 'mongoose';
 import { GearModel } from './gear.model.js';
 import { computeGearUsageDeltas } from './gear.usage.js';
+import { HttpError } from '../../utils/httpError.js';
 import {
   GEAR_CATEGORY_META,
   type CreateGearDTO,
@@ -11,7 +12,7 @@ import {
   type GearImpact,
 } from '@pacelog/shared';
 
-const GEAR_NOT_FOUND = 'Gear not found';
+const GEAR_NOT_FOUND = 'GEAR_NOT_FOUND';
 
 export class GearService {
   async getGearByUser(userId: string, includeArchived = false, category?: GearCategory) {
@@ -28,7 +29,7 @@ export class GearService {
 
   async getGearById(userId: string, gearId: string) {
     const gear = await GearModel.findOne({ _id: gearId, userId });
-    if (!gear) throw new Error(GEAR_NOT_FOUND);
+    if (!gear) throw new HttpError(404, GEAR_NOT_FOUND);
     return gear.toJSON();
   }
 
@@ -88,7 +89,7 @@ export class GearService {
 
   async updateGear(userId: string, gearId: string, data: UpdateGearDTO) {
     const gear = await GearModel.findOne({ _id: gearId, userId });
-    if (!gear) throw new Error(GEAR_NOT_FOUND);
+    if (!gear) throw new HttpError(404, GEAR_NOT_FOUND);
 
     if (data.brand !== undefined) gear.brand = data.brand;
     if (data.model !== undefined) gear.set('model', data.model);
@@ -111,8 +112,12 @@ export class GearService {
 
   async setDefault(userId: string, gearId: string) {
     const gear = await GearModel.findOne({ _id: gearId, userId });
-    if (!gear) throw new Error(GEAR_NOT_FOUND);
-    if (gear.status !== 'active') throw new Error('Only active gear can be set as default');
+    if (!gear) throw new HttpError(404, GEAR_NOT_FOUND);
+    if (gear.status !== 'active') {
+      throw new HttpError(400, 'GEAR_NOT_ACTIVE', {
+        message: 'Only active gear can be set as default',
+      });
+    }
 
     // Remove o padrão anterior somente dentro da mesma categoria
     await GearModel.updateMany(
@@ -127,7 +132,7 @@ export class GearService {
 
   async retireGear(userId: string, gearId: string) {
     const gear = await GearModel.findOne({ _id: gearId, userId });
-    if (!gear) throw new Error(GEAR_NOT_FOUND);
+    if (!gear) throw new HttpError(404, GEAR_NOT_FOUND);
 
     gear.status = 'retired';
     gear.isDefault = false;
@@ -138,7 +143,7 @@ export class GearService {
 
   async archiveGear(userId: string, gearId: string) {
     const gear = await GearModel.findOne({ _id: gearId, userId });
-    if (!gear) throw new Error(GEAR_NOT_FOUND);
+    if (!gear) throw new HttpError(404, GEAR_NOT_FOUND);
 
     gear.status = 'archived';
     gear.isDefault = false;
@@ -164,7 +169,7 @@ export class GearService {
   async replaceComponent(userId: string, gearId: string, componentId: string) {
     const gear = await this.findComponentOwner(userId, gearId);
     const component = gear.components.find((c) => c.id === componentId);
-    if (!component) throw new Error('Component not found');
+    if (!component) throw new HttpError(404, 'GEAR_COMPONENT_NOT_FOUND');
 
     component.installedAtKm = gear.accumulatedDistanceKm;
     component.installedAt = new Date();
@@ -182,7 +187,7 @@ export class GearService {
       'components',
       gear.components.filter((c) => c.id !== componentId)
     );
-    if (gear.components.length === before) throw new Error('Component not found');
+    if (gear.components.length === before) throw new HttpError(404, 'GEAR_COMPONENT_NOT_FOUND');
 
     await gear.save();
     return gear.toJSON();
@@ -190,9 +195,11 @@ export class GearService {
 
   private async findComponentOwner(userId: string, gearId: string) {
     const gear = await GearModel.findOne({ _id: gearId, userId });
-    if (!gear) throw new Error(GEAR_NOT_FOUND);
+    if (!gear) throw new HttpError(404, GEAR_NOT_FOUND);
     if (!GEAR_CATEGORY_META[gear.category]?.supportsComponents) {
-      throw new Error('Esta categoria de equipamento não suporta componentes');
+      throw new HttpError(400, 'GEAR_COMPONENTS_NOT_SUPPORTED', {
+        message: 'Esta categoria de equipamento não suporta componentes',
+      });
     }
     return gear;
   }

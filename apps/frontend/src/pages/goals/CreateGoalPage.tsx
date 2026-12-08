@@ -17,32 +17,15 @@ import {
 } from '@pacelog/shared';
 import {
   Activity,
-  Zap,
-  Sun,
-  Dumbbell,
-  Flame,
   Plus,
-  Waves,
-  Bike,
-  Shield,
   Layers,
   ArrowLeft,
   Calendar,
   Sparkles,
-  Music,
 } from 'lucide-react';
+import { SPORT_META, type SportMetaItem } from '../../config/sportMeta';
 
-const sportMeta: Record<string, { name: string; color: string; icon: any }> = {
-  running: { name: 'Corrida', color: '#5CA9E6', icon: Activity },
-  football: { name: 'Futebol', color: '#C8FF47', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield },
-  strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#38BDF8', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
-};
+const sportMeta: Record<string, SportMetaItem> = SPORT_META;
 
 // Definição de métricas disponíveis por modalidade
 interface MetricOption {
@@ -247,7 +230,7 @@ export const CreateGoalPage: React.FC = () => {
 
       if (isNetworkError && user) {
         // Enfileirar offline
-        await enqueue('create_goal' as any, payload as any, {
+        await enqueue('create_goal', payload as unknown as Record<string, unknown>, {
           clientUuid,
           entityTable: 'goals',
           apiEndpoint: '/api/goals',

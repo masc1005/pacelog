@@ -1,7 +1,11 @@
-import { GoogleGenAI } from '@google/genai';
+import type { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { formatAiModelLabel } from '@pacelog/shared';
 import { env } from '../../config/env.js';
+import {
+  getSharedGeminiClient,
+  generateGeminiContentWithTimeout,
+} from '../../config/gemini.js';
 import {
   getValidGeminiModel,
   PRIMARY_GEMINI_MODEL,
@@ -934,9 +938,7 @@ export class StrengthAIService {
   private ai: GoogleGenAI | null = null;
 
   constructor() {
-    if (env.GEMINI_API_KEY) {
-      this.ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-    }
+    this.ai = getSharedGeminiClient();
   }
 
   private async callGeminiWithTimeout(
@@ -944,30 +946,15 @@ export class StrengthAIService {
     promptText: string,
     timeoutMs: number
   ): Promise<any> {
-    if (!this.ai) throw new Error('Gemini AI not initialized');
-
-    let timeoutHandle: NodeJS.Timeout | undefined;
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timeoutHandle = setTimeout(() => {
-        reject(new Error(`Timeout after ${timeoutMs}ms calling model ${modelName}`));
-      }, timeoutMs);
+    return generateGeminiContentWithTimeout(this.ai, {
+      model: modelName,
+      contents: promptText,
+      timeoutMs,
+      config: {
+        temperature: 0.4,
+        responseMimeType: 'application/json',
+      },
     });
-
-    try {
-      return await Promise.race([
-        this.ai.models.generateContent({
-          model: modelName,
-          contents: promptText,
-          config: {
-            temperature: 0.4,
-            responseMimeType: 'application/json',
-          },
-        }),
-        timeoutPromise,
-      ]);
-    } finally {
-      if (timeoutHandle) clearTimeout(timeoutHandle);
-    }
   }
 
   async generateWorkout(

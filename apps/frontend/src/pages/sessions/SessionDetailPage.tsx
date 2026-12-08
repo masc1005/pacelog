@@ -18,21 +18,12 @@ import {
   type FitDanceChoreographyMastery,
 } from '@pacelog/shared';
 import { formatDuration } from '../../lib/utils';
-import { Activity, Zap, Sun, Dumbbell, Flame, Pencil, Trash2, ArrowLeft, Waves, Bike, Shield, BookOpen, Music } from 'lucide-react';
+import { Pencil, Trash2, ArrowLeft, Bike, BookOpen } from 'lucide-react';
 import type { AIInsightDTO } from '@pacelog/shared';
 import { TelemetryInsightCard } from '../../components/ui/TelemetryInsightCard';
+import { SPORT_META } from '../../config/sportMeta';
 
-const sportMeta: Record<SportKey, { name: string; color: string; icon: any; badge: 'cyan'|'amber'|'crimson'|'purple'|'green'|'blue' }> = {
-  running: { name: 'Corrida', color: '#5CA9E6', icon: Activity, badge: 'cyan' },
-  football: { name: 'Futebol', color: '#C8FF47', icon: Flame, badge: 'green' },
-  futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun, badge: 'amber' },
-  boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap, badge: 'crimson' },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield, badge: 'crimson' },
-  strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell, badge: 'purple' },
-  swimming: { name: 'Natação', color: '#38BDF8', icon: Waves, badge: 'blue' },
-  cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike, badge: 'green' },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music, badge: 'purple' },
-};
+const sportMeta = SPORT_META;
 
 export const SessionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
