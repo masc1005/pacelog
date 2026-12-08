@@ -6,6 +6,7 @@ import {
   aiProgressInsightSchema,
   insightService,
 } from './insight.service.js';
+import { parseStrengthInsightContent } from '@pacelog/shared';
 
 describe('AI Insight Zod Schema', () => {
   it('should accept valid JSON payload with string values', () => {
@@ -75,6 +76,34 @@ describe('getValidGeminiModel', () => {
     expect(getValidGeminiModel('  gemini-3.8-flash  ')).toBe('gemini-3.8-flash');
     expect(getValidGeminiModel('gemini-3.5-flash-lite')).toBe('gemini-3.5-flash-lite');
     expect(getValidGeminiModel('gemini-2.5-flash')).toBe('gemini-2.5-flash');
+  });
+});
+
+describe('parseStrengthInsightContent', () => {
+  const validInsight = {
+    headline: 'Alta densidade com 1RM estável',
+    verdictTag: 'alta_densidade',
+    executiveSummary: 'O volume subiu com a densidade estável em menor duração.',
+    exerciseBreakdown: [
+      { exerciseName: 'Agachamento', status: 'up', detail: 'Volume +8% na última execução.' },
+    ],
+    physiologyAndRecovery: ['4 séries válidas e 1 AQ; RPE preenchido em todas.', 'Fadiga 72h moderada; sem lesão ativa registrada.'],
+    nextSessionActions: ['Adicione 2,5 kg se completar 8 reps com RPE ≤ 8.', 'Mantenha 120 s de descanso entre séries.'],
+  };
+
+  it('parses valid structured JSON', () => {
+    const parsed = parseStrengthInsightContent(JSON.stringify(validInsight));
+    expect(parsed).toEqual({ kind: 'structured', insight: validInsight });
+  });
+
+  it('returns legacy text unchanged when the content is not structured JSON', () => {
+    const legacy = 'Treino de pernas registrado. Continue progredindo!';
+    expect(parseStrengthInsightContent(legacy)).toEqual({ kind: 'legacy', content: legacy });
+  });
+
+  it('falls back to legacy content when JSON does not match the contract', () => {
+    const invalid = JSON.stringify({ ...validInsight, verdictTag: 'unknown' });
+    expect(parseStrengthInsightContent(invalid)).toEqual({ kind: 'legacy', content: invalid });
   });
 });
 

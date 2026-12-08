@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Sparkles, RotateCw, ChevronDown, ChevronUp } from 'lucide-react';
 import { strengthApi } from '../../../services/strength.api';
 import { extractHeadline } from '../../../components/ui/AICoachWidget';
-import type { AIInsightDTO } from '@pacelog/shared';
+import { parseStrengthInsightContent, type AIInsightDTO } from '@pacelog/shared';
 
 interface StrengthInsightCardProps {
   sessionId: string;
@@ -77,51 +77,71 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({ sessio
 
   const previewLine =
     state.phase === 'done'
-      ? extractHeadline(state.insight.content).split(/\r?\n/)[0] || state.insight.content
+      ? (() => {
+          const parsed = parseStrengthInsightContent(state.insight.content);
+          return parsed.kind === 'structured'
+            ? parsed.insight.headline
+            : extractHeadline(parsed.content).split(/\r?\n/)[0] || parsed.content;
+        })()
       : state.phase === 'generating'
         ? 'Analisando seu treino com IA…'
         : state.phase === 'loading'
           ? 'Carregando análise…'
           : state.message;
 
+  const parsedInsight =
+    state.phase === 'done' ? parseStrengthInsightContent(state.insight.content) : null;
+  const verdictLabels = {
+    progressao: 'PROGRESSÃO',
+    alta_densidade: 'ALTA DENSIDADE',
+    manutencao: 'MANUTENÇÃO',
+    fadiga_alta: 'FADIGA ALTA',
+    retorno: 'RETORNO',
+  } as const;
+  const formatModelName = (model: string) => {
+    const baseName = model.split(/\s+\(/)[0].replace(/\s+\[fallback\]$/i, '');
+    return baseName.replace(/^gemini-/i, 'Gemini ').replace(/-/g, ' ').toUpperCase();
+  };
+
   return (
     <section
       aria-label="Insight de IA"
-      className="bg-[#0E1520] border border-[#9B7BFF]/25 rounded-2xl relative overflow-hidden"
+      className="bg-[#0E1520] border border-[#9B7BFF]/20 rounded-2xl relative overflow-hidden"
     >
-      <div
-        role={state.phase === 'done' ? 'button' : undefined}
-        tabIndex={state.phase === 'done' ? 0 : undefined}
-        aria-expanded={state.phase === 'done' ? expanded : undefined}
-        onClick={() => {
-          if (state.phase === 'done') setExpanded((prev) => !prev);
-        }}
-        onKeyDown={(e) => {
-          if (state.phase === 'done' && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault();
-            setExpanded((prev) => !prev);
-          }
-        }}
-        className={`flex items-center gap-2.5 px-4 py-3 ${
-          state.phase === 'done' ? 'cursor-pointer hover:bg-[#151E2C] transition-colors' : ''
-        }`}
-      >
-        <Sparkles className="h-4 w-4 shrink-0 text-[#9B7BFF]" />
-        <span className="font-mono text-[10px] text-[#9B7BFF] uppercase tracking-widest font-bold shrink-0">
-          Análise IA
-        </span>
-
-        <p
-          className={`font-sans text-xs truncate flex-1 min-w-0 ${
-            state.phase === 'loading' || state.phase === 'generating'
-              ? 'text-[#94A3B8] animate-pulse'
-              : state.phase === 'error'
-                ? 'text-[#94A3B8]'
-                : 'text-[#F1F5F9]'
+      <div className="flex items-center gap-2.5 px-4 py-3">
+        <button
+          type="button"
+          aria-expanded={state.phase === 'done' ? expanded : undefined}
+          disabled={state.phase !== 'done'}
+          onClick={() => setExpanded((prev) => !prev)}
+          className={`flex min-w-0 flex-1 items-center gap-2.5 text-left ${
+            state.phase === 'done' ? 'cursor-pointer' : 'cursor-default'
           }`}
         >
-          {previewLine}
-        </p>
+          <Sparkles className="h-4 w-4 shrink-0 text-[#9B7BFF]" />
+          <span className="font-mono text-[10px] text-[#9B7BFF] uppercase tracking-widest font-bold shrink-0">
+            Análise IA
+          </span>
+          {expanded ? (
+            parsedInsight?.kind === 'structured' ? (
+              <span className="font-mono text-[9px] text-[#94A3B8] bg-[#151E2C] px-2 py-1 rounded-full uppercase tracking-wider">
+                {verdictLabels[parsedInsight.insight.verdictTag]}
+              </span>
+            ) : null
+          ) : (
+            <span
+              className={`font-sans text-xs truncate min-w-0 ${
+                state.phase === 'loading' || state.phase === 'generating'
+                  ? 'text-[#94A3B8] animate-pulse'
+                  : state.phase === 'error'
+                    ? 'text-[#94A3B8]'
+                    : 'text-[#F1F5F9]'
+              }`}
+            >
+              {previewLine}
+            </span>
+          )}
+        </button>
 
         {state.phase === 'error' && (
           <button
@@ -144,21 +164,97 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({ sessio
             >
               <RotateCw className="h-3.5 w-3.5" />
             </button>
-            <span className="text-[#94A3B8] shrink-0">
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              aria-label={expanded ? 'Recolher análise IA' : 'Expandir análise IA'}
+              className="text-[#94A3B8] hover:text-[#F1F5F9] shrink-0"
+            >
               {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </span>
+            </button>
           </>
         )}
       </div>
 
       {state.phase === 'done' && expanded && (
-        <div className="px-4 pb-3.5 pt-2.5 border-t border-white/[0.06] flex flex-col gap-2">
-          <p className="font-sans text-xs text-[#94A3B8] leading-relaxed whitespace-pre-line">
-            {state.insight.content}
-          </p>
+        <div className="px-4 pb-4 pt-3 bg-[#151E2C] flex flex-col gap-4">
+          {parsedInsight?.kind === 'structured' ? (
+            <>
+              <div>
+                <h3 className="font-mono text-[9px] uppercase tracking-widest text-[#9B7BFF] mb-1.5">
+                  Resumo executivo
+                </h3>
+                <p className="font-sans text-sm text-[#E2E8F0] leading-relaxed">
+                  {parsedInsight.insight.executiveSummary}
+                </p>
+              </div>
+
+              <div>
+                <h3 className="font-mono text-[9px] uppercase tracking-widest text-[#94A3B8] mb-2">
+                  Destaques por exercício
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {parsedInsight.insight.exerciseBreakdown.map((exercise, index) => {
+                    const indicator =
+                      exercise.status === 'up' ? '↑' : exercise.status === 'down' ? '↓' : '=';
+                    const indicatorColor =
+                      exercise.status === 'up'
+                        ? 'text-emerald-400'
+                        : exercise.status === 'down'
+                          ? 'text-amber-400'
+                          : 'text-[#94A3B8]';
+                    return (
+                      <li key={`${exercise.exerciseName}-${index}`} className="flex gap-2.5">
+                        <span className={`font-mono text-sm font-bold ${indicatorColor}`}>
+                          {indicator}
+                        </span>
+                        <p className="font-sans text-xs text-[#CBD5E1] leading-relaxed">
+                          <span className="font-semibold text-[#F1F5F9]">{exercise.exerciseName}</span>
+                          {' — '}
+                          {exercise.detail}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="font-mono text-[9px] uppercase tracking-widest text-[#94A3B8] mb-2">
+                  Fadiga & Recuperação
+                </h3>
+                <ul className="flex flex-col gap-1.5">
+                  {parsedInsight.insight.physiologyAndRecovery.map((item, index) => (
+                    <li key={index} className="flex gap-2 font-sans text-xs text-[#CBD5E1] leading-relaxed">
+                      <span className="text-[#9B7BFF]">•</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-xl bg-[#C8FF47]/[0.07] p-3.5">
+                <h3 className="font-mono text-[9px] uppercase tracking-widest text-[#C8FF47] mb-2">
+                  Próximo treino
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {parsedInsight.insight.nextSessionActions.map((action, index) => (
+                    <li key={index} className="flex gap-2 font-sans text-xs text-[#E2E8F0] leading-relaxed">
+                      <span className="font-mono text-[#C8FF47]">{String(index + 1).padStart(2, '0')}</span>
+                      <span>{action}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          ) : (
+            <p className="font-sans text-sm text-[#CBD5E1] leading-relaxed whitespace-pre-line">
+              {parsedInsight?.content ?? state.insight.content}
+            </p>
+          )}
           {state.insight.modelUsed && (
-            <span className="font-mono text-[10px] text-[#64748B] uppercase tracking-wider">
-              Gemini IA • {state.insight.modelUsed}
+            <span className="font-mono text-[9px] text-[#64748B] uppercase tracking-wider">
+              TELEMETRIA IA • {formatModelName(state.insight.modelUsed)}
             </span>
           )}
         </div>
