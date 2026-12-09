@@ -384,14 +384,14 @@ export const SessionsPage: React.FC = () => {
               type="button"
               aria-selected={active}
               onClick={() => handleSelectTab(tab.key)}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-sans font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-sans font-semibold transition-all cursor-pointer min-w-0 ${
                 active
                   ? 'bg-[#C8FF47] text-[#070B11] shadow-sm'
                   : 'text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{tab.label}</span>
+              <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
         })}

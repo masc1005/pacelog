@@ -32,6 +32,37 @@ interface StrengthHomePageProps {
   embedded?: boolean;
 }
 
+export interface StrengthStartTimeState {
+  isCustomStartedAt: boolean;
+  customStartedAt: string;
+}
+
+/**
+ * Resolve o timestamp ISO real de início da sessão:
+ * - No modo automático (`isCustomStartedAt = false`), sempre usa o instante atual (`now`).
+ * - No modo customizado (`isCustomStartedAt = true`), usa o horário escolhido pelo usuário.
+ */
+export function resolveStrengthStartIso(
+  state: StrengthStartTimeState,
+  now: Date = new Date()
+): string {
+  if (!state.isCustomStartedAt || !state.customStartedAt) {
+    return now.toISOString();
+  }
+  const parsed = new Date(state.customStartedAt);
+  return Number.isNaN(parsed.getTime()) ? now.toISOString() : parsed.toISOString();
+}
+
+/**
+ * Restaura o seletor de início para o modo automático ("Agora") com o horário local atual.
+ */
+export function resetStrengthStartTimeToNow(now: Date = new Date()): StrengthStartTimeState {
+  return {
+    isCustomStartedAt: false,
+    customStartedAt: toLocalInputDateTime(now),
+  };
+}
+
 function getFriendlyStartError(err: any, fallback: string): string {
   return (err?.details as any)?.message || err?.message || fallback;
 }
@@ -45,6 +76,7 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
   const [customStartedAt, setCustomStartedAt] = useState<string>(() =>
     toLocalInputDateTime(new Date())
   );
+  const [isCustomStartedAt, setIsCustomStartedAt] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [startingRoutineId, setStartingRoutineId] = useState<string | null>(null);
   const [routines, setRoutines] = useState<StrengthRoutineDTO[]>([]);
@@ -143,8 +175,10 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
     }
     setError(null);
     try {
-      const parsedDate = customStartedAt ? new Date(customStartedAt) : new Date();
-      const isoDate = (isNaN(parsedDate.getTime()) ? new Date() : parsedDate).toISOString();
+      const isoDate = resolveStrengthStartIso(
+        { isCustomStartedAt, customStartedAt },
+        new Date()
+      );
       const created = await strengthApi.startSession({
         operationId: randomUUID(),
         startedAt: isoDate,
@@ -176,8 +210,10 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
     setIsStarting(true);
     setError(null);
     try {
-      const parsedDate = customStartedAt ? new Date(customStartedAt) : new Date();
-      const isoDate = (isNaN(parsedDate.getTime()) ? new Date() : parsedDate).toISOString();
+      const isoDate = resolveStrengthStartIso(
+        { isCustomStartedAt, customStartedAt },
+        new Date()
+      );
       const created = await strengthApi.startSession({
         operationId: randomUUID(),
         startedAt: isoDate,
@@ -312,28 +348,53 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
           </div>
         )}
 
-        <div className="flex items-center gap-2 pt-2.5 border-t border-white/[0.06]">
-          <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
-          <label
-            htmlFor="strength-start-time"
-            className="font-sans text-xs text-[#94A3B8] shrink-0"
-          >
-            Início
-          </label>
-          <input
-            id="strength-start-time"
-            type="datetime-local"
-            value={customStartedAt}
-            onChange={(e) => setCustomStartedAt(e.target.value)}
-            className="flex-1 min-w-0 bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-xs rounded-xl px-3 py-1.5 outline-none transition-colors"
-          />
-          <button
-            type="button"
-            onClick={() => setCustomStartedAt(toLocalInputDateTime(new Date()))}
-            className="font-sans text-xs font-semibold text-[#C8FF47] hover:underline shrink-0 cursor-pointer"
-          >
-            Agora
-          </button>
+        <div className="w-full min-w-0 overflow-hidden pt-2.5 border-t border-white/[0.06] flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+              <label
+                htmlFor="strength-start-time"
+                className="font-sans text-xs text-[#94A3B8] shrink-0"
+              >
+                Início
+              </label>
+              {isCustomStartedAt && (
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#F59E0B] bg-[#F59E0B]/10 border border-[#F59E0B]/25 px-1.5 py-0.5 rounded-full truncate">
+                  Customizado
+                </span>
+              )}
+            </div>
+            <button
+              id="btn-strength-start-now"
+              type="button"
+              onClick={() => {
+                const reset = resetStrengthStartTimeToNow(new Date());
+                setCustomStartedAt(reset.customStartedAt);
+                setIsCustomStartedAt(reset.isCustomStartedAt);
+              }}
+              className={`font-sans text-xs font-semibold shrink-0 whitespace-nowrap cursor-pointer transition-colors ${
+                isCustomStartedAt
+                  ? 'px-2.5 py-1 rounded-full bg-[#C8FF47]/15 text-[#C8FF47] border border-[#C8FF47]/30 hover:bg-[#C8FF47]/25'
+                  : 'text-[#C8FF47] hover:underline'
+              }`}
+            >
+              {isCustomStartedAt ? 'Usar agora' : 'Agora'}
+            </button>
+          </div>
+
+          <div className="w-full min-w-0">
+            <input
+              id="strength-start-time"
+              type="datetime-local"
+              value={customStartedAt}
+              onChange={(e) => {
+                const nextValue = e.target.value;
+                setCustomStartedAt(nextValue);
+                setIsCustomStartedAt(Boolean(nextValue));
+              }}
+              className="w-full min-w-0 max-w-full box-border bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-[13px] rounded-xl px-3 py-2 outline-none transition-colors"
+            />
+          </div>
         </div>
       </Card>
 

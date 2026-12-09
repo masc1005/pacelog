@@ -431,7 +431,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5 p-3 bg-[#0E1520] border border-white/[0.06] rounded-lg">
+          <div className="flex flex-col gap-1.5 p-3 bg-[#0E1520] border border-white/[0.06] rounded-lg min-w-0 overflow-hidden">
             <label
               htmlFor="finish-started-at"
               className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest"
@@ -443,7 +443,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               type="datetime-local"
               value={finishStartedAt}
               onChange={(e) => setFinishStartedAt(e.target.value)}
-              className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-mono text-xs rounded px-2.5 py-2 outline-none"
+              className="w-full min-w-0 max-w-full box-border bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-mono text-xs rounded px-2.5 py-2 outline-none"
             />
           </div>
 
