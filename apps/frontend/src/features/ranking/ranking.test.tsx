@@ -240,11 +240,11 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
 
+    expect(html).toContain('Patamar');
+    expect(html).toContain('Talentos');
     expect(html).toContain('Caminho do Taijutsu');
-    expect(html).toContain('Nv. 3 / 50');
-    expect(html).toContain('Domínios ativos');
-    expect(html).toContain('Títulos de sinergia');
-    expect(html).toContain('Automático');
+    expect(html).toContain('Maestria por Domínio');
+    expect(html).toContain('Ver auditoria de pontos');
   });
 
   it('RankingTabView expõe link para a auditoria /progress/rank/details', () => {
