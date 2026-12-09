@@ -36,7 +36,7 @@ export function resolveUnifiedAthleteClass(params: {
     };
   }
 
-  const fallbackBuild = resolveAthleteBuild(activeSports);
+  const fallbackBuild = resolveAthleteBuild([...activeSports]);
   return {
     id: fallbackBuild.id,
     name: fallbackBuild.name,
