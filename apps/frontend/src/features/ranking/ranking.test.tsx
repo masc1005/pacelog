@@ -254,7 +254,8 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
     expect(html).toContain('href="/progress/rank/details"');
-    expect(html).toContain('Ver o que me trouxe até aqui');
+    expect(html).toContain('Ver auditoria de pontos');
+    expect(html).toContain('Maestria por Domínio');
   });
 
   it('renderiza RankDetailsPage com pilares, fatos, plano do próximo nível, esportes e linha do tempo', () => {
@@ -325,14 +326,15 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     expect(html).toContain('+24 pts');
   });
 
-  it('renderiza o seletor Escada (Multiverso) | Árvore de Talentos e a Constelação Vertical com Build e Sinergias', () => {
+  it('renderiza o seletor unificado Patamar | Talentos e a Constelação Vertical com Build e Breakdown', () => {
     const ladderHtml = renderToString(
-      <MemoryRouter initialEntries={['/progress?tab=rank&view=ladder']}>
+      <MemoryRouter initialEntries={['/progress?tab=rank']}>
         <RankingTabView />
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
-    expect(ladderHtml).toContain('Índice Geral');
+    expect(ladderHtml).toContain('Patamar');
     expect(ladderHtml).toContain('Talentos');
+    expect(ladderHtml).not.toContain('Índice Geral');
 
     mockTreeState.talentTree = {
       build: {
@@ -444,5 +446,9 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     expect(treeHtml).toContain('Chama da Constância');
     expect(treeHtml).toContain('Poder de Nocaute');
     expect(treeHtml).toContain('Sinergia Total');
+    expect(treeHtml).toContain('Base Atlética');
+    expect(treeHtml).toContain('Esportes');
+    expect(treeHtml).toContain('Sinergias');
+    expect(treeHtml).toContain('somado ao Rank Principal');
   });
 });

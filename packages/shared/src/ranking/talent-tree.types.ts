@@ -89,10 +89,20 @@ export interface AthleteBuildDTO {
   hasCapstone: boolean;
 }
 
+export interface TalentPointsBreakdownDTO {
+  coreLevels: number;
+  coreMaxLevels: number;
+  sportLevels: number;
+  sportMaxLevels: number;
+  synergyLevels: number;
+  synergyMaxLevels: number;
+}
+
 export interface TalentTreeDTO {
   build: AthleteBuildDTO;
   totalTalentLevels: number;
   maxActiveTalentLevels: number;
+  pointsBreakdown?: TalentPointsBreakdownDTO;
   totalTalentXp: number;
   archivedTalentXp: number;
   archivedBranchesCount: number;

@@ -67,10 +67,20 @@ export const AthleteBuildSchema = z.object({
   hasCapstone: z.boolean(),
 });
 
+export const TalentPointsBreakdownSchema = z.object({
+  coreLevels: z.number().int().nonnegative(),
+  coreMaxLevels: z.number().int().nonnegative(),
+  sportLevels: z.number().int().nonnegative(),
+  sportMaxLevels: z.number().int().nonnegative(),
+  synergyLevels: z.number().int().nonnegative(),
+  synergyMaxLevels: z.number().int().nonnegative(),
+});
+
 export const TalentTreeSchema = z.object({
   build: AthleteBuildSchema,
   totalTalentLevels: z.number().int().nonnegative(),
   maxActiveTalentLevels: z.number().int().nonnegative(),
+  pointsBreakdown: TalentPointsBreakdownSchema.optional(),
   totalTalentXp: z.number().int().nonnegative(),
   archivedTalentXp: z.number().int().nonnegative(),
   archivedBranchesCount: z.number().int().nonnegative(),

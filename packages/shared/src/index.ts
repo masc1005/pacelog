@@ -39,6 +39,7 @@ export * from './ranking/ranking-tiers.js';
 export * from './ranking/talent-tree.types.js';
 export * from './ranking/talent-tree.catalog.js';
 export * from './ranking/talent-tree.schemas.js';
+export * from './ranking/unified-class.js';
 export * from './onboarding/onboarding.schemas.js';
 import { ATHLETIC_DOMAINS, type AthleticDomainId } from './ranking/domains.catalog.js';
 
