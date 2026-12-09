@@ -1736,12 +1736,8 @@ export class RankingService {
       earnedNextTier: baseSummary.overall.nextTier,
       earnedPointsToNextTier: baseSummary.overall.pointsToNextTier,
       earnedProgressPercent: baseSummary.overall.progressPercent,
-      userSports: (input.userSports ?? []).map((us) => ({
-        sportKey: us.sportKey,
-        displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
-        isActive: us.isActive,
-      })),
-      sessions: input.sessions,
+      userSports: this.mapUserSportsForBoss(input.userSports),
+      sessions: this.mapSessionsForBoss(input.sessions),
     });
 
     const summary: RankingSummary = RankingSummarySchema.parse({
@@ -1795,12 +1791,8 @@ export class RankingService {
       earnedNextTier: baseDetails.summary.nextTier,
       earnedPointsToNextTier: baseDetails.summary.pointsToNextTier,
       earnedProgressPercent: baseDetails.summary.progressPercent,
-      userSports: (input.userSports ?? []).map((us) => ({
-        sportKey: us.sportKey,
-        displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
-        isActive: us.isActive,
-      })),
-      sessions: input.sessions,
+      userSports: this.mapUserSportsForBoss(input.userSports),
+      sessions: this.mapSessionsForBoss(input.sessions),
     });
 
     const unlockedMilestones = baseDetails.unlockedMilestones.filter(
@@ -1852,6 +1844,27 @@ export class RankingService {
     return details;
   }
 
+  private mapUserSportsForBoss(userSports?: RankingUserSportInput[]) {
+    return (userSports ?? []).map((us) => ({
+      sportKey: us.sportKey,
+      displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
+      isActive: Boolean(us.isActive),
+    }));
+  }
+
+  private mapSessionsForBoss(sessions: RankingSessionRecord[]) {
+    return sessions.map((s, idx) => ({
+      id: s.id ?? `${s.sportKey}_${idx}`,
+      sportKey: s.sportKey,
+      startedAt: s.startedAt instanceof Date ? s.startedAt : new Date(s.startedAt),
+      durationSeconds: s.durationSeconds,
+      rpe: s.rpe ?? 6,
+      sessionalLoad: s.sessionalLoad ?? undefined,
+      load: s.load ? { srpe: s.load.srpe ?? undefined } : undefined,
+      metrics: s.metrics,
+    }));
+  }
+
   /**
    * Avalia impacto pós-sessão no Boss Gate (dano de HP, derrota e liberação de bankedXp),
    * retornando `BossDefeatedEventDTO` caso o treino tenha zerado o HP do Guardião.
@@ -1866,12 +1879,8 @@ export class RankingService {
       earnedNextTier: baseSummary.overall.nextTier,
       earnedPointsToNextTier: baseSummary.overall.pointsToNextTier,
       earnedProgressPercent: baseSummary.overall.progressPercent,
-      userSports: (input.userSports ?? []).map((us) => ({
-        sportKey: us.sportKey,
-        displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
-        isActive: us.isActive,
-      })),
-      sessions: input.sessions,
+      userSports: this.mapUserSportsForBoss(input.userSports),
+      sessions: this.mapSessionsForBoss(input.sessions),
     });
 
     await invalidateUserRankingCache(userId);
@@ -1885,12 +1894,8 @@ export class RankingService {
     const input = await this.loadUserRankingInput(userId);
     await bossGateService.rerollActiveBoss({
       userId,
-      userSports: (input.userSports ?? []).map((us) => ({
-        sportKey: us.sportKey,
-        displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
-        isActive: us.isActive,
-      })),
-      sessions: input.sessions,
+      userSports: this.mapUserSportsForBoss(input.userSports),
+      sessions: this.mapSessionsForBoss(input.sessions),
     });
     await invalidateUserRankingCache(userId);
     return this.getUserRanking(userId, { bypassCache: true });
