@@ -15,13 +15,15 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowRight,
+  GitBranch,
+  Award,
 } from 'lucide-react';
 import { RANKING_TIERS, RANK_UNIVERSE_LABELS } from '@pacelog/shared';
-import type { RankingTier, SportRankTrend } from '@pacelog/shared';
+import type { DomainProgressDTO, RankingTier, SportRankTrend } from '@pacelog/shared';
 import { Card } from '../../../components/ui/Card';
 import { RankArchetypeEmblem } from './RankArchetypeEmblem';
 import { TalentTreeView } from './TalentTreeView';
-import { ConvergenceTreeView } from './ConvergenceTreeView';
+import { DomainDetailSheet } from './DomainDetailSheet';
 import { useRankingSummary } from '../hooks/useRankingSummary';
 
 interface PowerBracketGroup {
@@ -198,18 +200,18 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
 };
 
 export const RankingTabView: React.FC = () => {
-  const { ranking, isLoading, error, refresh, updatePreferences } = useRankingSummary({
+  const { ranking, isLoading, error, refresh } = useRankingSummary({
     revalidateOnMount: true,
   });
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view');
-  const activeSubView =
-    viewParam === 'ladder' || viewParam === 'tree' ? viewParam : 'convergence';
+  const activeSubView: 'patamar' | 'tree' = viewParam === 'tree' ? 'tree' : 'patamar';
   const [showAllTiers, setShowAllTiers] = useState(false);
+  const [selectedDomain, setSelectedDomain] = useState<DomainProgressDTO | null>(null);
 
-  const handleSelectSubView = (view: 'convergence' | 'ladder' | 'tree') => {
+  const handleSelectSubView = (view: 'patamar' | 'tree') => {
     const next = new URLSearchParams(searchParams);
-    if (view === 'convergence') {
+    if (view === 'patamar') {
       next.delete('view');
     } else {
       next.set('view', view);
@@ -253,10 +255,15 @@ export const RankingTabView: React.FC = () => {
 
   if (!ranking) return null;
 
-  const { overall, bySport } = ranking;
+  const { overall, bySport, convergence } = ranking;
   const currentTier = overall.tier;
   const nextTier = overall.nextTier;
   const totalBaseForShare = Math.max(1, overall.points);
+  const talentPoints = overall.breakdown.talentPoints ?? 0;
+  const unifiedClassName = overall.routeName ?? convergence?.routeName ?? null;
+  const activeDomains = (convergence?.domains ?? []).filter(
+    (d) => d.xp > 0 || (d.isEnabled && (convergence?.domains.every((x) => x.xp === 0) ?? false))
+  );
 
   const pillars = [
     {
@@ -295,41 +302,44 @@ export const RankingTabView: React.FC = () => {
       color: '#C8FF47',
       icon: TrendingUp,
     },
+    ...(talentPoints > 0
+      ? [
+          {
+            key: 'talents',
+            label: 'Talentos',
+            hint: 'Bônus dos nós desbloqueados',
+            points: talentPoints,
+            sharePct:
+              overall.points > 0
+                ? Math.min(100, Math.round((talentPoints / totalBaseForShare) * 100))
+                : 0,
+            color: '#9B7BFF',
+            icon: Sparkles,
+          },
+        ]
+      : []),
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Seletor interno: Escada (Multiverso) | Árvore de Talentos */}
+      {/* Seletor interno unificado: Patamar | Talentos */}
       <div
-        className="grid grid-cols-3 gap-1 rounded-2xl bg-[#0E1520] border border-white/[0.06] p-1"
+        className="grid grid-cols-2 gap-1 rounded-2xl bg-[#0E1520] border border-white/[0.06] p-1"
         role="tablist"
         aria-label="Modo de visualização do Rank"
       >
         <button
           type="button"
           role="tab"
-          aria-selected={activeSubView === 'convergence'}
-          onClick={() => handleSelectSubView('convergence')}
-          className={`rounded-xl px-2 py-2 text-[10px] sm:text-xs font-sans font-semibold transition-all cursor-pointer ${
-            activeSubView === 'convergence'
+          aria-selected={activeSubView === 'patamar'}
+          onClick={() => handleSelectSubView('patamar')}
+          className={`rounded-xl px-3 py-2 text-xs font-sans font-semibold transition-all cursor-pointer ${
+            activeSubView === 'patamar'
               ? 'bg-[#1C2738] text-[#C8FF47]'
               : 'text-[#94A3B8] hover:text-[#F1F5F9]'
           }`}
         >
-          Convergência
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeSubView === 'ladder'}
-          onClick={() => handleSelectSubView('ladder')}
-          className={`rounded-xl px-3 py-2 text-xs font-sans font-semibold transition-all cursor-pointer ${
-            activeSubView === 'ladder'
-              ? 'bg-[#1C2738] text-[#F1F5F9]'
-              : 'text-[#94A3B8] hover:text-[#F1F5F9]'
-          }`}
-        >
-          Índice Geral
+          Patamar
         </button>
         <button
           type="button"
@@ -346,12 +356,7 @@ export const RankingTabView: React.FC = () => {
         </button>
       </div>
 
-      {activeSubView === 'convergence' ? (
-        <ConvergenceTreeView
-          convergence={ranking.convergence}
-          onSavePreferences={updatePreferences}
-        />
-      ) : activeSubView === 'tree' ? (
+      {activeSubView === 'tree' ? (
         <TalentTreeView />
       ) : (
         <>
@@ -402,6 +407,21 @@ export const RankingTabView: React.FC = () => {
               <h2 className="font-sans text-xl sm:text-2xl font-bold text-[#F1F5F9] leading-tight">
                 {currentTier.title}
               </h2>
+
+              {unifiedClassName && (
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF47] bg-[#151E2C] border border-white/[0.06] px-2.5 py-0.5 rounded-full">
+                    <GitBranch className="h-3 w-3 shrink-0" />
+                    {unifiedClassName}
+                  </span>
+                  {overall.equippedSynergyTitle && (
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1] bg-[#151E2C] border border-white/[0.06] px-2.5 py-0.5 rounded-full">
+                      <Award className="h-3 w-3 shrink-0 text-[#9B7BFF]" />
+                      {overall.equippedSynergyTitle.title}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <p className="font-sans text-xs text-[#94A3B8] leading-relaxed">
                 “{currentTier.tagline}”
@@ -472,7 +492,11 @@ export const RankingTabView: React.FC = () => {
         </div>
 
         {/* Breakdown rápido dos pilares */}
-        <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-white/[0.06]">
+        <div
+          className={`relative grid grid-cols-1 ${
+            pillars.length >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+          } gap-2.5 pt-3 border-t border-white/[0.06]`}
+        >
           {pillars.map((pillar) => {
             const Icon = pillar.icon;
             return (
@@ -504,15 +528,68 @@ export const RankingTabView: React.FC = () => {
           })}
         </div>
 
-        {/* CTA em destaque para a Tela de Auditoria (Parte 2) */}
+        {/* CTA em destaque para a Tela de Auditoria */}
         <Link
           to="/progress/rank/details"
           className="relative w-full py-3 px-4 rounded-xl bg-[#C8FF47] hover:bg-[#d4ff69] text-[#070B11] font-sans text-sm font-semibold flex items-center justify-between gap-2 transition-colors shadow-sm"
         >
-          <span>Ver o que me trouxe até aqui</span>
+          <span>Ver auditoria de pontos</span>
           <ArrowRight className="h-4 w-4 shrink-0" />
         </Link>
       </Card>
+
+      {/* ==========================================
+          2. MAESTRIA POR DOMÍNIO (GRID 2×2)
+      ========================================== */}
+      {activeDomains.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center justify-between px-0.5">
+            <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] font-semibold">
+              Maestria por Domínio
+            </h3>
+            <span className="font-mono text-[10px] text-[#64748B]">
+              Toque para detalhar
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {activeDomains.map((domain) => (
+              <button
+                key={domain.domain}
+                type="button"
+                onClick={() => setSelectedDomain(domain)}
+                className="p-3.5 rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] text-left flex flex-col gap-2 transition-colors cursor-pointer active:scale-[0.99]"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wider font-semibold text-[#94A3B8] truncate">
+                    {domain.name}
+                  </span>
+                  <span className="font-mono tabular-nums text-[10px] font-bold text-[#C8FF47] bg-[#151E2C] px-2 py-0.5 rounded-full shrink-0">
+                    Nv. {domain.level}
+                  </span>
+                </div>
+
+                <span className="font-sans text-xs font-bold text-[#F1F5F9] truncate">
+                  {domain.tierTitle}
+                </span>
+
+                <div className="flex flex-col gap-1">
+                  <div className="w-full h-1.5 rounded-full bg-[#151E2C] overflow-hidden">
+                    <div
+                      style={{ width: `${domain.progressPercent}%` }}
+                      className="h-full rounded-full bg-[#C8FF47] transition-all"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between font-mono tabular-nums text-[10px] text-[#64748B]">
+                    <span>{domain.xp.toLocaleString('pt-BR')} XP</span>
+                    <span>{domain.progressPercent}%</span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ==========================================
           2. SUB-RANKS POR ESPORTE (APENAS ATIVOS)
@@ -674,6 +751,8 @@ export const RankingTabView: React.FC = () => {
           )}
         </button>
       </section>
+
+      <DomainDetailSheet domain={selectedDomain} onClose={() => setSelectedDomain(null)} />
         </>
       )}
     </div>

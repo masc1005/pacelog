@@ -12,6 +12,7 @@ import {
   type TalentNodeProgressDTO,
   type TalentSportBranchDTO,
   type TalentTreeDTO,
+  type UnifiedAthleteClass,
   type WeekStart,
 } from '@pacelog/shared';
 import { formatDateInTimeZone, resolveValidTimeZone } from '../progress/streak.service.js';
@@ -28,6 +29,8 @@ export interface ComputeTalentTreeInput {
   readinessCount?: number;
   physiqueAssessmentsCount?: number;
   progressionBreakthroughsBySport?: Record<string, number>;
+  /** Classe/Build unificada calculada pelo motor principal de Ranking */
+  unifiedClass?: UnifiedAthleteClass;
 }
 
 export interface EvaluatedTalentMilestone {
@@ -532,7 +535,16 @@ export function computeTalentTreeWithAudit(
   );
 
   // 3. Camada C — Sinergias Ativas + Sinergias Históricas Arquivadas
-  const build = resolveAthleteBuild(activeSportKeys);
+  const baseBuild = resolveAthleteBuild(activeSportKeys);
+  const build = input.unifiedClass
+    ? {
+        ...baseBuild,
+        id: input.unifiedClass.id,
+        name: input.unifiedClass.name,
+        tagline: input.unifiedClass.tagline,
+        accentColor: input.unifiedClass.accentColor,
+      }
+    : baseBuild;
   const { synergies: activeSynergySpecs, capstone: capstoneSpec } =
     resolveSynergyCatalogForSports(activeSportKeys);
 
@@ -625,10 +637,23 @@ export function computeTalentTreeWithAudit(
     });
   }
 
+  const coreMaxLevels = coreNodes.length * TALENT_MAX_LEVEL;
+  const sportMaxLevels = activeBranches.length * 4 * TALENT_MAX_LEVEL;
+  const synergyMaxLevels =
+    synergyNodes.length * TALENT_MAX_LEVEL + (capstoneNode ? TALENT_MAX_LEVEL : 0);
+
   const tree: TalentTreeDTO = {
     build,
     totalTalentLevels,
     maxActiveTalentLevels,
+    pointsBreakdown: {
+      coreLevels,
+      coreMaxLevels,
+      sportLevels: activeSportLevels,
+      sportMaxLevels,
+      synergyLevels: synergyLevels + capstoneLevels,
+      synergyMaxLevels,
+    },
     totalTalentXp: allTimeRawTalentXp,
     archivedTalentXp,
     archivedBranchesCount,

@@ -51,6 +51,11 @@ function SummaryCard({ details }: { details: RankingDetails }) {
             NV {summary.level} / 25 · {RANK_UNIVERSE_LABELS[summary.universe]}
           </p>
           <h1 className="truncate text-xl font-bold text-white">{summary.title}</h1>
+          {summary.routeName && (
+            <p className="mt-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF47]">
+              Classe: {summary.routeName}
+            </p>
+          )}
           <p className="mt-0.5 text-xs text-slate-400">{summary.tagline}</p>
         </div>
       </div>
@@ -83,45 +88,33 @@ function ConvergenceSection({ details }: { details: RankingDetails }) {
   const convergence = details.convergence;
   if (!convergence) return null;
 
-  const activeDomains = convergence.domains.filter((domain) => domain.isEnabled);
+  const activeDomains = convergence.domains.filter((domain) => domain.xp > 0 || domain.isEnabled);
+  if (activeDomains.length === 0) return null;
+
   return (
     <section>
-      <SectionTitle>Rota de Convergência</SectionTitle>
+      <SectionTitle>Maestria por Domínio</SectionTitle>
       <div className="rounded-2xl border border-white/[0.06] bg-[#0E1520] p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
-              {convergence.routeName} · {convergence.eraName}
-            </p>
-            <h2 className="mt-1 truncate text-lg font-bold" style={{ color: convergence.accentColor }}>
-              {convergence.classTitle}
-            </h2>
-          </div>
-          <span className="shrink-0 font-mono text-xs font-bold text-white">
-            Nv. {convergence.level} / {convergence.maxLevel}
-          </span>
-        </div>
-        <ProgressBar percent={convergence.progressPercent} color={convergence.accentColor} />
-        {convergence.balanceNotice && (
-          <p className="mt-2 text-xs text-amber-300">{convergence.balanceNotice}</p>
-        )}
-        {activeDomains.length > 0 && (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {activeDomains.map((domain) => (
-              <div key={domain.domain} className="rounded-xl bg-[#151E2C] px-3 py-2">
-                <p className="font-mono text-[9px] uppercase text-slate-400">{domain.name}</p>
-                <p className="mt-0.5 truncate text-xs font-semibold" style={{ color: domain.accentColor }}>
-                  Nv. {domain.level} · {domain.tierTitle}
-                </p>
+        <div className="grid grid-cols-2 gap-2">
+          {activeDomains.map((domain) => (
+            <div key={domain.domain} className="rounded-xl bg-[#151E2C] px-3 py-2.5">
+              <div className="flex items-center justify-between gap-1">
+                <p className="font-mono text-[9px] uppercase text-slate-400 truncate">{domain.name}</p>
+                <span className="font-mono text-[10px] font-bold text-[#C8FF47]">
+                  Nv. {domain.level}
+                </span>
               </div>
-            ))}
-          </div>
-        )}
+              <p className="mt-0.5 truncate text-xs font-semibold text-white">
+                {domain.tierTitle}
+              </p>
+            </div>
+          ))}
+        </div>
         <Link
           to="/progress?tab=rank"
           className="mt-3 inline-flex text-xs font-semibold text-[#C8FF47]"
         >
-          Ver todos os domínios e títulos
+          Voltar para Patamar
         </Link>
       </div>
     </section>

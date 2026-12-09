@@ -8,6 +8,7 @@ import {
   resolveSportDomain,
   resolveSportTierByPoints,
   resolveTierByPoints,
+  resolveUnifiedAthleteClass,
   type AthleticDomainId,
   type ConvergenceStateDTO,
   type RankingDetails,
@@ -1001,11 +1002,19 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
       a.sportName.localeCompare(b.sportName)
   );
 
+  const activeSportKeys = Array.from(activeSportsMap.keys()).filter((k): k is SportKey =>
+    (SPORT_KEYS as readonly string[]).includes(k)
+  );
+  const unifiedClass = resolveUnifiedAthleteClass({
+    convergence,
+    activeSports: activeSportKeys,
+  });
+
   const summary: RankingSummary = {
     overall: {
       points: totalOverallPoints,
       maxLevel: convergence.maxLevel,
-      routeName: convergence.routeName,
+      routeName: unifiedClass.name,
       equippedSynergyTitle: convergence.equippedSynergyTitle,
       tier: overallTierInfo.tier,
       nextTier: overallTierInfo.nextTier,
@@ -1507,11 +1516,20 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     };
   }
 
+  const detailsActiveSports = (input.userSports ?? [])
+    .filter((us) => us.isActive)
+    .map((us) => us.sportKey)
+    .filter((k): k is SportKey => (SPORT_KEYS as readonly string[]).includes(k));
+  const unifiedDetailsClass = resolveUnifiedAthleteClass({
+    convergence,
+    activeSports: detailsActiveSports,
+  });
+
   const details: RankingDetails = {
     summary: {
       level: overallTierInfo.tier.level,
       maxLevel: convergence.maxLevel,
-      routeName: convergence.routeName,
+      routeName: unifiedDetailsClass.name,
       equippedSynergyTitle: convergence.equippedSynergyTitle,
       title: overallTierInfo.tier.title,
       universe: overallTierInfo.tier.universe,
@@ -1818,6 +1836,21 @@ export class RankingService {
       breakthroughsBySport[cyc.sportKey] = (breakthroughsBySport[cyc.sportKey] ?? 0) + 1;
     }
 
+    const convergence = buildConvergenceFromNormalized(normalizedSessions, input, {
+      tz,
+      weekStart,
+      streakGraceDays,
+      referenceDate: new Date(),
+    });
+    const activeSportKeys = (input.userSports ?? [])
+      .filter((us) => us.isActive)
+      .map((us) => us.sportKey)
+      .filter((k): k is SportKey => (SPORT_KEYS as readonly string[]).includes(k));
+    const unifiedClass = resolveUnifiedAthleteClass({
+      convergence,
+      activeSports: activeSportKeys,
+    });
+
     const { tree } = computeTalentTreeWithAudit({
       sessions: input.sessions,
       userSports: input.userSports,
@@ -1826,6 +1859,7 @@ export class RankingService {
       readinessCount: input.readinessCount,
       physiqueAssessmentsCount: input.physiqueAssessmentsCount,
       progressionBreakthroughsBySport: breakthroughsBySport,
+      unifiedClass,
     });
 
     await cache.set(cacheKey, JSON.stringify(tree), { ex: RANKING_CACHE_TTL_SECONDS });
