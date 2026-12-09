@@ -219,10 +219,7 @@ export const TalentTreeView: React.FC<TalentTreeViewProps> = ({
   externalTree,
   compactHeader = false,
 }) => {
-  const hook = useTalentTree({
-    enabled: externalTree === undefined,
-    revalidateOnMount: externalTree === undefined,
-  });
+  const hook = useTalentTree();
 
   const tree = externalTree !== undefined ? externalTree : hook.talentTree;
   const isLoading = externalTree !== undefined ? false : hook.isLoading;
