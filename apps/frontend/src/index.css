@@ -284,11 +284,29 @@ select option:checked {
   padding-bottom: max(0.875rem, env(safe-area-inset-bottom, 0px));
 }
 
+/* Blindagem iOS Safari: impede inputs nativos de data/hora de estourar o card pai */
+input[type='datetime-local'],
+input[type='date'],
+input[type='time'] {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+}
+
 /* Evita o zoom automático do iOS Safari ao focar campos de texto (< 16px dispara zoom). */
 @media (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='button']):not([type='submit']),
   textarea,
   select {
     font-size: 16px !important;
+  }
+
+  input[type='datetime-local'],
+  input[type='date'],
+  input[type='time'] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 }

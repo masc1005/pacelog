@@ -36,7 +36,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const inputType = isPassword ? (showPassword ? 'text' : 'password') : type;
 
     return (
-      <div className="w-full flex flex-col gap-1.5 text-left font-sans">
+      <div className="w-full min-w-0 flex flex-col gap-1.5 text-left font-sans">
         {label && (
           <label
             htmlFor={inputId}
@@ -52,7 +52,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           </label>
         )}
 
-        <div className="relative flex items-center">
+        <div className="relative flex items-center min-w-0 w-full">
           {leftIcon && (
             <div
               className={clsx(
@@ -72,8 +72,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className={twMerge(
               clsx(
                 variant === 'precision'
-                  ? 'input-precision w-full h-11 text-sm text-[#F1F5F9] placeholder-[#64748B]'
-                  : 'w-full h-11 bg-[#151E2C] text-[#F1F5F9] placeholder-[#64748B] rounded-xl px-3.5 py-2.5 text-sm border border-white/[0.06] focus:outline-none focus:border-[#C8FF47]/60 focus:bg-[#1C2738]',
+                  ? 'input-precision w-full min-w-0 max-w-full box-border h-11 text-sm text-[#F1F5F9] placeholder-[#64748B]'
+                  : 'w-full min-w-0 max-w-full box-border h-11 bg-[#151E2C] text-[#F1F5F9] placeholder-[#64748B] rounded-xl px-3.5 py-2.5 text-sm border border-white/[0.06] focus:outline-none focus:border-[#C8FF47]/60 focus:bg-[#1C2738]',
                 leftIcon && 'pl-10',
                 isPassword && 'pr-10',
                 error && 'error border-[#FF6B4A]',

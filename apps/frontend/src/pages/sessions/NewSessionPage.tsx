@@ -267,6 +267,7 @@ export const NewSessionPage: React.FC = () => {
                   type="datetime-local"
                   value={startedAt}
                   onChange={e => setStartedAt(e.target.value)}
+                  className="w-full min-w-0 max-w-full box-border"
                 />
                 <Input
                   label="Duração (minutos)"

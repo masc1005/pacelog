@@ -283,12 +283,12 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
               Alterar Data e Hora do Treino
             </span>
-            <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+            <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center min-w-0 overflow-hidden">
               <input
                 type="datetime-local"
                 value={editStartedAt}
                 onChange={(e) => setEditStartedAt(e.target.value)}
-                className="flex-1 bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm rounded-[4px] px-3 py-2 outline-none"
+                className="w-full min-w-0 max-w-full box-border flex-1 bg-[#151E2C] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-mono text-sm rounded-[4px] px-3 py-2 outline-none"
               />
               <div className="flex gap-2">
                 <Button
