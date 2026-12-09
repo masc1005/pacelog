@@ -9,6 +9,8 @@ import type {
 } from './convergence.catalog.js';
 import type {
   ActiveBossGateDTO,
+  BossGateKeyStatus,
+  BossStatus,
   DefeatedBossSummaryDTO,
 } from './boss-gate.types.js';
 
@@ -156,6 +158,8 @@ export interface OverallRankingDTO {
   inactivityShieldDaysLeft: number;
   isPromotionLocked?: boolean;
   bankedXp?: number;
+  bossStatus?: BossStatus;
+  gateStatus?: BossGateKeyStatus;
   activeBoss?: ActiveBossGateDTO | null;
 }
 
@@ -174,7 +178,11 @@ export interface RankingSummary {
   overall: OverallRankingDTO;
   bySport: SportRankingItemDTO[];
   convergence?: ConvergenceStateDTO;
+  bossStatus?: BossStatus;
+  gateStatus?: BossGateKeyStatus;
   activeBoss?: ActiveBossGateDTO | null;
+  currentLevelDefeatedBoss?: DefeatedBossSummaryDTO | null;
+  pendingSpawnReason?: string | null;
   bankedXp?: number;
   recentDefeatedBoss?: DefeatedBossSummaryDTO | null;
 }
@@ -196,6 +204,8 @@ export interface RankingDetailsSummary {
   inactivityShieldDaysLeft: number;
   isPromotionLocked?: boolean;
   bankedXp?: number;
+  bossStatus?: BossStatus;
+  gateStatus?: BossGateKeyStatus;
 }
 
 export interface RankingPillarBreakdownItem {
@@ -274,7 +284,11 @@ export interface RankingDetails {
   unlockedMilestones: RankingUnlockedMilestone[];
   nextTierPlan: RankingNextTierPlan;
   convergence?: ConvergenceStateDTO;
+  bossStatus?: BossStatus;
+  gateStatus?: BossGateKeyStatus;
   activeBoss?: ActiveBossGateDTO | null;
+  currentLevelDefeatedBoss?: DefeatedBossSummaryDTO | null;
+  pendingSpawnReason?: string | null;
   bankedXp?: number;
   defeatedBosses?: DefeatedBossSummaryDTO[];
 }

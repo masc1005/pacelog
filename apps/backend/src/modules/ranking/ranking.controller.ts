@@ -41,6 +41,15 @@ export class RankingController {
     }
   }
 
+  async spawnBoss(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const summary = await rankingService.spawnBossGate(req.userId!);
+      res.status(200).json(summary);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async rerollBoss(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const summary = await rankingService.rerollBossGate(req.userId!);

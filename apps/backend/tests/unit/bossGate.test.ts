@@ -7,6 +7,7 @@ import {
   type BossConditionDTO,
 } from '@pacelog/shared';
 import {
+  BossAISpawnUnavailableError,
   buildModerateInjuryTacticalNote,
   buildSportConditionOptions,
   drawActiveSportsForBoss,
@@ -23,7 +24,7 @@ import {
 const NOW = new Date('2026-12-08T18:00:00.000Z');
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP', () => {
+describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano no HP', () => {
   it('sorteia estritamente entre atividades ativas (incluindo customizadas) e aplica anti-repetição', () => {
     const userSports: ActiveSportCandidate[] = [
       { sportKey: 'strength', displayName: 'Musculação', isActive: true },
@@ -33,7 +34,6 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
       { sportKey: 'swimming', displayName: 'Natação', isActive: false },
     ];
 
-    // 40 execuções determinísticas varrendo [0, 1): nunca pode sortear esportes inativos
     const counts: Record<string, number> = {};
     for (let i = 0; i < 40; i++) {
       const r = i / 40;
@@ -49,7 +49,6 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
       counts[drawn[0].sportKey] = (counts[drawn[0].sportKey] ?? 0) + 1;
     }
 
-    // Peso reduzido (0.15x) em 'strength' faz 'boxing' e 'crossfit_custom' vencerem com folga
     expect(counts.boxing ?? 0).toBeGreaterThan(counts.strength ?? 0);
     expect(counts.crossfit_custom ?? 0).toBeGreaterThan(counts.strength ?? 0);
   });
@@ -83,32 +82,124 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
     expect(note).toContain('4/10');
   });
 
-  it('calibra baseline segura quando a atividade ativa sorteada ainda tem 0 sessões', async () => {
+  it('não utiliza fallback determinístico: lança BossAISpawnUnavailableError (PENDING_SPAWN) quando a IA está indisponível', async () => {
     const lockedTier = RANKING_TIERS[0]; // NV 1
     const targetTier = RANKING_TIERS[1]; // NV 2
-    const userSports: ActiveSportCandidate[] = [
-      { sportKey: 'running', displayName: 'Corrida', isActive: true },
-    ];
 
-    const spec = await generateBossGateChallenge({
-      lockedTier,
-      targetTier,
-      userSports,
-      sessions: [],
-      allowAI: false,
-      rng: () => 0.2,
-    });
-
-    expect(spec.drawnSports).toEqual(['running']);
-    expect(spec.conditions.length).toBeGreaterThanOrEqual(1);
-    expect(spec.conditions[0].targetValue).toBeGreaterThan(0);
-    expect(spec.conditions[0].targetValue).toBeLessThanOrEqual(10);
+    await expect(
+      generateBossGateChallenge({
+        lockedTier,
+        targetTier,
+        userSports: [{ sportKey: 'running', displayName: 'Corrida', isActive: true }],
+        sessions: [],
+        aiClientOverride: null,
+        allowAI: false,
+      })
+    ).rejects.toThrow(BossAISpawnUnavailableError);
   });
 
-  it('escala dificuldade da Era 1 até a Era 5 respeitando trava fisiológica de +20% em sessão única e guardrail pós-IA', async () => {
-    const era1 = resolveBossDifficultyProfile(3, 25);
-    const era3 = resolveBossDifficultyProfile(13, 25);
-    const era5 = resolveBossDifficultyProfile(25, 25);
+  it('executa 1 retry corretivo automático na IA quando a 1ª resposta falha validação e aplica clamp numérico no guardrail', async () => {
+    const lockedTier = RANKING_TIERS[5]; // NV 6 • Aspirante do Santuário (saint_seiya)
+    const targetTier = RANKING_TIERS[6]; // NV 7
+
+    const generateContent = vi
+      .fn()
+      // Tentativa 1: retorna esporte não sorteado ('swimming') -> deve disparar retry corretivo
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          sourceTierLevel: lockedTier.level,
+          sourceUniverse: lockedTier.universe,
+          bossName: 'Boss Inválido',
+          bossTitle: 'Provação Inválida',
+          drawnSports: ['boxing'],
+          lore: 'Lore de teste inválida.',
+          tacticalTip: 'Dica tática de teste.',
+          conditions: [
+            {
+              id: 'cond_rogue',
+              type: 'SWIMMING_DISTANCE_M',
+              sportSlug: 'swimming',
+              label: 'Nadar 3000m',
+              targetValue: 3000,
+              unit: 'm',
+              mode: 'single_session',
+            },
+          ],
+        }),
+      })
+      // Tentativa 2 (retry corretivo): esporte correto + target absurdo (99999) que deve sofrer clamp
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          sourceTierLevel: lockedTier.level,
+          sourceUniverse: lockedTier.universe,
+          bossName: 'Mestre Marin — Prova da Urna de Bronze',
+          bossTitle: 'Provação de Aspirante do Santuário • Rumo a Nv. 7',
+          difficultyBadge: 'DIFÍCIL • ERA 2',
+          drawnSports: ['boxing'],
+          lore: 'O Santuário exige ritmo sob pressão real antes de liberar a próxima casa.',
+          tacticalTip: 'Sustente o ritmo nos rounds finais mantendo a guarda alta.',
+          conditions: [
+            {
+              id: 'cond_boxing_rounds',
+              type: 'BOXING_ROUNDS_SINGLE_SESSION',
+              sportSlug: 'boxing',
+              label: 'Fechar 99999 rounds impossíveis',
+              targetValue: 99999,
+              minRpe: 7.5,
+              unit: 'rounds',
+              mode: 'single_session',
+            },
+          ],
+        }),
+      });
+
+    const fakeAiClient = {
+      models: { generateContent },
+    } as unknown as GoogleGenAI;
+
+    const generated = await generateBossGateChallenge({
+      lockedTier,
+      targetTier,
+      userSports: [{ sportKey: 'boxing', displayName: 'Boxe', isActive: true }],
+      sessions: [
+        {
+          id: 'bx1',
+          sportKey: 'boxing',
+          startedAt: new Date(NOW.getTime() - 2 * MS_PER_DAY),
+          durationSeconds: 3000,
+          rpe: 8,
+          metrics: { roundsCount: 10 },
+        },
+      ],
+      rankingContext: {
+        athleteClassName: 'Combate Híbrido',
+        pillarsSummary: { consistencyPoints: 400, volumePoints: 1000, progressionPoints: 150 },
+        sportSubRanks: [
+          { sportSlug: 'boxing', sportName: 'Boxe', level: 4, title: 'Lutador', sessionsCount: 12 },
+        ],
+      },
+      aiClientOverride: fakeAiClient,
+      allowAI: true,
+      rng: () => 0.1,
+    });
+
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(generated.sourceTierLevel).toBe(lockedTier.level);
+    expect(generated.sourceUniverse).toBe(lockedTier.universe);
+    expect(generated.bossName).toBe('Mestre Marin — Prova da Urna de Bronze');
+    expect(generated.conditions.every((c) => c.sportSlug === 'boxing')).toBe(true);
+    expect(generated.conditions[0].targetValue).toBeLessThanOrEqual(
+      generated.conditions[0].maxAllowedTarget
+    );
+    expect(generated.conditions[0].targetValue).toBeGreaterThanOrEqual(
+      generated.conditions[0].minAllowedTarget
+    );
+  });
+
+  it('escala dificuldade da Era 1 até a Era 5 respeitando trava fisiológica de +20% em sessão única', () => {
+    const era1 = resolveBossDifficultyProfile(2, 25);
+    const era3 = resolveBossDifficultyProfile(12, 25);
+    const era5 = resolveBossDifficultyProfile(24, 25);
 
     expect(era1.era).toBe(1);
     expect(era3.era).toBe(3);
@@ -117,8 +208,6 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
     expect(era5.overloadMaxMultiplier).toBeGreaterThan(era1.overloadMaxMultiplier);
     expect(era5.minRpeGate).toBeGreaterThanOrEqual(era1.minRpeGate);
 
-    // Trava fisiológica de +20% para metas single_session mesmo na Era 5
-    const baselineVol = 5000;
     const strengthSessions: BossCalibrationSessionItem[] = [
       {
         id: 's1',
@@ -126,7 +215,7 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
         startedAt: new Date(NOW.getTime() - 3 * MS_PER_DAY),
         durationSeconds: 3600,
         rpe: 8,
-        metrics: { totalVolumeKg: baselineVol, completedSets: 18 },
+        metrics: { totalVolumeKg: 5000, completedSets: 18 },
       },
     ];
     const era5Options = buildSportConditionOptions({
@@ -139,74 +228,9 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
     expect(singleSessionOpt!.maxAllowedTarget).toBeLessThanOrEqual(
       Math.ceil(singleSessionOpt!.baselineValue * SINGLE_SESSION_OVERLOAD_CAP) + 1
     );
-
-    // Guardrail pós-IA: clampa targetValue absurdo (99999) e rejeita esporte não sorteado ('swimming')
-    const fakeAiClient = {
-      models: {
-        generateContent: vi.fn().mockResolvedValue({
-          text: JSON.stringify({
-            bossName: 'Kurogane, o Sentinela do Ritmo',
-            bossTitle: 'Guardião do Patamar Nv. 7 • Chunin',
-            difficultyBadge: 'DIFÍCIL • ERA 2',
-            drawnSports: ['boxing'],
-            lore: 'Sustente o ritmo sob pressão.',
-            tacticalTip: 'Mantenha a guarda alta e controle a respiração.',
-            conditions: [
-              {
-                id: 'cond_boxing_rounds',
-                type: 'BOXING_ROUNDS_SINGLE_SESSION',
-                sportSlug: 'boxing',
-                label: 'Fazer 99999 rounds impossíveis',
-                targetValue: 99999,
-                minRpe: 7.5,
-                unit: 'rounds',
-                mode: 'single_session',
-              },
-              {
-                id: 'cond_rogue_sport',
-                type: 'SWIMMING_DISTANCE_M',
-                sportSlug: 'swimming',
-                label: 'Nadar 5000m',
-                targetValue: 5000,
-                unit: 'm',
-                mode: 'single_session',
-              },
-            ],
-          }),
-        }),
-      },
-    } as unknown as GoogleGenAI;
-
-    const guarded = await generateBossGateChallenge({
-      lockedTier: RANKING_TIERS[5], // NV 6
-      targetTier: RANKING_TIERS[6], // NV 7
-      userSports: [{ sportKey: 'boxing', displayName: 'Boxe', isActive: true }],
-      sessions: [
-        {
-          id: 'bx1',
-          sportKey: 'boxing',
-          startedAt: new Date(NOW.getTime() - 2 * MS_PER_DAY),
-          durationSeconds: 3000,
-          rpe: 8,
-          metrics: { roundsCount: 10 },
-        },
-      ],
-      aiClientOverride: fakeAiClient,
-      allowAI: true,
-      rng: () => 0.1,
-    });
-
-    expect(guarded.bossName).toBe('Kurogane, o Sentinela do Ritmo');
-    expect(guarded.conditions.every((c) => c.sportSlug === 'boxing')).toBe(true);
-    expect(guarded.conditions[0].targetValue).toBeLessThanOrEqual(
-      guarded.conditions[0].maxAllowedTarget ?? 15
-    );
-    expect(guarded.conditions[0].targetValue).toBeGreaterThanOrEqual(
-      guarded.conditions[0].minAllowedTarget ?? 10
-    );
   });
 
-  it('causa dano progressivo no HP, zera HP ao bater condições pós-spawn e aplica regras de Reroll', () => {
+  it('causa dano progressivo no HP, zera HP pós-spawn e aplica regras de Reroll (inactive_sport, injury_conflict, cooldown)', () => {
     const spawnedAt = new Date(NOW.getTime() - 2 * MS_PER_DAY);
 
     const conditions: BossConditionDTO[] = [
@@ -228,7 +252,6 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
       },
     ];
 
-    // Sessão antes do spawn ou com RPE abaixo de 7.5 NÃO causa dano
     const ignoredEval = evaluateBossConditionsAgainstSessions({
       conditions,
       windowDays: 7,
@@ -256,7 +279,6 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
     expect(ignoredEval.hpRemainingPercent).toBe(100);
     expect(ignoredEval.isDefeated).toBe(false);
 
-    // 1 sessão válida com 10 rounds -> 50% de dano (HP 50%)
     const partialEval = evaluateBossConditionsAgainstSessions({
       conditions,
       windowDays: 7,
@@ -276,7 +298,6 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
     expect(partialEval.hpRemainingPercent).toBe(50);
     expect(partialEval.isDefeated).toBe(false);
 
-    // 2ª sessão válida com 12 rounds -> total 22/20 -> HP 0% e Vitória!
     const knockoutEval = evaluateBossConditionsAgainstSessions({
       conditions,
       windowDays: 7,
@@ -305,9 +326,10 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
     expect(knockoutEval.isDefeated).toBe(true);
     expect(knockoutEval.decisiveSessionIds).toEqual(['bx-hit-1', 'bx-hit-2']);
 
-    // Reroll: em cooldown após 2 dias sem lesão
+    // Reroll em cooldown após 2 dias sem lesão e com esporte ativo
     const cooldownRes = resolveRerollEligibility({
       drawnSports: ['running'],
+      activeSportKeys: ['running', 'boxing'],
       injuries: [],
       lastRerolledAt: new Date(NOW.getTime() - 2 * MS_PER_DAY),
       now: NOW,
@@ -315,9 +337,21 @@ describe('Boss Gate Guardians — Sorteio, Calibração, Guardrail e Dano no HP'
     expect(cooldownRes.canReroll).toBe(false);
     expect(cooldownRes.rerollReason).toBe('cooldown');
 
-    // Reroll: mesmo em cooldown, lesão conflitante (>= 5/10) libera adaptação gratuita imediata
+    // Reroll gratuito imediato quando o usuário desativa o esporte sorteado ('inactive_sport')
+    const inactiveSportRes = resolveRerollEligibility({
+      drawnSports: ['running'],
+      activeSportKeys: ['boxing', 'strength'],
+      injuries: [],
+      lastRerolledAt: new Date(NOW.getTime() - 2 * MS_PER_DAY),
+      now: NOW,
+    });
+    expect(inactiveSportRes.canReroll).toBe(true);
+    expect(inactiveSportRes.rerollReason).toBe('inactive_sport');
+
+    // Reroll gratuito imediato quando há lesão conflitante ('injury_conflict')
     const injuryFreeRes = resolveRerollEligibility({
       drawnSports: ['running'],
+      activeSportKeys: ['running', 'boxing'],
       injuries: [{ region: 'joelho', severity: 6, status: 'active' }],
       lastRerolledAt: new Date(NOW.getTime() - 2 * MS_PER_DAY),
       now: NOW,

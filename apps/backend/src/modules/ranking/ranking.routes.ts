@@ -17,6 +17,12 @@ const rankingRefreshLimiter = createUserRateLimit({
   onlyWhen: (req) => req.query.refresh === 'true',
 });
 
+const bossSpawnLimiter = createUserRateLimit({
+  scope: 'ai:boss-spawn',
+  maxRequests: 15,
+  windowSeconds: 60 * 60,
+});
+
 const bossRerollLimiter = createUserRateLimit({
   scope: 'ai:boss-reroll',
   maxRequests: 10,
@@ -39,6 +45,9 @@ rankingRoutes.get('/talent-tree', (req, res, next) =>
 );
 rankingRoutes.patch('/preferences', validate(updateConvergencePreferencesSchema), (req, res, next) =>
   rankingController.updatePreferences(req, res, next)
+);
+rankingRoutes.post('/boss/spawn', bossSpawnLimiter, (req, res, next) =>
+  rankingController.spawnBoss(req, res, next)
 );
 rankingRoutes.post(
   '/boss/reroll',

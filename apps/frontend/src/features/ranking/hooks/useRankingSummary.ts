@@ -72,6 +72,7 @@ async function fetchRanking(forceRefresh = false): Promise<RankingSummary | null
             bossTitle: summary.recentDefeatedBoss.bossTitle,
             difficultyBadge: summary.recentDefeatedBoss.difficultyBadge,
             drawnSportNames: summary.recentDefeatedBoss.drawnSportNames,
+            promoted: summary.overall.tier.level >= summary.recentDefeatedBoss.targetLevel,
             previousLevel: prevTier.level,
             previousTitle: prevTier.title,
             newLevel: newTier.level,
@@ -176,6 +177,18 @@ export function useRankingSummary(options?: { revalidateOnMount?: boolean }) {
     []
   );
 
+  const spawnBoss = useCallback(async () => {
+    const summary = await rankingApi.spawnBoss();
+    invalidateFrontendRankingDetailsCache();
+    setShared({
+      data: summary,
+      isLoading: false,
+      error: null,
+      fetchedAt: Date.now(),
+    });
+    return summary;
+  }, []);
+
   const rerollBoss = useCallback(async (input: RerollBossInput = {}) => {
     const summary = await rankingApi.rerollBoss(input);
     invalidateFrontendRankingDetailsCache();
@@ -194,6 +207,7 @@ export function useRankingSummary(options?: { revalidateOnMount?: boolean }) {
     error: state.error,
     refresh,
     updatePreferences,
+    spawnBoss,
     rerollBoss,
   };
 }

@@ -42,8 +42,20 @@ export type BossDifficultyTier = (typeof BOSS_DIFFICULTY_TIERS)[number];
 export const BOSS_GATE_STATUSES = ['ACTIVE', 'DEFEATED', 'REROLLED'] as const;
 export type BossGateStatus = (typeof BOSS_GATE_STATUSES)[number];
 
+export const BOSS_STATUSES = ['ACTIVE', 'DEFEATED', 'PENDING_SPAWN', 'NONE'] as const;
+export type BossStatus = (typeof BOSS_STATUSES)[number];
+
+export const BOSS_GATE_KEY_STATUSES = [
+  'IN_PROGRESS',
+  'GATE_OPEN',
+  'GATE_LOCKED',
+  'MAX_LEVEL',
+] as const;
+export type BossGateKeyStatus = (typeof BOSS_GATE_KEY_STATUSES)[number];
+
 export const BOSS_REROLL_REASONS = [
   'injury_conflict',
+  'inactive_sport',
   'weekly_tactical',
   'cooldown',
 ] as const;
@@ -86,6 +98,10 @@ export interface BossConditionDTO {
 export interface ActiveBossGateDTO {
   id: string;
   status: 'ACTIVE';
+  /** Patamar atual do atleta que gerou a identidade/tema deste Guardião */
+  sourceTierLevel: number;
+  sourceTierTitle: string;
+  sourceUniverse: RankUniverse;
   lockedLevel: number;
   targetLevel: number;
   targetTierTitle: string;
@@ -115,6 +131,9 @@ export interface ActiveBossGateDTO {
 
 export interface DefeatedBossSummaryDTO {
   id: string;
+  sourceTierLevel: number;
+  sourceTierTitle: string;
+  sourceUniverse: RankUniverse;
   lockedLevel: number;
   targetLevel: number;
   targetTierTitle: string;
@@ -137,6 +156,8 @@ export interface BossDefeatedEventDTO {
   bossTitle: string;
   difficultyBadge: string;
   drawnSportNames: string[];
+  /** true se o XP já estava em 100% e promoveu imediatamente; false se apenas abriu o portão */
+  promoted: boolean;
   previousLevel: number;
   previousTitle: string;
   newLevel: number;

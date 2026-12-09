@@ -400,7 +400,17 @@ export function RankDetailsPage() {
       ) : details ? (
         <>
           <SummaryCard details={details} />
-          {details.activeBoss && <BossGateCard boss={details.activeBoss} />}
+          {(details.activeBoss ||
+            details.bossStatus === 'DEFEATED' ||
+            details.bossStatus === 'PENDING_SPAWN') && (
+            <BossGateCard
+              boss={details.activeBoss ?? null}
+              bossStatus={details.bossStatus ?? (details.activeBoss ? 'ACTIVE' : undefined)}
+              currentLevelDefeatedBoss={details.currentLevelDefeatedBoss ?? null}
+              pendingSpawnReason={details.pendingSpawnReason ?? null}
+              isPromotionLocked={Boolean(details.summary.isPromotionLocked)}
+            />
+          )}
           <ConvergenceSection details={details} />
           <PillarsSection details={details} />
           <HighlightsSection details={details} />

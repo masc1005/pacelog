@@ -6,7 +6,6 @@ import {
   SINGLE_SESSION_OVERLOAD_CAP,
   doesSportConflictWithSevereInjury,
   getSafeZeroSessionBaseline,
-  pickDeterministicBossArchetype,
   resolveBossDifficultyProfile,
   type BossConditionDTO,
   type BossConditionMode,
@@ -730,8 +729,39 @@ function optionToConditionDTO(
   };
 }
 
+export class BossAISpawnUnavailableError extends Error {
+  public readonly reason: string;
+
+  constructor(reason: string, message?: string) {
+    super(message || 'Guardião aguardando invocação pela IA.');
+    this.name = 'BossAISpawnUnavailableError';
+    this.reason = reason;
+  }
+}
+
+export interface BossRankingContextInput {
+  athleteClassName?: string | null;
+  athleteClassTagline?: string | null;
+  pillarsSummary?: {
+    consistencyPoints: number;
+    volumePoints: number;
+    progressionPoints: number;
+    talentPoints?: number;
+  };
+  sportSubRanks?: readonly {
+    sportSlug: string;
+    sportName: string;
+    level: number;
+    title: string;
+    sessionsCount: number;
+  }[];
+}
+
 export interface GeneratedBossSpec {
   id: string;
+  sourceTierLevel: number;
+  sourceTierTitle: string;
+  sourceUniverse: RankingTier['universe'];
   lockedLevel: number;
   targetLevel: number;
   targetTierTitle: string;
@@ -753,8 +783,9 @@ export interface GeneratedBossSpec {
 }
 
 /**
- * 3. Invoca o Guardião de Patamar combinando calibração determinística + criatividade da IA
- *    + Guardrail rígido pós-IA (clamp numérico e validação de esportes) + Fallback local instantâneo.
+ * 3. Invoca o Guardião de Patamar 100% pela IA (Gemini), personalizado pelo patamar ATUAL (`lockedTier`),
+ *    com guardrail rígido pós-IA, 1 retry corretivo automático em falha de JSON/Zod
+ *    e ZERO fallback determinístico (lança `BossAISpawnUnavailableError` para estado `PENDING_SPAWN`).
  */
 export async function generateBossGateChallenge(params: {
   lockedTier: RankingTier;
@@ -764,6 +795,7 @@ export async function generateBossGateChallenge(params: {
   sessions: readonly BossCalibrationSessionItem[];
   injuries?: readonly BossInjuryContextItem[];
   lastDrawnSports?: readonly string[];
+  rankingContext?: BossRankingContextInput;
   rng?: () => number;
   aiClientOverride?: GoogleGenAI | null;
   allowAI?: boolean;
@@ -776,12 +808,13 @@ export async function generateBossGateChallenge(params: {
     sessions,
     injuries = [],
     lastDrawnSports = [],
+    rankingContext,
     rng = Math.random,
     aiClientOverride,
     allowAI = env.NODE_ENV !== 'test',
   } = params;
 
-  const profile = resolveBossDifficultyProfile(targetTier.level, maxLadderLevel);
+  const profile = resolveBossDifficultyProfile(lockedTier.level, maxLadderLevel);
   const { drawn, hadSevereFallback } = drawActiveSportsForBoss({
     userSports,
     injuries,
@@ -793,7 +826,7 @@ export async function generateBossGateChallenge(params: {
   const drawnSlugs = drawn.map((d) => d.sportKey);
   const drawnNames = drawn.map((d) => d.displayName);
 
-  // Monta o cardápio fechado por esporte sorteado
+  // Monta o cardápio fechado de condições verificáveis por esporte sorteado
   const optionsBySport = new Map<string, CalibratedConditionOption[]>();
   for (const sp of drawn) {
     optionsBySport.set(
@@ -807,7 +840,7 @@ export async function generateBossGateChallenge(params: {
     );
   }
 
-  // Seleciona as condições determinísticas padrão (1 a 3 conforme Era / Virada de Era)
+  // Seleciona 1 a 3 condições calibradas conforme a Era atual / Virada de Era
   const selectedOptions: CalibratedConditionOption[] = [];
   for (const sp of drawn) {
     const opts = optionsBySport.get(sp.sportKey) ?? [];
@@ -824,78 +857,73 @@ export async function generateBossGateChallenge(params: {
     }
   }
 
-  const archetype = pickDeterministicBossArchetype(targetTier.universe, targetTier.level);
-  const injuryNote = buildModerateInjuryTacticalNote(injuries, drawnNames);
-  const fallbackTacticalTip =
-    injuryNote ??
-    (profile.windowDays
-      ? `Distribua o esforço ao longo de ${profile.windowDays} dias em ${drawnNames.join(' e ')}, garantindo sono e hidratação entre as sessões fortes.`
-      : `Entre aquecido, controle o ritmo na primeira metade e sustente RPE >= ${profile.minRpeGate} para quebrar a guarda do Boss.`);
-
-  const deterministicSpec: GeneratedBossSpec = {
-    id: `boss_lv${targetTier.level}_${randomUUID().slice(0, 8)}`,
-    lockedLevel: lockedTier.level,
-    targetLevel: targetTier.level,
-    targetTierTitle: targetTier.title,
-    universe: targetTier.universe,
-    accentColor: targetTier.accentColor,
-    era: profile.era,
-    difficultyTier: profile.tier,
-    difficultyBadge: profile.badge,
-    isEraMilestone: profile.isEraMilestone,
-    bossName: archetype.name,
-    bossTitle: `Guardião do Patamar Nv. ${targetTier.level} • ${targetTier.title}`,
-    drawnSports: drawnSlugs,
-    drawnSportNames: drawnNames,
-    lore: archetype.lore,
-    tacticalTip: fallbackTacticalTip,
-    gateMinPoints: targetTier.minPoints,
-    windowDays: profile.windowDays,
-    conditions: selectedOptions.map((opt) => optionToConditionDTO(opt)),
-  };
-
   const aiClient = aiClientOverride !== undefined ? aiClientOverride : getSharedGeminiClient();
   if (!aiClient || (!allowAI && aiClientOverride === undefined)) {
-    return deterministicSpec;
+    throw new BossAISpawnUnavailableError(
+      'AI_UNAVAILABLE',
+      'Guardião aguardando invocação pela IA.'
+    );
   }
 
-  try {
-    const allowedMenuJson = selectedOptions.map((opt) => ({
-      id: opt.id,
-      type: opt.type,
-      sportSlug: opt.sportSlug,
-      sportName: opt.sportName,
-      mode: opt.mode,
-      unit: opt.unit,
-      minAllowedTarget: opt.minAllowedTarget,
-      maxAllowedTarget: opt.maxAllowedTarget,
-      minRpe: opt.minRpe,
-      minDistanceKm: opt.minDistanceKm,
-    }));
+  const allowedMenuJson = selectedOptions.map((opt) => ({
+    id: opt.id,
+    type: opt.type,
+    sportSlug: opt.sportSlug,
+    sportName: opt.sportName,
+    mode: opt.mode,
+    unit: opt.unit,
+    minAllowedTarget: opt.minAllowedTarget,
+    maxAllowedTarget: opt.maxAllowedTarget,
+    minRpe: opt.minRpe,
+    minDistanceKm: opt.minDistanceKm,
+  }));
 
-    const moderateInjuriesSummary = injuries
-      .filter((i) => i.status === 'active' || i.status === 'recovering')
-      .map((i) => `${i.region} (${i.severity}/10)`)
-      .join(', ');
+  const moderateInjuriesSummary = injuries
+    .filter((i) => i.status === 'active' || i.status === 'recovering')
+    .map((i) => `${i.region} (${i.severity}/10)`)
+    .join(', ');
 
-    const prompt = `Você é o Mestre de Provas (Boss Designer) do app de telemetria esportiva PACELOG.
-Crie um Guardião de Patamar épico inspirado no universo "${RANK_UNIVERSE_LABELS[targetTier.universe] ?? targetTier.universe}" para bloquear a promoção do Nv. ${lockedTier.level} para o Nv. ${targetTier.level} (${targetTier.title}).
+  const drawnSubRanksSummary = (rankingContext?.sportSubRanks ?? [])
+    .filter((sr) => drawnSlugs.includes(sr.sportSlug))
+    .map((sr) => `${sr.sportName}: Nv. ${sr.level} (${sr.title}, ${sr.sessionsCount} sessões)`)
+    .join('; ');
+
+  const pillarsLine = rankingContext?.pillarsSummary
+    ? `Consistência=${rankingContext.pillarsSummary.consistencyPoints}pts, Carga=${rankingContext.pillarsSummary.volumePoints}pts, Evolução=${rankingContext.pillarsSummary.progressionPoints}pts${
+        rankingContext.pillarsSummary.talentPoints
+          ? `, Talentos=${rankingContext.pillarsSummary.talentPoints}pts`
+          : ''
+      }`
+    : 'Não informado';
+
+  const currentUniverseLabel = RANK_UNIVERSE_LABELS[lockedTier.universe] ?? lockedTier.universe;
+  const injuryNote = buildModerateInjuryTacticalNote(injuries, drawnNames);
+
+  const basePrompt = `Você é o Mestre de Provas (Boss Designer) do app de telemetria esportiva PACELOG.
+Crie um Guardião de Patamar personalizado A PARTIR DO PATAMAR ATUAL do atleta para testar se ele merece avançar do Nv. ${lockedTier.level} (${lockedTier.title}) para o Nv. ${targetTier.level} (${targetTier.title}).
+
+OS 4 SINAIS DO RANKING ATUAL DO ATLETA:
+1. Patamar & Universo Atual: Nv. ${lockedTier.level} • "${lockedTier.title}" • Universo: "${currentUniverseLabel}" (código: "${lockedTier.universe}"). A identidade, nome, estética e narrativa do Guardião DEVEM nascer deste universo atual!
+2. Era & Dificuldade Atual: Era ${profile.era} • ${profile.badge}${profile.isEraMilestone ? ' (Guardião de Virada de Era!)' : ''}.
+3. Classe / Build Atual: ${rankingContext?.athleteClassName || 'Atleta Polivalente'}${rankingContext?.athleteClassTagline ? ` — ${rankingContext.athleteClassTagline}` : ''}.
+4. Pilares & Sub-rank dos Esportes Sorteados: Pilares [${pillarsLine}] | Sub-rank [${drawnSubRanksSummary || 'Estreia na modalidade'}].
 
 REGRAS ESTRITAS:
 - Atividades sorteadas obrigatórias: ${JSON.stringify(drawnSlugs)} (${drawnNames.join(', ')}). NUNCA use outra modalidade.
-- Faixa de dificuldade: ${profile.badge}.
-- Lesões/sensibilidades atuais do atleta: ${moderateInjuriesSummary || 'Nenhuma'}. Se houver sensibilidade moderada, adapte o tacticalTip para proteger a articulação.
-- Use EXATAMENTE as condições abaixo mantendo seus "type", "sportSlug", "mode" e "unit", escolhendo "targetValue" estritamente dentro de [minAllowedTarget, maxAllowedTarget]:
+- Lesões/sensibilidades atuais: ${moderateInjuriesSummary || 'Nenhuma'}.${injuryNote ? ` Diretriz obrigatória de proteção: ${injuryNote}` : ''}
+- Use EXATAMENTE as condições abaixo mantendo "type", "sportSlug", "mode" e "unit", escolhendo "targetValue" estritamente dentro de [minAllowedTarget, maxAllowedTarget]:
 ${JSON.stringify(allowedMenuJson, null, 2)}
 
 Retorne APENAS JSON válido no formato:
 {
-  "bossName": "Nome épico curto",
-  "bossTitle": "Guardião do Patamar Nv. ${targetTier.level} • ${targetTier.title}",
+  "sourceTierLevel": ${lockedTier.level},
+  "sourceUniverse": "${lockedTier.universe}",
+  "bossName": "Nome épico curto do Guardião no universo ${currentUniverseLabel}",
+  "bossTitle": "Provação de ${lockedTier.title} • Rumo a Nv. ${targetTier.level}",
   "difficultyBadge": "${profile.badge}",
   "drawnSports": ${JSON.stringify(drawnSlugs)},
-  "lore": "1 a 2 frases épicas curtas em português",
-  "tacticalTip": "Dica prática de execução e proteção articular em português",
+  "lore": "1 a 2 frases épicas curtas conectando o universo ${currentUniverseLabel} e a classe do atleta",
+  "tacticalTip": "Dica prática de execução, ritmo e proteção articular em português",
   "conditions": [
     {
       "id": "id_da_condicao",
@@ -910,49 +938,100 @@ Retorne APENAS JSON válido no formato:
   ]
 }`;
 
-    const { response } = await generateGeminiWithFallback(aiClient, {
-      primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
-      fallbackModel: FALLBACK_GEMINI_MODEL,
-      contents: prompt,
-      config: { responseMimeType: 'application/json', temperature: 0.5 },
-      timeoutMs: 12_000,
-      traceLabel: 'BossGateGenerator',
-    });
+  const drawnSet = new Set(drawnSlugs);
+  let lastValidationError: string | null = null;
 
-    const rawText = (response?.text ?? '').trim();
-    const jsonMatch =
-      rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || rawText.match(/(\{[\s\S]*\})/);
-    const parsedJson = JSON.parse(jsonMatch ? jsonMatch[1].trim() : rawText);
-    const validated = AIBossGenerationResponseSchema.parse(parsedJson);
+  // Até 2 tentativas na própria IA: tentativa 1 + 1 retry corretivo automático em falha de JSON/Zod
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const promptToSend =
+      attempt === 1
+        ? basePrompt
+        : `${basePrompt}\n\nATENÇÃO — RETRY CORRETIVO: sua resposta anterior falhou na validação estrita com o erro: "${lastValidationError}". Corrija o JSON mantendo EXATAMENTE sourceTierLevel=${lockedTier.level}, sourceUniverse="${lockedTier.universe}", drawnSports=${JSON.stringify(drawnSlugs)} e condições apenas dos esportes sorteados.`;
 
-    // Guardrail pós-IA: garante que cada condição pertença a drawnSports e faz clamp em [minAllowedTarget, maxAllowedTarget]
-    const drawnSet = new Set(drawnSlugs);
-    const guardedConditions: BossConditionDTO[] = selectedOptions.map((opt) => {
-      const aiMatch = validated.conditions.find(
-        (c) => c.type === opt.type && c.sportSlug === opt.sportSlug && drawnSet.has(c.sportSlug)
-      );
-      if (!aiMatch) {
-        return optionToConditionDTO(opt);
+    try {
+      const { response } = await generateGeminiWithFallback(aiClient, {
+        primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
+        fallbackModel: FALLBACK_GEMINI_MODEL,
+        contents: promptToSend,
+        config: { responseMimeType: 'application/json', temperature: attempt === 1 ? 0.5 : 0.25 },
+        timeoutMs: 12_000,
+        traceLabel: `BossGateGenerator(attempt=${attempt})`,
+      });
+
+      const rawText = (response?.text ?? '').trim();
+      if (!rawText) {
+        lastValidationError = 'Resposta vazia da IA.';
+        continue;
       }
-      const clampedValue = clamp(aiMatch.targetValue, opt.minAllowedTarget, opt.maxAllowedTarget);
-      // Se a IA escreveu um número fora do clamp no label, usa o label determinístico calibrado para não contradizer o número
-      const labelToUse =
-        Math.abs(aiMatch.targetValue - clampedValue) > 0.01
-          ? opt.defaultLabel(clampedValue)
-          : aiMatch.label;
-      return optionToConditionDTO(opt, clampedValue, labelToUse);
-    });
 
-    return {
-      ...deterministicSpec,
-      bossName: validated.bossName,
-      bossTitle: validated.bossTitle,
-      lore: validated.lore,
-      tacticalTip: validated.tacticalTip,
-      conditions: guardedConditions,
-    };
-  } catch (err) {
-    console.warn('[BossGateGenerator] AI generation failed or timed out; using deterministic boss:', err);
-    return deterministicSpec;
+      const jsonMatch =
+        rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || rawText.match(/(\{[\s\S]*\})/);
+      const parsedJson = JSON.parse(jsonMatch ? jsonMatch[1].trim() : rawText);
+      const validated = AIBossGenerationResponseSchema.parse(parsedJson);
+
+      if (validated.sourceTierLevel !== lockedTier.level) {
+        lastValidationError = `sourceTierLevel esperado ${lockedTier.level}, recebido ${validated.sourceTierLevel}`;
+        continue;
+      }
+      if (validated.sourceUniverse !== lockedTier.universe) {
+        lastValidationError = `sourceUniverse esperado ${lockedTier.universe}, recebido ${validated.sourceUniverse}`;
+        continue;
+      }
+
+      const invalidSportCond = validated.conditions.find((c) => !drawnSet.has(c.sportSlug));
+      if (invalidSportCond) {
+        lastValidationError = `Condição retornou esporte não sorteado: ${invalidSportCond.sportSlug}`;
+        continue;
+      }
+
+      // Guardrail pós-IA: garante mapeamento nas condições permitidas + clamp numérico estrito
+      const guardedConditions: BossConditionDTO[] = selectedOptions.map((opt) => {
+        const aiMatch = validated.conditions.find(
+          (c) => c.type === opt.type && c.sportSlug === opt.sportSlug && drawnSet.has(c.sportSlug)
+        );
+        if (!aiMatch) {
+          return optionToConditionDTO(opt);
+        }
+        const clampedValue = clamp(aiMatch.targetValue, opt.minAllowedTarget, opt.maxAllowedTarget);
+        const labelToUse =
+          Math.abs(aiMatch.targetValue - clampedValue) > 0.01
+            ? opt.defaultLabel(clampedValue)
+            : aiMatch.label;
+        return optionToConditionDTO(opt, clampedValue, labelToUse);
+      });
+
+      return {
+        id: `boss_lv${lockedTier.level}_to_${targetTier.level}_${randomUUID().slice(0, 8)}`,
+        sourceTierLevel: lockedTier.level,
+        sourceTierTitle: lockedTier.title,
+        sourceUniverse: lockedTier.universe,
+        lockedLevel: lockedTier.level,
+        targetLevel: targetTier.level,
+        targetTierTitle: targetTier.title,
+        universe: lockedTier.universe,
+        accentColor: lockedTier.accentColor,
+        era: profile.era,
+        difficultyTier: profile.tier,
+        difficultyBadge: profile.badge,
+        isEraMilestone: profile.isEraMilestone,
+        bossName: validated.bossName,
+        bossTitle: validated.bossTitle,
+        drawnSports: drawnSlugs,
+        drawnSportNames: drawnNames,
+        lore: validated.lore,
+        tacticalTip: validated.tacticalTip,
+        gateMinPoints: targetTier.minPoints,
+        windowDays: profile.windowDays,
+        conditions: guardedConditions,
+      };
+    } catch (err) {
+      lastValidationError = err instanceof Error ? err.message : String(err);
+      console.warn(`[BossGateGenerator] Attempt ${attempt} failed:`, lastValidationError);
+    }
   }
+
+  throw new BossAISpawnUnavailableError(
+    lastValidationError || 'AI_GENERATION_FAILED',
+    'Guardião aguardando invocação pela IA. Tente novamente em instantes.'
+  );
 }

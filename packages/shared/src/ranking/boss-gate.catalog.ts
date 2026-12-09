@@ -1,4 +1,3 @@
-import type { RankUniverse } from './ranking.types.js';
 import type { BossDifficultyProfile } from './boss-gate.types.js';
 
 /** Teto fisiológico absoluto para sobrecarga em sessão única (+20% sobre a baseline) */
@@ -8,21 +7,22 @@ export const SINGLE_SESSION_OVERLOAD_CAP = 1.20;
 export const BOSS_TACTICAL_REROLL_COOLDOWN_DAYS = 7;
 
 /**
- * Resolve o perfil progressivo de dificuldade (Era 1 → Era 5+) para o `targetLevel`.
+ * Resolve o perfil progressivo de dificuldade (Era 1 → Era 5+) a partir do `currentLevel` do ranking atual.
  * - Na escada padrão de 25 níveis (`maxLadderLevel <= 25`), cada Era cobre 5 níveis
- *   (marcos de virada de Era nos Nv. 5, 10, 15, 20 e 25).
+ *   (marcos de virada de Era ao promover para os Nv. 5, 10, 15, 20 e 25).
  * - Em escadas estendidas de 50/60 níveis (`maxLadderLevel > 25`), cada Era cobre 10 níveis
- *   (marcos de virada de Era nos Nv. 10, 20, 30, 40 e 50).
+ *   (marcos de virada de Era ao promover para os Nv. 10, 20, 30, 40 e 50).
  */
 export function resolveBossDifficultyProfile(
-  targetLevel: number,
+  currentLevel: number,
   maxLadderLevel: number = 25
 ): BossDifficultyProfile {
-  const safeTarget = Math.max(2, Math.floor(targetLevel));
+  const safeCurrent = Math.max(1, Math.floor(currentLevel));
+  const targetLevel = safeCurrent + 1;
   const eraStep = maxLadderLevel > 25 ? 10 : 5;
-  const rawEra = Math.ceil(safeTarget / eraStep);
+  const rawEra = Math.ceil(safeCurrent / eraStep);
   const era = Math.max(1, Math.min(5, rawEra)) as 1 | 2 | 3 | 4 | 5;
-  const isEraMilestone = safeTarget % eraStep === 0 && safeTarget <= eraStep * 5;
+  const isEraMilestone = targetLevel % eraStep === 0 && targetLevel <= eraStep * 5;
 
   switch (era) {
     case 1:
@@ -179,73 +179,4 @@ export function doesSportConflictWithSevereInjury(
   return blockedTokens.some((blocked) =>
     normalizedActive.some((active) => active.includes(blocked) || blocked.includes(active))
   );
-}
-
-export const UNIVERSE_BOSS_ARCHETYPES: Record<
-  string,
-  readonly { name: string; epithet: string; lore: string }[]
-> = {
-  aot: [
-    {
-      name: 'Vanguardista das Muralhas',
-      epithet: 'Sentinela do Portão Externo',
-      lore: 'Nenhum recruta atravessa o portão sem provar frieza e fôlego sob pressão real.',
-    },
-    {
-      name: 'Colosso da Fenda Norte',
-      epithet: 'Guardião da Tropa',
-      lore: 'A muralha exige execução limpa quando as pernas pesam e o ritmo aperta.',
-    },
-  ],
-  naruto: [
-    {
-      name: 'Kurogane do Vale Oculto',
-      epithet: 'Examinador implacável de Chakra',
-      lore: 'Acumular experiência te trouxe ao exame, mas só a disciplina sob fadiga conquista a bandana superior.',
-    },
-    {
-      name: 'Raikiri da Névoa',
-      epithet: 'Guardião do Portão Interno',
-      lore: 'Mostre controle técnico e intensidade sustentada sem desperdiçar movimento.',
-    },
-  ],
-  saint_seiya: [
-    {
-      name: 'Aiolos da Casa Guardiã',
-      epithet: 'Sentinela das Doze Casas',
-      lore: 'Para acender o próximo sentido do Cosmo, supere sua própria marca com execução inabalável.',
-    },
-    {
-      name: 'Orfeu da Armadura Negra',
-      epithet: 'Juiz do Santuário',
-      lore: 'O Santuário não reconhece volume vazio — sustente potência e precisão até o último minuto.',
-    },
-  ],
-  dragon_ball: [
-    {
-      name: 'Bardock da Gravidade 100x',
-      epithet: 'Guardião da Câmara Celeste',
-      lore: 'Quebre o teto biológico da sua própria linha de base para suportar o próximo nível de poder.',
-    },
-    {
-      name: 'Whis do Templo Cósmico',
-      epithet: 'Árbitro do Instinto',
-      lore: 'Força bruta sem controle é desperdício. Execute acima da sua média mantendo técnica cirúrgica.',
-    },
-  ],
-  default: [
-    {
-      name: 'Kurogane, o Sentinela do Ritmo',
-      epithet: 'Guardião de Patamar',
-      lore: 'Acumular XP levou você até o portão. Agora prove em campo que seu corpo sustenta o próximo nível.',
-    },
-  ],
-};
-
-export function pickDeterministicBossArchetype(
-  universe: RankUniverse,
-  targetLevel: number
-): { name: string; epithet: string; lore: string } {
-  const pool = UNIVERSE_BOSS_ARCHETYPES[universe] ?? UNIVERSE_BOSS_ARCHETYPES.default;
-  return pool[targetLevel % pool.length] ?? UNIVERSE_BOSS_ARCHETYPES.default[0];
 }

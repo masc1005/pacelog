@@ -210,7 +210,7 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
 };
 
 export const RankingTabView: React.FC = () => {
-  const { ranking, isLoading, error, refresh, rerollBoss } = useRankingSummary({
+  const { ranking, isLoading, error, refresh, spawnBoss, rerollBoss } = useRankingSummary({
     revalidateOnMount: true,
   });
   const [searchParams, setSearchParams] = useSearchParams();
@@ -219,10 +219,31 @@ export const RankingTabView: React.FC = () => {
   const [showAllTiers, setShowAllTiers] = useState(false);
   const [selectedDomain, setSelectedDomain] = useState<DomainProgressDTO | null>(null);
   const [isRerolling, setIsRerolling] = useState(false);
+  const [isSpawning, setIsSpawning] = useState(false);
   const [rerollFeedback, setRerollFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+
+  const handleSpawnBoss = async () => {
+    if (isSpawning) return;
+    setIsSpawning(true);
+    setRerollFeedback(null);
+    try {
+      await spawnBoss();
+      setRerollFeedback({
+        type: 'success',
+        message: 'Guardião personalizado invocado pela IA!',
+      });
+    } catch (err: any) {
+      setRerollFeedback({
+        type: 'error',
+        message: err?.message || 'A IA está temporariamente indisponível. Tente novamente em instantes.',
+      });
+    } finally {
+      setIsSpawning(false);
+    }
+  };
 
   const handleRerollBoss = async () => {
     if (!ranking?.activeBoss || isRerolling) return;
@@ -230,11 +251,15 @@ export const RankingTabView: React.FC = () => {
     setRerollFeedback(null);
     try {
       const reason =
-        ranking.activeBoss.rerollReason === 'injury_conflict' ? 'injury_conflict' : 'tactical';
+        ranking.activeBoss.rerollReason === 'injury_conflict'
+          ? 'injury_conflict'
+          : ranking.activeBoss.rerollReason === 'inactive_sport'
+            ? 'inactive_sport'
+            : 'tactical';
       await rerollBoss({ reason });
       setRerollFeedback({
         type: 'success',
-        message: 'Prova adaptada com sucesso para uma modalidade ativa compatível.',
+        message: 'Prova adaptada pela IA para uma modalidade ativa compatível.',
       });
     } catch (err: any) {
       setRerollFeedback({
@@ -591,14 +616,22 @@ export const RankingTabView: React.FC = () => {
       </Card>
 
       {/* ==========================================
-          1.5. MODO DESAFIO DE PROMOÇÃO (GUARDIÃO ATIVO)
+          1.5. CHAVE 2 — GUARDIÃO DO PATAMAR ATUAL (SEMPRE VISÍVEL EM PROGRESSO -> RANK)
       ========================================== */}
-      {ranking.activeBoss && (
+      {(ranking.activeBoss ||
+        ranking.bossStatus === 'DEFEATED' ||
+        ranking.bossStatus === 'PENDING_SPAWN') && (
         <div className="flex flex-col gap-2">
           <BossGateCard
-            boss={ranking.activeBoss}
+            boss={ranking.activeBoss ?? null}
+            bossStatus={ranking.bossStatus ?? (ranking.activeBoss ? 'ACTIVE' : undefined)}
+            currentLevelDefeatedBoss={ranking.currentLevelDefeatedBoss ?? null}
+            pendingSpawnReason={ranking.pendingSpawnReason ?? null}
+            isPromotionLocked={Boolean(overall.isPromotionLocked)}
             onReroll={handleRerollBoss}
             isRerolling={isRerolling}
+            onSpawn={handleSpawnBoss}
+            isSpawning={isSpawning}
           />
           {rerollFeedback && (
             <p

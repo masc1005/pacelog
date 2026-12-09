@@ -63,7 +63,8 @@ export const BossBestiarySection: React.FC<BossBestiarySectionProps> = ({ defeat
                     {boss.bossName}
                   </p>
                   <p className="font-sans text-xs text-[#94A3B8] truncate">
-                    Desbloqueou: {boss.targetTierTitle}
+                    Enfrentado em Nv. {boss.sourceTierLevel} ({boss.sourceTierTitle}) · Desbloqueou:{' '}
+                    {boss.targetTierTitle}
                   </p>
                 </div>
               </div>

@@ -106,17 +106,34 @@ export const BossDefeatedModal: React.FC<BossDefeatedModalProps> = ({ event, onC
             <p className="font-mono text-[11px] uppercase tracking-wider text-[#94A3B8]">
               {event.bossName} caiu em {event.drawnSportNames.join(' & ')}
             </p>
-            <div className="inline-flex items-center gap-2 font-mono tabular-nums text-xs font-bold text-[#C8FF47]">
-              <span>NV {event.previousLevel}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-              <span>NV {event.newLevel}</span>
-            </div>
-            <h2 className="font-sans text-2xl font-bold text-[#F1F5F9] leading-tight">
-              {event.newTitle}
-            </h2>
+            {event.promoted ? (
+              <>
+                <div className="inline-flex items-center gap-2 font-mono tabular-nums text-xs font-bold text-[#C8FF47]">
+                  <span>NV {event.previousLevel}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span>NV {event.newLevel}</span>
+                </div>
+                <h2 className="font-sans text-2xl font-bold text-[#F1F5F9] leading-tight">
+                  {event.newTitle}
+                </h2>
+              </>
+            ) : (
+              <>
+                <div className="inline-flex items-center gap-2 font-mono tabular-nums text-xs font-bold text-[#34D399]">
+                  <span>PORTÃO DO NV {event.newLevel} ABERTO ✓</span>
+                </div>
+                <h2 className="font-sans text-xl font-bold text-[#F1F5F9] leading-tight">
+                  Guardião Derrotado!
+                </h2>
+                <p className="font-sans text-xs text-[#94A3B8] leading-relaxed">
+                  A barreira foi quebrada. Complete 100% da barra de XP para avançar automaticamente
+                  para <strong className="text-[#F1F5F9]">NV {event.newLevel} • {event.newTitle}</strong>.
+                </p>
+              </>
+            )}
           </div>
 
-          {event.unlockedBankedXp > 0 && (
+          {event.promoted && event.unlockedBankedXp > 0 && (
             <div className="w-full rounded-xl bg-[#151E2C] border border-[#C8FF47]/25 px-3.5 py-2.5 flex items-center justify-center gap-2">
               <Vault className="h-4 w-4 text-[#C8FF47] shrink-0" />
               <span className="font-mono tabular-nums text-xs font-semibold text-[#F1F5F9]">
