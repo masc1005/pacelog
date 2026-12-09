@@ -10,6 +10,10 @@ import {
   RANKING_TIMELINE_EVENT_TYPES,
   SPORT_RANK_TRENDS,
 } from './ranking.types.js';
+import {
+  ActiveBossGateSchema,
+  DefeatedBossSummarySchema,
+} from './boss-gate.schemas.js';
 
 export const RankingTierSchema = z.object({
   level: z.number().int().min(1).max(60),
@@ -134,6 +138,9 @@ export const OverallRankingSchema = z.object({
   progressPercent: z.number().min(0).max(100),
   breakdown: RankingPointsBreakdownSchema,
   inactivityShieldDaysLeft: z.number().int().min(0).max(14),
+  isPromotionLocked: z.boolean().optional(),
+  bankedXp: z.number().int().nonnegative().optional(),
+  activeBoss: ActiveBossGateSchema.nullable().optional(),
 });
 
 export const SportRankingItemSchema = z.object({
@@ -151,6 +158,9 @@ export const RankingSummarySchema = z.object({
   overall: OverallRankingSchema,
   bySport: z.array(SportRankingItemSchema),
   convergence: ConvergenceStateSchema.optional(),
+  activeBoss: ActiveBossGateSchema.nullable().optional(),
+  bankedXp: z.number().int().nonnegative().optional(),
+  recentDefeatedBoss: DefeatedBossSummarySchema.nullable().optional(),
 });
 
 export type RankingSummaryInput = z.infer<typeof RankingSummarySchema>;
@@ -170,6 +180,8 @@ export const RankingDetailsSummarySchema = z.object({
   pointsToNextTier: z.number().int().nonnegative(),
   progressPercent: z.number().min(0).max(100),
   inactivityShieldDaysLeft: z.number().int().min(0).max(14),
+  isPromotionLocked: z.boolean().optional(),
+  bankedXp: z.number().int().nonnegative().optional(),
 });
 
 export const RankingPillarBreakdownItemSchema = z.object({
@@ -248,6 +260,9 @@ export const RankingDetailsSchema = z.object({
   unlockedMilestones: z.array(RankingUnlockedMilestoneSchema).min(1),
   nextTierPlan: RankingNextTierPlanSchema,
   convergence: ConvergenceStateSchema.optional(),
+  activeBoss: ActiveBossGateSchema.nullable().optional(),
+  bankedXp: z.number().int().nonnegative().optional(),
+  defeatedBosses: z.array(DefeatedBossSummarySchema).optional(),
 });
 
 export type RankingDetailsInput = z.infer<typeof RankingDetailsSchema>;

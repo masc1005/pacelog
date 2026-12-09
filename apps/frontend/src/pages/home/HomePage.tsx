@@ -5,6 +5,8 @@ import { LoadSummaryCard } from '../../components/progress/LoadSummaryCard';
 import { GoalHighlightCard } from '../../components/goals/GoalHighlightCard';
 import { WeeklyScheduleCard } from '../../components/schedule/WeeklyScheduleCard';
 import { DailyReadinessCard } from '../../components/readiness/DailyReadinessCard';
+import { BossGateCard } from '../../features/ranking/components/BossGateCard';
+import { useRankingSummary } from '../../features/ranking/hooks/useRankingSummary';
 import { Flame, ChevronRight, Clock } from 'lucide-react';
 import type { ProgressSummaryDTO, ProgressOverviewDTO, LoadSummary } from '@pacelog/shared';
 import { apiClient } from '../../lib/api';
@@ -27,6 +29,7 @@ const FALLBACK_LOAD: LoadSummary = {
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const { userSports } = useSettings();
+  const { ranking } = useRankingSummary({ revalidateOnMount: true });
   const [sessions, setSessions] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [progressSummary, setProgressSummary] = useState<ProgressSummaryDTO | null>(null);
@@ -81,6 +84,9 @@ export const HomePage: React.FC = () => {
     <div className="flex flex-col gap-3.5 sm:gap-4 font-sans text-[#F1F5F9] max-w-3xl mx-auto w-full">
       {/* 1. Topo: Pílula compacta de Prontidão (score% • sono • peso) + micro-badge coral de dor ativa */}
       <DailyReadinessCard compact />
+
+      {/* 1.5. Guardião de Patamar ativo (aparece apenas quando 100% do XP bloqueia a promoção) */}
+      {ranking?.activeBoss && <BossGateCard boss={ranking.activeBoss} compact />}
 
       {/* 2 & 3. Mini-Strip Interativo da Agenda Semanal + Card Hero "Treino de Hoje" */}
       <WeeklyScheduleCard recentSessions={sessions} compact />

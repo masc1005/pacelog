@@ -27,6 +27,8 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
   const { ranking, isLoading } = useRankingSummary();
   const resolvedTier = tierProp ?? ranking?.overall.tier ?? RANKING_TIERS[0];
   const resolvedPoints = pointsProp ?? ranking?.overall.points ?? 0;
+  const isPromotionLocked =
+    !tierProp && Boolean(ranking?.activeBoss || ranking?.overall.isPromotionLocked);
 
   if (isLoading && !tierProp && !ranking) {
     return (
@@ -44,11 +46,12 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
   return (
     <Link
       to="/progress?tab=rank"
-      title={`NV ${resolvedTier.level} • ${resolvedTier.title} (${resolvedPoints.toLocaleString('pt-BR')} pts) — Ver Ranking`}
-      aria-label={`Patente atual Nível ${resolvedTier.level} ${resolvedTier.title}, ${resolvedPoints} pontos. Abrir aba de Rank`}
+      title={`NV ${resolvedTier.level}${isPromotionLocked ? ' ⚔ Prova de promoção ativa' : ''} • ${resolvedTier.title} (${resolvedPoints.toLocaleString('pt-BR')} pts) — Ver Ranking`}
+      aria-label={`Patente atual Nível ${resolvedTier.level} ${resolvedTier.title}, ${resolvedPoints} pontos${isPromotionLocked ? ', prova de promoção ativa' : ''}. Abrir aba de Rank`}
       className={clsx(
-        'inline-flex items-center gap-1.5 rounded-full bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] px-2.5 py-1 transition-all min-w-0 group',
-        compact ? 'max-w-[140px] shrink' : 'shrink-0',
+        'inline-flex items-center gap-1.5 rounded-full bg-[#0E1520] hover:bg-[#151E2C] border px-2.5 py-1 transition-all min-w-0 group',
+        isPromotionLocked ? 'border-[#FF6B4A]/40' : 'border-white/[0.06]',
+        compact ? 'max-w-[148px] shrink' : 'shrink-0',
         className
       )}
     >
@@ -60,9 +63,14 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
       />
       <span
         style={{ color: resolvedTier.accentColor }}
-        className="font-mono text-[10px] font-bold uppercase tracking-wider leading-none shrink-0"
+        className="font-mono text-[10px] font-bold uppercase tracking-wider leading-none shrink-0 inline-flex items-center gap-1"
       >
-        NV {resolvedTier.level}
+        <span>NV {resolvedTier.level}</span>
+        {isPromotionLocked && (
+          <span className="text-[#FF6B4A]" aria-hidden="true">
+            ⚔
+          </span>
+        )}
       </span>
       <span className="font-sans text-[11px] font-medium text-[#94A3B8] group-hover:text-[#F1F5F9] leading-none truncate max-w-[140px]">
         • {resolvedTier.title}

@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { sessionService } from './session.service.js';
+import { rankingService } from '../ranking/ranking.service.js';
 import type {
   CreateSessionInput,
   UpdateSessionInput,
@@ -17,13 +18,18 @@ export async function createSessionController(
     const input = req.body as CreateSessionInput;
 
     const session = await sessionService.createOrUpsertSession(userId, input);
+    const bossDefeatedEvent = await rankingService
+      .evaluateBossAfterWorkout(userId)
+      .catch(() => null);
 
     res.status(201).json({
       success: true,
       data: {
         ...session.toJSON(),
-        id: session._id.toString()
+        id: session._id.toString(),
+        ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
       },
+      ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
     });
   } catch (error) {
     next(error);
@@ -93,13 +99,18 @@ export async function updateSessionController(
     const input = req.body as UpdateSessionInput;
 
     const session = await sessionService.updateSession(userId, id, input);
+    const bossDefeatedEvent = await rankingService
+      .evaluateBossAfterWorkout(userId)
+      .catch(() => null);
 
     res.status(200).json({
       success: true,
       data: {
         ...session.toJSON(),
-        id: session._id.toString()
+        id: session._id.toString(),
+        ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
       },
+      ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
     });
   } catch (error) {
     next(error);

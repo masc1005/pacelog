@@ -7,6 +7,10 @@ import type {
   ConvergenceBuildMode,
   ConvergenceRouteId,
 } from './convergence.catalog.js';
+import type {
+  ActiveBossGateDTO,
+  DefeatedBossSummaryDTO,
+} from './boss-gate.types.js';
 
 export const RANK_UNIVERSES = MULTIVERSE_UNIVERSES;
 export type RankUniverse = (typeof RANK_UNIVERSES)[number];
@@ -150,6 +154,9 @@ export interface OverallRankingDTO {
   progressPercent: number;
   breakdown: RankingPointsBreakdown;
   inactivityShieldDaysLeft: number;
+  isPromotionLocked?: boolean;
+  bankedXp?: number;
+  activeBoss?: ActiveBossGateDTO | null;
 }
 
 export interface SportRankingItemDTO {
@@ -167,6 +174,9 @@ export interface RankingSummary {
   overall: OverallRankingDTO;
   bySport: SportRankingItemDTO[];
   convergence?: ConvergenceStateDTO;
+  activeBoss?: ActiveBossGateDTO | null;
+  bankedXp?: number;
+  recentDefeatedBoss?: DefeatedBossSummaryDTO | null;
 }
 
 export interface RankingDetailsSummary {
@@ -184,6 +194,8 @@ export interface RankingDetailsSummary {
   pointsToNextTier: number;
   progressPercent: number;
   inactivityShieldDaysLeft: number;
+  isPromotionLocked?: boolean;
+  bankedXp?: number;
 }
 
 export interface RankingPillarBreakdownItem {
@@ -262,6 +274,9 @@ export interface RankingDetails {
   unlockedMilestones: RankingUnlockedMilestone[];
   nextTierPlan: RankingNextTierPlan;
   convergence?: ConvergenceStateDTO;
+  activeBoss?: ActiveBossGateDTO | null;
+  bankedXp?: number;
+  defeatedBosses?: DefeatedBossSummaryDTO[];
 }
 
 export { ATHLETIC_DOMAINS };

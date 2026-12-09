@@ -2,7 +2,10 @@ import { Router } from 'express';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validate } from '../../middleware/validate.js';
 import { createUserRateLimit } from '../../middleware/aiRateLimit.js';
-import { updateConvergencePreferencesSchema } from '@pacelog/shared';
+import {
+  RerollBossInputSchema,
+  updateConvergencePreferencesSchema,
+} from '@pacelog/shared';
 import { rankingController } from './ranking.controller.js';
 
 export const rankingRoutes = Router();
@@ -12,6 +15,12 @@ const rankingRefreshLimiter = createUserRateLimit({
   maxRequests: 15,
   windowSeconds: 15 * 60,
   onlyWhen: (req) => req.query.refresh === 'true',
+});
+
+const bossRerollLimiter = createUserRateLimit({
+  scope: 'ai:boss-reroll',
+  maxRequests: 10,
+  windowSeconds: 60 * 60,
 });
 
 rankingRoutes.use(requireAuth);
@@ -30,4 +39,10 @@ rankingRoutes.get('/talent-tree', (req, res, next) =>
 );
 rankingRoutes.patch('/preferences', validate(updateConvergencePreferencesSchema), (req, res, next) =>
   rankingController.updatePreferences(req, res, next)
+);
+rankingRoutes.post(
+  '/boss/reroll',
+  bossRerollLimiter,
+  validate(RerollBossInputSchema),
+  (req, res, next) => rankingController.rerollBoss(req, res, next)
 );

@@ -36,6 +36,7 @@ vi.mock('./hooks/useRankingSummary', () => ({
     error: null,
     refresh: vi.fn(),
     updatePreferences: vi.fn(),
+    rerollBoss: vi.fn(),
   }),
   invalidateFrontendRankingCache: vi.fn(),
 }));
@@ -450,5 +451,119 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     expect(treeHtml).toContain('Esportes');
     expect(treeHtml).toContain('Sinergias');
     expect(treeHtml).toContain('somado ao Rank Principal');
+  });
+
+  it('exibe indicador ⚔ na RankingBadgePill, card do Guardião na RankingTabView e Bestiário na RankDetailsPage', () => {
+    const t6 = RANKING_TIERS.find((t) => t.level === 6)!;
+    const t7 = RANKING_TIERS.find((t) => t.level === 7)!;
+
+    mockRankingState.ranking = {
+      overall: {
+        points: 2050,
+        tier: t6,
+        nextTier: t7,
+        pointsToNextTier: 0,
+        progressPercent: 100,
+        isPromotionLocked: true,
+        bankedXp: 150,
+        breakdown: {
+          consistencyPoints: 500,
+          volumePoints: 1350,
+          progressionPoints: 200,
+        },
+        inactivityShieldDaysLeft: 14,
+      },
+      bySport: [],
+      activeBoss: {
+        id: 'boss_lv7_demo',
+        status: 'ACTIVE',
+        lockedLevel: 6,
+        targetLevel: 7,
+        targetTierTitle: t7.title,
+        universe: t7.universe,
+        accentColor: t7.accentColor,
+        era: 2,
+        difficultyTier: 'hard',
+        difficultyBadge: 'DIFÍCIL • ERA 2',
+        isEraMilestone: false,
+        bossName: 'Kurogane, o Sentinela do Ritmo',
+        bossTitle: 'Guardião do Patamar Nv. 7 • Chunin',
+        drawnSports: ['boxing'],
+        drawnSportNames: ['Boxe'],
+        lore: 'Sustente o ritmo sob pressão sem baixar a guarda.',
+        tacticalTip: 'Priorize deslocamento e jabs retos nos rounds finais.',
+        hpRemainingPercent: 45,
+        bankedXp: 150,
+        gateMinPoints: t7.minPoints,
+        windowDays: null,
+        spawnedAt: '2026-12-08T10:00:00.000Z',
+        canReroll: true,
+        rerollReason: 'weekly_tactical',
+        nextRerollAvailableAt: null,
+        conditions: [
+          {
+            id: 'cond_1',
+            type: 'BOXING_ROUNDS_SINGLE_SESSION',
+            sportSlug: 'boxing',
+            label: 'Fechar 1 sessão de Boxe com >= 18 rounds e RPE >= 7.5',
+            targetValue: 18,
+            currentValue: 10,
+            minRpe: 7.5,
+            unit: 'rounds',
+            mode: 'single_session',
+            progressPercent: 55,
+            completed: false,
+          },
+        ],
+      },
+    };
+
+    const pillHtml = renderToString(
+      <MemoryRouter>
+        <RankingBadgePill />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(pillHtml).toContain('NV 6');
+    expect(pillHtml).toContain('⚔');
+
+    const tabHtml = renderToString(
+      <MemoryRouter initialEntries={['/progress?tab=rank']}>
+        <RankingTabView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(tabHtml).toContain('Kurogane, o Sentinela do Ritmo');
+    expect(tabHtml).toContain('HP 45%');
+    expect(tabHtml).toContain('150 XP no cofre');
+    expect(tabHtml).toContain('Adaptar Prova');
+    expect(tabHtml).toContain('Prova Ativa');
+
+    mockDetailsState.details = {
+      ...(mockDetailsState.details as RankingDetails),
+      defeatedBosses: [
+        {
+          id: 'boss_lv6_defeated',
+          lockedLevel: 5,
+          targetLevel: 6,
+          targetTierTitle: t6.title,
+          bossName: 'Valkor, o Guardião de Ferro',
+          bossTitle: 'Guardião do Patamar Nv. 6 • Aspirante do Santuário',
+          difficultyBadge: 'MODERADO • ERA 2',
+          drawnSports: ['strength'],
+          drawnSportNames: ['Musculação'],
+          defeatedAt: '2026-12-05T14:00:00.000Z',
+          unlockedBankedXp: 120,
+          decisiveSessionIds: ['sess-1'],
+        },
+      ],
+    };
+
+    const detailsHtml = renderToString(
+      <MemoryRouter>
+        <RankDetailsPage />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(detailsHtml).toContain('Bestiário (Guardiões Derrotados)');
+    expect(detailsHtml).toContain('Valkor, o Guardião de Ferro');
+    expect(detailsHtml).toContain('+120 XP');
   });
 });

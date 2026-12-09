@@ -1,6 +1,9 @@
 import { apiClient } from '../lib/api';
+import { emitBossDefeatedEvent } from '../features/ranking/components/BossDefeatedModal';
+import { invalidateFrontendRankingCache } from '../features/ranking/hooks/useRankingSummary';
 import type {
   ActiveStrengthSession,
+  BossDefeatedEventDTO,
   CompletedStrengthSession,
   StartStrengthSessionInput,
   CreateStrengthRoutineInput,
@@ -97,11 +100,19 @@ export const strengthApi = {
       method: 'POST',
     }),
 
-  finishSession: (id: string, input: FinishSessionInput) =>
-    apiClient<CompletedStrengthSession>(`${BASE}/sessions/${id}/finish`, {
+  finishSession: async (id: string, input: FinishSessionInput) => {
+    const res = await apiClient<
+      CompletedStrengthSession & { bossDefeatedEvent?: BossDefeatedEventDTO }
+    >(`${BASE}/sessions/${id}/finish`, {
       method: 'POST',
       body: JSON.stringify(input),
-    }),
+    });
+    invalidateFrontendRankingCache();
+    if (res?.bossDefeatedEvent) {
+      emitBossDefeatedEvent(res.bossDefeatedEvent);
+    }
+    return res;
+  },
 
   cancelSession: (id: string) =>
     apiClient<ActiveStrengthSession>(`${BASE}/sessions/${id}/cancel`, {

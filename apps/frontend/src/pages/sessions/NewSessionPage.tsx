@@ -31,6 +31,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useSettings } from '../../hooks/useSettings';
 import { SPORT_META, getSportMeta, type SportMetaItem } from '../../config/sportMeta';
+import { emitBossDefeatedEvent } from '../../features/ranking/components/BossDefeatedModal';
+import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
 
 type NonStrengthSportKey = Exclude<SportKey, 'strength'>;
 
@@ -168,10 +170,14 @@ export const NewSessionPage: React.FC = () => {
       };
 
       try {
-        await apiClient('/api/sessions', {
+        const created = await apiClient<any>('/api/sessions', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
+        invalidateFrontendRankingCache();
+        if (created?.bossDefeatedEvent) {
+          emitBossDefeatedEvent(created.bossDefeatedEvent);
+        }
         navigate('/', { replace: true });
       } catch (networkErr) {
         // Se offline ou falha de rede (ApiError status 0), salvar na fila
