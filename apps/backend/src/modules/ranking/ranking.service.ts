@@ -1836,7 +1836,7 @@ export class RankingService {
       breakthroughsBySport[cyc.sportKey] = (breakthroughsBySport[cyc.sportKey] ?? 0) + 1;
     }
 
-    const convergence = computeConvergenceForRankingInput(input, normalizedSessions, {
+    const convergence = buildConvergenceFromNormalized(normalizedSessions, input, {
       tz,
       weekStart,
       streakGraceDays,
