@@ -497,6 +497,7 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
         gateMinPoints: t7.minPoints,
         windowDays: null,
         spawnedAt: '2026-12-08T10:00:00.000Z',
+        expiresAt: null,
         canReroll: true,
         rerollReason: 'weekly_tactical',
         nextRerollAvailableAt: null,
