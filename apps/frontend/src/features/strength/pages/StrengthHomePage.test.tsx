@@ -17,6 +17,12 @@ vi.mock('../hooks/useActiveStrengthSession', () => ({
   }),
 }));
 
+vi.mock('../../../contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 'u1', name: 'Leo', email: 'leo@pacelog.app' },
+  }),
+}));
+
 vi.mock('../../../contexts/ToastContext', () => ({
   useToast: () => ({
     success: vi.fn(),

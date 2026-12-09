@@ -10,6 +10,7 @@ import { SessionModel } from '../../src/modules/sessions/session.model.js';
 import { ActiveStrengthSessionModel } from '../../src/modules/strength/strength-session.model.js';
 import { UserSportModel } from '../../src/modules/settings/userSport.model.js';
 import { ProfileModel } from '../../src/modules/profile/profile.model.js';
+import { BossGateProgressModel } from '../../src/modules/ranking/boss-gate.model.js';
 import {
   buildUserRankingCacheKey,
   buildUserRankingDetailsCacheKey,
@@ -38,6 +39,7 @@ describe('Ranking API (/api/ranking & /api/ranking/details)', () => {
       ActiveStrengthSessionModel.deleteMany({}),
       UserSportModel.deleteMany({}),
       ProfileModel.deleteMany({}),
+      BossGateProgressModel.deleteMany({}),
     ]);
     await Promise.all([
       cache.del(buildUserRankingCacheKey('usr_rank_main')),

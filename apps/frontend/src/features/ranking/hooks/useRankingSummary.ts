@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RankingSummary, UpdateConvergencePreferencesInput } from '@pacelog/shared';
+import type {
+  RankingSummary,
+  RerollBossInput,
+  UpdateConvergencePreferencesInput,
+} from '@pacelog/shared';
 import { rankingApi } from '../../../services/ranking.api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { invalidateFrontendRankingDetailsCache } from './useRankingDetails';
 import { invalidateFrontendTalentTreeCache } from './useTalentTree';
+import { RANKING_TIERS } from '@pacelog/shared';
+import { emitBossDefeatedEvent, hasSeenBossVictory } from '../components/BossDefeatedModal';
 
 interface SharedRankingState {
   data: RankingSummary | null;
@@ -49,6 +55,34 @@ async function fetchRanking(forceRefresh = false): Promise<RankingSummary | null
   inflightPromise = (async () => {
     try {
       const summary = await rankingApi.getSummary(forceRefresh);
+      if (summary.recentDefeatedBoss && !hasSeenBossVictory(summary.recentDefeatedBoss.id)) {
+        const defeatedAgeMs = Date.now() - new Date(summary.recentDefeatedBoss.defeatedAt).getTime();
+        // Se foi derrotado nos últimos 15 minutos (ex: pós-treino ou sync offline), dispara celebração
+        if (Number.isFinite(defeatedAgeMs) && defeatedAgeMs >= 0 && defeatedAgeMs <= 15 * 60_000) {
+          const prevTier =
+            RANKING_TIERS[Math.max(0, summary.recentDefeatedBoss.lockedLevel - 1)] ??
+            RANKING_TIERS[0];
+          const newTier =
+            RANKING_TIERS[
+              Math.min(RANKING_TIERS.length - 1, summary.recentDefeatedBoss.targetLevel - 1)
+            ] ?? summary.overall.tier;
+          emitBossDefeatedEvent({
+            bossId: summary.recentDefeatedBoss.id,
+            bossName: summary.recentDefeatedBoss.bossName,
+            bossTitle: summary.recentDefeatedBoss.bossTitle,
+            difficultyBadge: summary.recentDefeatedBoss.difficultyBadge,
+            drawnSportNames: summary.recentDefeatedBoss.drawnSportNames,
+            previousLevel: prevTier.level,
+            previousTitle: prevTier.title,
+            newLevel: newTier.level,
+            newTitle: newTier.title,
+            accentColor: newTier.accentColor,
+            universe: newTier.universe,
+            unlockedBankedXp: summary.recentDefeatedBoss.unlockedBankedXp,
+            defeatedAt: summary.recentDefeatedBoss.defeatedAt,
+          });
+        }
+      }
       setShared({
         data: summary,
         isLoading: false,
@@ -142,11 +176,24 @@ export function useRankingSummary(options?: { revalidateOnMount?: boolean }) {
     []
   );
 
+  const rerollBoss = useCallback(async (input: RerollBossInput = {}) => {
+    const summary = await rankingApi.rerollBoss(input);
+    invalidateFrontendRankingDetailsCache();
+    setShared({
+      data: summary,
+      isLoading: false,
+      error: null,
+      fetchedAt: Date.now(),
+    });
+    return summary;
+  }, []);
+
   return {
     ranking: state.data,
     isLoading: state.isLoading,
     error: state.error,
     refresh,
     updatePreferences,
+    rerollBoss,
   };
 }

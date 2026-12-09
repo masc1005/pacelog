@@ -4,6 +4,8 @@ import { ArrowLeft, Flame, Shield, Target, Trophy } from 'lucide-react';
 import { RANK_UNIVERSE_LABELS } from '@pacelog/shared';
 import type { RankingDetails } from '@pacelog/shared';
 import { RankArchetypeEmblem } from '../components/RankArchetypeEmblem';
+import { BossBestiarySection } from '../components/BossBestiarySection';
+import { BossGateCard } from '../components/BossGateCard';
 import { useRankingDetails } from '../hooks/useRankingDetails';
 
 const LIME = '#C8FF47';
@@ -67,10 +69,17 @@ function SummaryCard({ details }: { details: RankingDetails }) {
             <span className="ml-1 text-xs font-medium text-slate-400">pts</span>
           </span>
           <span className="font-mono text-xs text-slate-400">
-            {isMax ? 'Patamar máximo' : `Faltam ${numberFmt.format(summary.pointsToNextTier)} pts`}
+            {isMax
+              ? 'Patamar máximo'
+              : summary.isPromotionLocked
+                ? `⚔ Prova ativa · +${numberFmt.format(summary.bankedXp ?? 0)} XP no cofre`
+                : `Faltam ${numberFmt.format(summary.pointsToNextTier)} pts`}
           </span>
         </div>
-        <ProgressBar percent={isMax ? 100 : summary.progressPercent} />
+        <ProgressBar
+          percent={isMax ? 100 : summary.progressPercent}
+          color={summary.isPromotionLocked ? '#FF6B4A' : LIME}
+        />
       </div>
 
       <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#151E2C] px-3 py-2">
@@ -391,11 +400,13 @@ export function RankDetailsPage() {
       ) : details ? (
         <>
           <SummaryCard details={details} />
+          {details.activeBoss && <BossGateCard boss={details.activeBoss} />}
           <ConvergenceSection details={details} />
           <PillarsSection details={details} />
           <HighlightsSection details={details} />
           <NextTierSection details={details} />
           <SportsSection details={details} />
+          <BossBestiarySection defeatedBosses={details.defeatedBosses ?? []} />
           <TimelineSection details={details} />
         </>
       ) : null}

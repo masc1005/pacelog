@@ -17,6 +17,7 @@ import {
   ArrowRight,
   GitBranch,
   Award,
+  Swords,
 } from 'lucide-react';
 import { RANKING_TIERS, RANK_UNIVERSE_LABELS } from '@pacelog/shared';
 import type { DomainProgressDTO, RankingTier, SportRankTrend } from '@pacelog/shared';
@@ -24,6 +25,7 @@ import { Card } from '../../../components/ui/Card';
 import { RankArchetypeEmblem } from './RankArchetypeEmblem';
 import { TalentTreeView } from './TalentTreeView';
 import { DomainDetailSheet } from './DomainDetailSheet';
+import { BossGateCard } from './BossGateCard';
 import { useRankingSummary } from '../hooks/useRankingSummary';
 
 interface PowerBracketGroup {
@@ -102,7 +104,8 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
   currentPoints,
 }) => {
   const isCurrent = tier.level === currentLevel;
-  const isUnlocked = currentPoints >= tier.minPoints;
+  const isUnlocked = tier.level <= currentLevel;
+  const isBossGatedNext = tier.level === currentLevel + 1 && currentPoints >= tier.minPoints;
   const missingPoints = Math.max(0, tier.minPoints - currentPoints);
 
   return (
@@ -180,6 +183,11 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
             <CheckCircle2 className="h-3.5 w-3.5" />
             Superado
           </span>
+        ) : isBossGatedNext ? (
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#FF6B4A]">
+            <Swords className="h-3 w-3" />
+            Guardião Ativo
+          </span>
         ) : (
           <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#94A3B8]">
             <Lock className="h-3 w-3" />
@@ -188,11 +196,13 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
         )}
 
         <span className="font-mono text-[10px] text-[#64748B]">
-          {!isUnlocked
-            ? `Faltam ${missingPoints.toLocaleString('pt-BR')} pts`
-            : tier.maxPoints !== null
-              ? `${tier.minPoints.toLocaleString('pt-BR')}–${tier.maxPoints.toLocaleString('pt-BR')} pts`
-              : `${tier.minPoints.toLocaleString('pt-BR')}+ pts`}
+          {isBossGatedNext
+            ? 'XP 100% • Derrote o Boss'
+            : !isUnlocked
+              ? `Faltam ${missingPoints.toLocaleString('pt-BR')} pts`
+              : tier.maxPoints !== null
+                ? `${tier.minPoints.toLocaleString('pt-BR')}–${tier.maxPoints.toLocaleString('pt-BR')} pts`
+                : `${tier.minPoints.toLocaleString('pt-BR')}+ pts`}
         </span>
       </div>
     </div>
@@ -200,7 +210,7 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
 };
 
 export const RankingTabView: React.FC = () => {
-  const { ranking, isLoading, error, refresh } = useRankingSummary({
+  const { ranking, isLoading, error, refresh, rerollBoss } = useRankingSummary({
     revalidateOnMount: true,
   });
   const [searchParams, setSearchParams] = useSearchParams();
@@ -208,6 +218,33 @@ export const RankingTabView: React.FC = () => {
   const activeSubView: 'patamar' | 'tree' = viewParam === 'tree' ? 'tree' : 'patamar';
   const [showAllTiers, setShowAllTiers] = useState(false);
   const [selectedDomain, setSelectedDomain] = useState<DomainProgressDTO | null>(null);
+  const [isRerolling, setIsRerolling] = useState(false);
+  const [rerollFeedback, setRerollFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const handleRerollBoss = async () => {
+    if (!ranking?.activeBoss || isRerolling) return;
+    setIsRerolling(true);
+    setRerollFeedback(null);
+    try {
+      const reason =
+        ranking.activeBoss.rerollReason === 'injury_conflict' ? 'injury_conflict' : 'tactical';
+      await rerollBoss({ reason });
+      setRerollFeedback({
+        type: 'success',
+        message: 'Prova adaptada com sucesso para uma modalidade ativa compatível.',
+      });
+    } catch (err: any) {
+      setRerollFeedback({
+        type: 'error',
+        message: err?.message || 'Não foi possível adaptar a prova no momento.',
+      });
+    } finally {
+      setIsRerolling(false);
+    }
+  };
 
   const handleSelectSubView = (view: 'patamar' | 'tree') => {
     const next = new URLSearchParams(searchParams);
@@ -402,6 +439,12 @@ export const RankingTabView: React.FC = () => {
                 <span className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8] px-2.5 py-0.5 rounded-full bg-[#151E2C]">
                   {RANK_UNIVERSE_LABELS[currentTier.universe]}
                 </span>
+                {(ranking.activeBoss || overall.isPromotionLocked) && (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF6B4A] bg-[#FF6B4A]/15 border border-[#FF6B4A]/35 px-2.5 py-0.5 rounded-full">
+                    <Swords className="h-3 w-3" />
+                    ⚔ Prova Ativa
+                  </span>
+                )}
               </div>
 
               <h2 className="font-sans text-xl sm:text-2xl font-bold text-[#F1F5F9] leading-tight">
@@ -456,9 +499,15 @@ export const RankingTabView: React.FC = () => {
                     NV {nextTier.level} • {nextTier.title}
                   </strong>
                 </span>
-                <span style={{ color: currentTier.accentColor }} className="font-mono text-[11px] font-bold">
-                  Faltam {overall.pointsToNextTier.toLocaleString('pt-BR')} pts ({overall.progressPercent}%)
-                </span>
+                {ranking.activeBoss || overall.isPromotionLocked ? (
+                  <span className="font-mono tabular-nums text-[11px] font-bold text-[#FF6B4A]">
+                    ⚔ Portão Bloqueado • +{(overall.bankedXp ?? 0).toLocaleString('pt-BR')} XP no cofre (100%)
+                  </span>
+                ) : (
+                  <span style={{ color: currentTier.accentColor }} className="font-mono text-[11px] font-bold">
+                    Faltam {overall.pointsToNextTier.toLocaleString('pt-BR')} pts ({overall.progressPercent}%)
+                  </span>
+                )}
               </>
             ) : (
               <>
@@ -475,7 +524,10 @@ export const RankingTabView: React.FC = () => {
             <div
               style={{
                 width: `${overall.progressPercent}%`,
-                backgroundColor: currentTier.accentColor,
+                backgroundColor:
+                  ranking.activeBoss || overall.isPromotionLocked
+                    ? '#FF6B4A'
+                    : currentTier.accentColor,
               }}
               className="h-full rounded-full transition-all duration-500"
             />
@@ -537,6 +589,31 @@ export const RankingTabView: React.FC = () => {
           <ArrowRight className="h-4 w-4 shrink-0" />
         </Link>
       </Card>
+
+      {/* ==========================================
+          1.5. MODO DESAFIO DE PROMOÇÃO (GUARDIÃO ATIVO)
+      ========================================== */}
+      {ranking.activeBoss && (
+        <div className="flex flex-col gap-2">
+          <BossGateCard
+            boss={ranking.activeBoss}
+            onReroll={handleRerollBoss}
+            isRerolling={isRerolling}
+          />
+          {rerollFeedback && (
+            <p
+              role="status"
+              className={`px-3 py-2 rounded-xl font-sans text-xs border ${
+                rerollFeedback.type === 'success'
+                  ? 'bg-[#34D399]/10 border-[#34D399]/30 text-[#34D399]'
+                  : 'bg-[#FF6B4A]/10 border-[#FF6B4A]/30 text-[#FF6B4A]'
+              }`}
+            >
+              {rerollFeedback.message}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* ==========================================
           2. MAESTRIA POR DOMÍNIO (GRID 2×2)

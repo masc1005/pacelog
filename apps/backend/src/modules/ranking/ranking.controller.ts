@@ -40,6 +40,15 @@ export class RankingController {
       next(error);
     }
   }
+
+  async rerollBoss(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const summary = await rankingService.rerollBossGate(req.userId!);
+      res.status(200).json(summary);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const rankingController = new RankingController();

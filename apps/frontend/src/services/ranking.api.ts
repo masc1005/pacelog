@@ -4,6 +4,7 @@ import type {
   RankingDetails,
   TalentTreeDTO,
   UpdateConvergencePreferencesInput,
+  RerollBossInput,
 } from '@pacelog/shared';
 
 export const rankingApi = {
@@ -20,6 +21,11 @@ export const rankingApi = {
   updatePreferences: (input: UpdateConvergencePreferencesInput) =>
     apiClient<RankingSummary>('/api/ranking/preferences', {
       method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+  rerollBoss: (input: RerollBossInput = {}) =>
+    apiClient<RankingSummary>('/api/ranking/boss/reroll', {
+      method: 'POST',
       body: JSON.stringify(input),
     }),
 };

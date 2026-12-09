@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { strengthSessionService } from './strength-session.service.js';
+import { rankingService } from '../ranking/ranking.service.js';
 import { strengthAIService } from './strength-ai.service.js';
 import { insightService } from '../insights/insight.service.js';
 import type {
@@ -259,12 +260,23 @@ export async function finishSessionController(
   next: NextFunction
 ): Promise<void> {
   try {
+    const userId = req.userId!;
     const session = await strengthSessionService.finishSession(
-      req.userId!,
+      userId,
       p(req.params.id),
       req.body as FinishSessionInput
     );
-    res.status(200).json({ success: true, data: session.toJSON() });
+    const bossDefeatedEvent = await rankingService
+      .evaluateBossAfterWorkout(userId)
+      .catch(() => null);
+    res.status(200).json({
+      success: true,
+      data: {
+        ...session.toJSON(),
+        ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
+      },
+      ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
+    });
   } catch (error) {
     next(error);
   }

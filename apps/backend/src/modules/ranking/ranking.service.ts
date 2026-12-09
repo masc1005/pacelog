@@ -10,6 +10,7 @@ import {
   resolveTierByPoints,
   resolveUnifiedAthleteClass,
   type AthleticDomainId,
+  type BossDefeatedEventDTO,
   type ConvergenceStateDTO,
   type RankingDetails,
   type RankingPillarBreakdownItem,
@@ -39,6 +40,7 @@ import {
   computeConvergenceState,
   type ConvergenceSportStatInput,
 } from './convergence.engine.js';
+import { bossGateService } from './boss-gate.service.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { cache } from '../../config/cache.js';
 import { HttpError } from '../../utils/httpError.js';
@@ -1726,7 +1728,38 @@ export class RankingService {
     }
 
     const input = await this.loadUserRankingInput(userId);
-    const summary = computeRankingSummaryFromData(input);
+    const baseSummary = computeRankingSummaryFromData(input);
+    const bossView = await bossGateService.reconcileForUser({
+      userId,
+      totalOverallPoints: baseSummary.overall.points,
+      earnedTier: baseSummary.overall.tier,
+      earnedNextTier: baseSummary.overall.nextTier,
+      earnedPointsToNextTier: baseSummary.overall.pointsToNextTier,
+      earnedProgressPercent: baseSummary.overall.progressPercent,
+      userSports: (input.userSports ?? []).map((us) => ({
+        sportKey: us.sportKey,
+        displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
+        isActive: us.isActive,
+      })),
+      sessions: input.sessions,
+    });
+
+    const summary: RankingSummary = RankingSummarySchema.parse({
+      ...baseSummary,
+      overall: {
+        ...baseSummary.overall,
+        tier: bossView.effectiveTier,
+        nextTier: bossView.effectiveNextTier,
+        pointsToNextTier: bossView.effectivePointsToNextTier,
+        progressPercent: bossView.effectiveProgressPercent,
+        isPromotionLocked: bossView.isPromotionLocked,
+        bankedXp: bossView.bankedXp,
+        activeBoss: bossView.activeBoss,
+      },
+      activeBoss: bossView.activeBoss,
+      bankedXp: bossView.bankedXp,
+      recentDefeatedBoss: bossView.recentDefeatedBoss,
+    });
 
     await cache.set(cacheKey, JSON.stringify(summary), { ex: RANKING_CACHE_TTL_SECONDS });
 
@@ -1754,11 +1787,113 @@ export class RankingService {
     }
 
     const input = await this.loadUserRankingInput(userId);
-    const details = computeRankingDetailsFromData(input);
+    const baseDetails = computeRankingDetailsFromData(input);
+    const bossView = await bossGateService.reconcileForUser({
+      userId,
+      totalOverallPoints: baseDetails.summary.points,
+      earnedTier: baseDetails.summary.tier,
+      earnedNextTier: baseDetails.summary.nextTier,
+      earnedPointsToNextTier: baseDetails.summary.pointsToNextTier,
+      earnedProgressPercent: baseDetails.summary.progressPercent,
+      userSports: (input.userSports ?? []).map((us) => ({
+        sportKey: us.sportKey,
+        displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
+        isActive: us.isActive,
+      })),
+      sessions: input.sessions,
+    });
+
+    const unlockedMilestones = baseDetails.unlockedMilestones.filter(
+      (m) => m.level <= bossView.effectiveTier.level
+    );
+    const safeMilestones =
+      unlockedMilestones.length > 0 ? unlockedMilestones : [baseDetails.unlockedMilestones[0]];
+
+    const nextTierPlan = bossView.activeBoss
+      ? {
+          nextLevel: bossView.activeBoss.targetLevel,
+          nextTitle: bossView.activeBoss.targetTierTitle,
+          pointsRemaining: 0,
+          estimatedWeeksAtCurrentPace: null,
+          actionableSteps: [
+            `Guardião ativo (${bossView.activeBoss.bossName}): ${bossView.activeBoss.conditions
+              .map((c) => c.label)
+              .join(' • ')}`,
+            bossView.activeBoss.tacticalTip,
+          ],
+        }
+      : baseDetails.nextTierPlan;
+
+    const details: RankingDetails = RankingDetailsSchema.parse({
+      ...baseDetails,
+      summary: {
+        ...baseDetails.summary,
+        level: bossView.effectiveTier.level,
+        title: bossView.effectiveTier.title,
+        universe: bossView.effectiveTier.universe,
+        tagline: bossView.effectiveTier.tagline,
+        accentColor: bossView.effectiveTier.accentColor,
+        tier: bossView.effectiveTier,
+        nextTier: bossView.effectiveNextTier,
+        pointsToNextTier: bossView.effectivePointsToNextTier,
+        progressPercent: bossView.effectiveProgressPercent,
+        isPromotionLocked: bossView.isPromotionLocked,
+        bankedXp: bossView.bankedXp,
+      },
+      unlockedMilestones: safeMilestones,
+      nextTierPlan,
+      activeBoss: bossView.activeBoss,
+      bankedXp: bossView.bankedXp,
+      defeatedBosses: bossView.defeatedBosses,
+    });
 
     await cache.set(cacheKey, JSON.stringify(details), { ex: RANKING_CACHE_TTL_SECONDS });
 
     return details;
+  }
+
+  /**
+   * Avalia impacto pós-sessão no Boss Gate (dano de HP, derrota e liberação de bankedXp),
+   * retornando `BossDefeatedEventDTO` caso o treino tenha zerado o HP do Guardião.
+   */
+  async evaluateBossAfterWorkout(userId: string): Promise<BossDefeatedEventDTO | null> {
+    const input = await this.loadUserRankingInput(userId);
+    const baseSummary = computeRankingSummaryFromData(input);
+    const bossView = await bossGateService.reconcileForUser({
+      userId,
+      totalOverallPoints: baseSummary.overall.points,
+      earnedTier: baseSummary.overall.tier,
+      earnedNextTier: baseSummary.overall.nextTier,
+      earnedPointsToNextTier: baseSummary.overall.pointsToNextTier,
+      earnedProgressPercent: baseSummary.overall.progressPercent,
+      userSports: (input.userSports ?? []).map((us) => ({
+        sportKey: us.sportKey,
+        displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
+        isActive: us.isActive,
+      })),
+      sessions: input.sessions,
+    });
+
+    await invalidateUserRankingCache(userId);
+    return bossView.bossDefeatedEvent;
+  }
+
+  /**
+   * Executa o Reroll Tático ("Adaptar Prova") do Guardião ativo e devolve o RankingSummary atualizado.
+   */
+  async rerollBossGate(userId: string): Promise<RankingSummary> {
+    const input = await this.loadUserRankingInput(userId);
+    await bossGateService.rerollActiveBoss({
+      userId,
+      userSports: (input.userSports ?? []).map((us) => ({
+        sportKey: us.sportKey,
+        displayName: us.displayName || SPORT_DISPLAY_NAMES[us.sportKey] || us.sportKey,
+        isActive: us.isActive,
+      })),
+      sessions: input.sessions,
+    });
+    await invalidateUserRankingCache(userId);
+    return this.getUserRanking(userId, { bypassCache: true });
   }
 
   async updatePreferences(
