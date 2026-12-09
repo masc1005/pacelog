@@ -213,7 +213,8 @@ describe('Profile Module & Authorization Integration Tests', () => {
       expect(res.body.profile.currentWeightKg).toBe(88.5);
       expect(res.body.profile.primaryGoal).toBe('hybrid_athlete');
       expect(res.body.talentTree).toBeDefined();
-      expect(res.body.talentTree.build.name).toBe('Combate Híbrido');
+      expect(res.body.talentTree.build.name).toBe('Caminho do Taijutsu');
+      expect(res.body.ranking.overall.routeName).toBe(res.body.talentTree.build.name);
       expect(res.body.ranking.convergence.isManualFocus).toBe(true);
       expect(res.body.ranking.convergence.routeId).toBe('caminho_taijutsu');
 
