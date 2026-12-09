@@ -5,7 +5,7 @@ import { LoadSummaryCard } from '../../components/progress/LoadSummaryCard';
 import { GoalHighlightCard } from '../../components/goals/GoalHighlightCard';
 import { WeeklyScheduleCard } from '../../components/schedule/WeeklyScheduleCard';
 import { DailyReadinessCard } from '../../components/readiness/DailyReadinessCard';
-import { BossGateCard } from '../../features/ranking/components/BossGateCard';
+import { BossHomeStrip } from '../../features/ranking/components/BossHomeStrip';
 import { useRankingSummary } from '../../features/ranking/hooks/useRankingSummary';
 import { Flame, ChevronRight, Clock } from 'lucide-react';
 import type { ProgressSummaryDTO, ProgressOverviewDTO, LoadSummary } from '@pacelog/shared';
@@ -85,8 +85,16 @@ export const HomePage: React.FC = () => {
       {/* 1. Topo: Pílula compacta de Prontidão (score% • sono • peso) + micro-badge coral de dor ativa */}
       <DailyReadinessCard compact />
 
-      {/* 1.5. Guardião de Patamar ativo (aparece apenas quando 100% do XP bloqueia a promoção) */}
-      {ranking?.activeBoss && <BossGateCard boss={ranking.activeBoss} compact />}
+      {/* 1.5. Modo Alerta do Guardião no topo apenas quando 100% do XP está bloqueado */}
+      {ranking?.overall.isPromotionLocked && (
+        <BossHomeStrip
+          boss={ranking.activeBoss ?? null}
+          bossStatus={ranking.bossStatus}
+          isPromotionLocked
+          bankedXp={ranking.bankedXp ?? ranking.overall.bankedXp ?? 0}
+          targetLevel={ranking.overall.nextTier?.level}
+        />
+      )}
 
       {/* 2 & 3. Mini-Strip Interativo da Agenda Semanal + Card Hero "Treino de Hoje" */}
       <WeeklyScheduleCard recentSessions={sessions} compact />
@@ -131,6 +139,15 @@ export const HomePage: React.FC = () => {
 
         <GoalHighlightCard compact />
       </section>
+
+      {/* 4.5. Strip compacto de 2 linhas do Guardião enquanto XP < 100% e Boss ativo */}
+      {!ranking?.overall.isPromotionLocked && ranking?.activeBoss && (
+        <BossHomeStrip
+          boss={ranking.activeBoss}
+          bossStatus={ranking.bossStatus}
+          isPromotionLocked={false}
+        />
+      )}
 
       {/* 5. Coach IA recolhido por padrão em 1 linha violeta clicável */}
       <AICoachWidget compact />

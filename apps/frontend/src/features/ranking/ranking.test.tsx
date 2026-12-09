@@ -18,6 +18,7 @@ import type {
 import { RankArchetypeEmblem } from './components/RankArchetypeEmblem';
 import { RankingBadgePill } from './components/RankingBadgePill';
 import { RankingTabView } from './components/RankingTabView';
+import { BossHomeStrip } from './components/BossHomeStrip';
 import { RankDetailsPage } from './pages/RankDetailsPage';
 import { TalentTreeView } from './components/TalentTreeView';
 
@@ -36,6 +37,7 @@ vi.mock('./hooks/useRankingSummary', () => ({
     error: null,
     refresh: vi.fn(),
     updatePreferences: vi.fn(),
+    spawnBoss: vi.fn(),
     rerollBoss: vi.fn(),
   }),
   invalidateFrontendRankingCache: vi.fn(),
@@ -453,9 +455,59 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     expect(treeHtml).toContain('somado ao Rank Principal');
   });
 
-  it('exibe indicador ⚔ na RankingBadgePill, card do Guardião na RankingTabView e Bestiário na RankDetailsPage', () => {
+  it('exibe 2 Chaves (ACTIVE, DEFEATED, PENDING_SPAWN), BossHomeStrip, selos ⚔/✓ na RankingBadgePill e Bestiário', () => {
     const t6 = RANKING_TIERS.find((t) => t.level === 6)!;
     const t7 = RANKING_TIERS.find((t) => t.level === 7)!;
+
+    const demoActiveBoss = {
+      id: 'boss_lv6_to_7_demo',
+      status: 'ACTIVE' as const,
+      sourceTierLevel: t6.level,
+      sourceTierTitle: t6.title,
+      sourceUniverse: t6.universe,
+      lockedLevel: 6,
+      targetLevel: 7,
+      targetTierTitle: t7.title,
+      universe: t6.universe,
+      accentColor: t6.accentColor,
+      era: 2 as const,
+      difficultyTier: 'dificil' as const,
+      difficultyBadge: 'DIFÍCIL • ERA 2',
+      isEraMilestone: false,
+      bossName: 'Mestre Marin — Prova da Urna de Bronze',
+      bossTitle: 'Provação de Aspirante do Santuário • Rumo a Nv. 7',
+      drawnSports: ['boxing'],
+      drawnSportNames: ['Boxe'],
+      lore: 'Sustente o ritmo sob pressão sem baixar a guarda.',
+      tacticalTip: 'Priorize deslocamento e jabs retos nos rounds finais.',
+      hpRemainingPercent: 45,
+      bankedXp: 150,
+      gateMinPoints: t7.minPoints,
+      windowDays: null,
+      spawnedAt: '2026-12-08T10:00:00.000Z',
+      expiresAt: null,
+      canReroll: true,
+      rerollReason: 'weekly_tactical' as const,
+      nextRerollAvailableAt: null,
+      conditions: [
+        {
+          id: 'cond_1',
+          type: 'BOXING_ROUNDS_SINGLE_SESSION' as const,
+          sportSlug: 'boxing',
+          sportName: 'Boxe',
+          label: 'Fechar 1 sessão de Boxe com >= 18 rounds e RPE >= 7.5',
+          targetValue: 18,
+          minAllowedTarget: 15,
+          maxAllowedTarget: 20,
+          currentValue: 10,
+          minRpe: 7.5,
+          unit: 'rounds',
+          mode: 'single_session' as const,
+          progressPercent: 55,
+          completed: false,
+        },
+      ],
+    };
 
     mockRankingState.ranking = {
       overall: {
@@ -465,6 +517,8 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
         pointsToNextTier: 0,
         progressPercent: 100,
         isPromotionLocked: true,
+        bossStatus: 'ACTIVE',
+        gateStatus: 'GATE_LOCKED',
         bankedXp: 150,
         breakdown: {
           consistencyPoints: 500,
@@ -474,94 +528,124 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
         inactivityShieldDaysLeft: 14,
       },
       bySport: [],
-      activeBoss: {
-        id: 'boss_lv7_demo',
-        status: 'ACTIVE',
-        lockedLevel: 6,
-        targetLevel: 7,
-        targetTierTitle: t7.title,
-        universe: t7.universe,
-        accentColor: t7.accentColor,
-        era: 2,
-        difficultyTier: 'dificil',
-        difficultyBadge: 'DIFÍCIL • ERA 2',
-        isEraMilestone: false,
-        bossName: 'Kurogane, o Sentinela do Ritmo',
-        bossTitle: 'Guardião do Patamar Nv. 7 • Chunin',
-        drawnSports: ['boxing'],
-        drawnSportNames: ['Boxe'],
-        lore: 'Sustente o ritmo sob pressão sem baixar a guarda.',
-        tacticalTip: 'Priorize deslocamento e jabs retos nos rounds finais.',
-        hpRemainingPercent: 45,
-        bankedXp: 150,
-        gateMinPoints: t7.minPoints,
-        windowDays: null,
-        spawnedAt: '2026-12-08T10:00:00.000Z',
-        expiresAt: null,
-        canReroll: true,
-        rerollReason: 'weekly_tactical',
-        nextRerollAvailableAt: null,
-        conditions: [
-          {
-            id: 'cond_1',
-            type: 'BOXING_ROUNDS_SINGLE_SESSION',
-            sportSlug: 'boxing',
-            sportName: 'Boxe',
-            label: 'Fechar 1 sessão de Boxe com >= 18 rounds e RPE >= 7.5',
-            targetValue: 18,
-            minAllowedTarget: 15,
-            maxAllowedTarget: 20,
-            currentValue: 10,
-            minRpe: 7.5,
-            unit: 'rounds',
-            mode: 'single_session',
-            progressPercent: 55,
-            completed: false,
-          },
-        ],
-      },
+      bossStatus: 'ACTIVE',
+      gateStatus: 'GATE_LOCKED',
+      activeBoss: demoActiveBoss,
     };
 
-    const pillHtml = renderToString(
+    const pillLockedHtml = renderToString(
       <MemoryRouter>
         <RankingBadgePill />
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
-    expect(pillHtml).toContain('NV 6');
-    expect(pillHtml).toContain('⚔');
+    expect(pillLockedHtml).toContain('NV 6');
+    expect(pillLockedHtml).toContain('⚔');
 
-    const tabHtml = renderToString(
+    const tabActiveHtml = renderToString(
       <MemoryRouter initialEntries={['/progress?tab=rank']}>
         <RankingTabView />
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
-    expect(tabHtml).toContain('Kurogane, o Sentinela do Ritmo');
-    expect(tabHtml).toContain('HP 45%');
-    expect(tabHtml).toContain('150 XP no cofre');
-    expect(tabHtml).toContain('Adaptar Prova');
-    expect(tabHtml).toContain('Prova Ativa');
+    expect(tabActiveHtml).toContain('Mestre Marin — Prova da Urna de Bronze');
+    expect(tabActiveHtml).toContain('HP 45%');
+    expect(tabActiveHtml).toContain('150 XP no cofre');
+    expect(tabActiveHtml).toContain('Adaptar Prova');
 
+    // BossHomeStrip em modo compacto (<100% XP) vs modo PORTÃO BLOQUEADO (100% XP)
+    const homeCompactHtml = renderToString(
+      <MemoryRouter>
+        <BossHomeStrip boss={demoActiveBoss} bossStatus="ACTIVE" isPromotionLocked={false} />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(homeCompactHtml).toContain('Mestre Marin — Prova da Urna de Bronze');
+    expect(homeCompactHtml).toContain('HP 45%');
+
+    const homeLockedHtml = renderToString(
+      <MemoryRouter>
+        <BossHomeStrip
+          boss={demoActiveBoss}
+          bossStatus="ACTIVE"
+          isPromotionLocked
+          bankedXp={150}
+        />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(homeLockedHtml).toContain('PORTÃO BLOQUEADO');
+    expect(homeLockedHtml).toContain('+150 XP no cofre');
+
+    // Estado DEFEATED (PORTÃO ABERTO): selo ✓ na RankingBadgePill e card verde na RankingTabView
+    const defeatedDemo = {
+      id: 'boss_lv6_defeated',
+      sourceTierLevel: t6.level,
+      sourceTierTitle: t6.title,
+      sourceUniverse: t6.universe,
+      lockedLevel: 6,
+      targetLevel: 7,
+      targetTierTitle: t7.title,
+      universe: t6.universe,
+      bossName: 'Mestre Marin — Prova da Urna de Bronze',
+      bossTitle: 'Provação de Aspirante do Santuário • Rumo a Nv. 7',
+      difficultyTier: 'dificil' as const,
+      difficultyBadge: 'DIFÍCIL • ERA 2',
+      isEraMilestone: false,
+      drawnSports: ['boxing'],
+      drawnSportNames: ['Boxe'],
+      defeatedAt: '2026-12-08T14:00:00.000Z',
+      unlockedBankedXp: 120,
+      decisiveSessionIds: ['sess-1'],
+    };
+
+    mockRankingState.ranking = {
+      ...mockRankingState.ranking,
+      overall: {
+        ...mockRankingState.ranking.overall,
+        isPromotionLocked: false,
+        bossStatus: 'DEFEATED',
+        gateStatus: 'GATE_OPEN',
+        progressPercent: 68,
+        pointsToNextTier: 120,
+      },
+      bossStatus: 'DEFEATED',
+      gateStatus: 'GATE_OPEN',
+      activeBoss: null,
+      currentLevelDefeatedBoss: defeatedDemo,
+    };
+
+    const pillOpenHtml = renderToString(
+      <MemoryRouter>
+        <RankingBadgePill />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(pillOpenHtml).toContain('✓');
+
+    const tabOpenHtml = renderToString(
+      <MemoryRouter initialEntries={['/progress?tab=rank']}>
+        <RankingTabView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(tabOpenHtml).toContain('DERROTADO ✓ • PORTÃO ABERTO');
+
+    // Estado PENDING_SPAWN: aviso discreto + botão Invocar Guardião
+    mockRankingState.ranking = {
+      ...mockRankingState.ranking,
+      bossStatus: 'PENDING_SPAWN',
+      gateStatus: 'IN_PROGRESS',
+      activeBoss: null,
+      currentLevelDefeatedBoss: null,
+      pendingSpawnReason: 'A IA está sincronizando.',
+    };
+    const tabPendingHtml = renderToString(
+      <MemoryRouter initialEntries={['/progress?tab=rank']}>
+        <RankingTabView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(tabPendingHtml).toContain('Guardião aguardando invocação pela IA');
+    expect(tabPendingHtml).toContain('Invocar Guardião');
+
+    // Bestiário na RankDetailsPage
     mockDetailsState.details = {
       ...(mockDetailsState.details as RankingDetails),
-      defeatedBosses: [
-        {
-          id: 'boss_lv6_defeated',
-          lockedLevel: 5,
-          targetLevel: 6,
-          targetTierTitle: t6.title,
-          universe: t6.universe,
-          bossName: 'Valkor, o Guardião de Ferro',
-          bossTitle: 'Guardião do Patamar Nv. 6 • Aspirante do Santuário',
-          difficultyTier: 'moderado',
-          difficultyBadge: 'MODERADO • ERA 2',
-          isEraMilestone: false,
-          drawnSports: ['strength'],
-          drawnSportNames: ['Musculação'],
-          defeatedAt: '2026-12-05T14:00:00.000Z',
-          unlockedBankedXp: 120,
-          decisiveSessionIds: ['sess-1'],
-        },
-      ],
+      defeatedBosses: [defeatedDemo],
     };
 
     const detailsHtml = renderToString(
@@ -570,7 +654,7 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
     expect(detailsHtml).toContain('Bestiário (Guardiões Derrotados)');
-    expect(detailsHtml).toContain('Valkor, o Guardião de Ferro');
+    expect(detailsHtml).toContain('Mestre Marin — Prova da Urna de Bronze');
     expect(detailsHtml).toContain('+120 XP');
   });
 });

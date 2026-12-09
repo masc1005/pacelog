@@ -12,6 +12,8 @@ import {
 } from './ranking.types.js';
 import {
   ActiveBossGateSchema,
+  BossGateKeyStatusSchema,
+  BossStatusSchema,
   DefeatedBossSummarySchema,
 } from './boss-gate.schemas.js';
 
@@ -140,6 +142,8 @@ export const OverallRankingSchema = z.object({
   inactivityShieldDaysLeft: z.number().int().min(0).max(14),
   isPromotionLocked: z.boolean().optional(),
   bankedXp: z.number().int().nonnegative().optional(),
+  bossStatus: BossStatusSchema.optional(),
+  gateStatus: BossGateKeyStatusSchema.optional(),
   activeBoss: ActiveBossGateSchema.nullable().optional(),
 });
 
@@ -158,7 +162,11 @@ export const RankingSummarySchema = z.object({
   overall: OverallRankingSchema,
   bySport: z.array(SportRankingItemSchema),
   convergence: ConvergenceStateSchema.optional(),
+  bossStatus: BossStatusSchema.optional(),
+  gateStatus: BossGateKeyStatusSchema.optional(),
   activeBoss: ActiveBossGateSchema.nullable().optional(),
+  currentLevelDefeatedBoss: DefeatedBossSummarySchema.nullable().optional(),
+  pendingSpawnReason: z.string().nullable().optional(),
   bankedXp: z.number().int().nonnegative().optional(),
   recentDefeatedBoss: DefeatedBossSummarySchema.nullable().optional(),
 });
@@ -182,6 +190,8 @@ export const RankingDetailsSummarySchema = z.object({
   inactivityShieldDaysLeft: z.number().int().min(0).max(14),
   isPromotionLocked: z.boolean().optional(),
   bankedXp: z.number().int().nonnegative().optional(),
+  bossStatus: BossStatusSchema.optional(),
+  gateStatus: BossGateKeyStatusSchema.optional(),
 });
 
 export const RankingPillarBreakdownItemSchema = z.object({
@@ -260,7 +270,11 @@ export const RankingDetailsSchema = z.object({
   unlockedMilestones: z.array(RankingUnlockedMilestoneSchema).min(1),
   nextTierPlan: RankingNextTierPlanSchema,
   convergence: ConvergenceStateSchema.optional(),
+  bossStatus: BossStatusSchema.optional(),
+  gateStatus: BossGateKeyStatusSchema.optional(),
   activeBoss: ActiveBossGateSchema.nullable().optional(),
+  currentLevelDefeatedBoss: DefeatedBossSummarySchema.nullable().optional(),
+  pendingSpawnReason: z.string().nullable().optional(),
   bankedXp: z.number().int().nonnegative().optional(),
   defeatedBosses: z.array(DefeatedBossSummarySchema).optional(),
 });

@@ -12,6 +12,9 @@ import {
 
 export interface IStoredActiveBoss {
   id: string;
+  sourceTierLevel: number;
+  sourceTierTitle: string;
+  sourceUniverse: RankUniverse;
   lockedLevel: number;
   targetLevel: number;
   targetTierTitle: string;
@@ -40,6 +43,8 @@ export interface IBossGateProgressDocument extends Document {
   highestUnlockedLevel: number;
   lastDrawnSports: string[];
   lastRerolledAt: Date | null;
+  pendingSpawnForLevel: number | null;
+  lastSpawnError: string | null;
   activeBoss: IStoredActiveBoss | null;
   defeatedBosses: DefeatedBossSummaryDTO[];
   lastDefeatedEvent: {
@@ -75,6 +80,9 @@ const bossConditionSubSchema = new Schema<BossConditionDTO>(
 const activeBossSubSchema = new Schema<IStoredActiveBoss>(
   {
     id: { type: String, required: true },
+    sourceTierLevel: { type: Number, required: true, default: 1 },
+    sourceTierTitle: { type: String, required: true, default: 'Iniciante' },
+    sourceUniverse: { type: String, required: true, enum: RANK_UNIVERSES, default: 'base' },
     lockedLevel: { type: Number, required: true },
     targetLevel: { type: Number, required: true },
     targetTierTitle: { type: String, required: true },
@@ -103,6 +111,9 @@ const activeBossSubSchema = new Schema<IStoredActiveBoss>(
 const defeatedBossSubSchema = new Schema<DefeatedBossSummaryDTO>(
   {
     id: { type: String, required: true },
+    sourceTierLevel: { type: Number, required: true, default: 1 },
+    sourceTierTitle: { type: String, required: true, default: 'Iniciante' },
+    sourceUniverse: { type: String, required: true, enum: RANK_UNIVERSES, default: 'base' },
     lockedLevel: { type: Number, required: true },
     targetLevel: { type: Number, required: true },
     targetTierTitle: { type: String, required: true },
@@ -127,6 +138,8 @@ const bossGateProgressSchema = new Schema<IBossGateProgressDocument>(
     highestUnlockedLevel: { type: Number, required: true, default: 1, min: 1 },
     lastDrawnSports: { type: [String], default: [] },
     lastRerolledAt: { type: Date, default: null },
+    pendingSpawnForLevel: { type: Number, default: null },
+    lastSpawnError: { type: String, default: null },
     activeBoss: { type: activeBossSubSchema, default: null },
     defeatedBosses: { type: [defeatedBossSubSchema], default: [] },
     lastDefeatedEvent: {

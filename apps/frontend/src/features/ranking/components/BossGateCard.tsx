@@ -1,111 +1,169 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
-  ChevronRight,
   RefreshCw,
   ShieldAlert,
   Sparkles,
   Swords,
+  Trophy,
   Vault,
 } from 'lucide-react';
-import type { ActiveBossGateDTO } from '@pacelog/shared';
+import {
+  RANK_UNIVERSE_LABELS,
+  type ActiveBossGateDTO,
+  type BossStatus,
+  type DefeatedBossSummaryDTO,
+} from '@pacelog/shared';
 
 interface BossGateCardProps {
-  boss: ActiveBossGateDTO;
-  compact?: boolean;
+  boss: ActiveBossGateDTO | null;
+  bossStatus?: BossStatus;
+  currentLevelDefeatedBoss?: DefeatedBossSummaryDTO | null;
+  pendingSpawnReason?: string | null;
+  isPromotionLocked?: boolean;
   onReroll?: () => void;
   isRerolling?: boolean;
+  onSpawn?: () => void;
+  isSpawning?: boolean;
 }
 
 export const BossGateCard: React.FC<BossGateCardProps> = ({
   boss,
-  compact = false,
+  bossStatus,
+  currentLevelDefeatedBoss,
+  pendingSpawnReason,
+  isPromotionLocked = false,
   onReroll,
   isRerolling = false,
+  onSpawn,
+  isSpawning = false,
 }) => {
-  const navigate = useNavigate();
-  const sportsHeader = boss.drawnSportNames.join(' / ').toUpperCase();
-  const primaryCondition = boss.conditions[0];
-
-  if (compact) {
+  // 1. Estado DEFEATED (Boss já derrotado neste nível -> PORTÃO ABERTO aguardando 100% XP)
+  if (bossStatus === 'DEFEATED' && currentLevelDefeatedBoss) {
     return (
-      <button
-        type="button"
-        onClick={() => navigate('/progress?tab=rank')}
-        className="w-full rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-[#FF6B4A]/35 p-4 text-left flex flex-col gap-2.5 transition-all cursor-pointer relative overflow-hidden active:scale-[0.99]"
+      <section
+        aria-label="Guardião Derrotado — Portão Aberto"
+        className="rounded-2xl bg-[#0E1520] border border-[#34D399]/35 p-4 sm:p-5 flex flex-col gap-3 relative overflow-hidden"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(circle at top right, rgba(255,107,74,0.14), transparent 65%)',
+              'radial-gradient(circle at top right, rgba(52,211,153,0.12), transparent 62%)',
           }}
         />
 
-        <div className="relative flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF6B4A] truncate">
-            <Swords className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              ⚔ GUARDIÃO DE NV. {boss.targetLevel} • {boss.difficultyBadge} • {sportsHeader}
-            </span>
+        <div className="relative flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#34D399]/15 border border-[#34D399]/35 font-mono text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+            <Trophy className="h-3 w-3" />
+            DERROTADO ✓ • PORTÃO ABERTO
           </span>
-          <ChevronRight className="h-4 w-4 text-[#94A3B8] shrink-0" />
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
+            Chave 2 Concluída
+          </span>
         </div>
 
-        <div className="relative flex items-baseline justify-between gap-2">
-          <h3 className="font-sans text-sm sm:text-base font-bold text-[#F1F5F9] truncate">
-            {boss.bossName}
+        <div className="relative flex flex-col gap-1">
+          <h3 className="font-sans text-base sm:text-lg font-bold text-[#F1F5F9]">
+            {currentLevelDefeatedBoss.bossName}
           </h3>
-          <span className="font-mono tabular-nums text-xs font-bold text-[#FF6B4A] shrink-0">
-            HP {boss.hpRemainingPercent}%
-          </span>
+          <p className="font-sans text-xs text-[#94A3B8] leading-relaxed">
+            A barreira do Nv. {currentLevelDefeatedBoss.targetLevel} já foi quebrada em{' '}
+            <strong className="text-[#CBD5E1]">
+              {currentLevelDefeatedBoss.drawnSportNames.join(' & ')}
+            </strong>
+            . Complete 100% da barra de XP para avançar automaticamente para{' '}
+            <strong className="text-[#C8FF47]">{currentLevelDefeatedBoss.targetTierTitle}</strong>.
+          </p>
         </div>
-
-        {/* Barra de HP */}
-        <div className="relative w-full h-2 rounded-full bg-[#151E2C] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-[#FF6B4A] transition-all duration-500"
-            style={{ width: `${boss.hpRemainingPercent}%` }}
-          />
-        </div>
-
-        <div className="relative flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          {primaryCondition && (
-            <span className="font-sans text-xs text-[#CBD5E1] line-clamp-1 flex-1 min-w-0">
-              {primaryCondition.label}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[10px] font-semibold text-[#C8FF47] bg-[#151E2C] border border-white/[0.06] px-2 py-0.5 rounded-full shrink-0">
-            <Vault className="h-3 w-3" />
-            +{boss.bankedXp.toLocaleString('pt-BR')} XP no cofre
-          </span>
-        </div>
-      </button>
+      </section>
     );
   }
+
+  // 2. Estado PENDING_SPAWN (IA indisponível — sem fallback estático, com recuperação limpa)
+  if (!boss && bossStatus === 'PENDING_SPAWN') {
+    return (
+      <section
+        aria-label="Guardião aguardando invocação pela IA"
+        className={`rounded-2xl bg-[#0E1520] border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          isPromotionLocked ? 'border-[#F59E0B]/45' : 'border-white/[0.08]'
+        }`}
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#151E2C] border border-white/[0.06] flex items-center justify-center text-[#9B7BFF] shrink-0">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#9B7BFF]">
+              Chave 2 • Guardião de Patamar
+            </span>
+            <h3 className="font-sans text-sm font-bold text-[#F1F5F9] mt-0.5">
+              Guardião aguardando invocação pela IA
+            </h3>
+            <p className="font-sans text-xs text-[#94A3B8] mt-0.5 leading-relaxed">
+              {pendingSpawnReason ||
+                'A IA está sincronizando a provação personalizada do seu patamar atual.'}
+            </p>
+          </div>
+        </div>
+
+        {onSpawn && (
+          <button
+            type="button"
+            onClick={onSpawn}
+            disabled={isSpawning}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C8FF47] hover:bg-[#d4ff6b] text-[#070B11] font-sans text-xs font-bold shrink-0 transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <Sparkles className={`h-3.5 w-3.5 ${isSpawning ? 'animate-spin' : ''}`} />
+            <span>{isSpawning ? 'Invocando…' : 'Invocar Guardião'}</span>
+          </button>
+        )}
+      </section>
+    );
+  }
+
+  if (!boss) return null;
+
+  const sourceUniverseLabel =
+    RANK_UNIVERSE_LABELS[boss.sourceUniverse] ?? RANK_UNIVERSE_LABELS[boss.universe] ?? '';
+
+  const rerollLabel = isRerolling
+    ? 'Adaptando…'
+    : boss.rerollReason === 'injury_conflict'
+      ? 'Adaptar (Proteção)'
+      : boss.rerollReason === 'inactive_sport'
+        ? 'Adaptar (Esporte Inativo)'
+        : boss.canReroll
+          ? 'Adaptar Prova'
+          : 'Prova Fixada (7d)';
+
+  const isFreeAdaptation =
+    boss.rerollReason === 'injury_conflict' || boss.rerollReason === 'inactive_sport';
 
   return (
     <section
       aria-label="Desafio de Promoção — Guardião de Patamar"
-      className="rounded-2xl bg-[#0E1520] border border-[#FF6B4A]/40 p-4 sm:p-5 flex flex-col gap-4 relative overflow-hidden"
+      className={`rounded-2xl bg-[#0E1520] border p-4 sm:p-5 flex flex-col gap-4 relative overflow-hidden ${
+        isPromotionLocked ? 'border-[#FF6B4A]/50' : 'border-[#FF6B4A]/30'
+      }`}
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at top right, rgba(255,107,74,0.16), transparent 62%)',
+            'radial-gradient(circle at top right, rgba(255,107,74,0.14), transparent 62%)',
         }}
       />
 
-      {/* Topo: Selo de dificuldade + Esporte(s) sorteado(s) */}
+      {/* Topo: Chave 2 + Universo/Dificuldade + Esporte(s) sorteado(s) */}
       <div className="relative flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FF6B4A]/15 border border-[#FF6B4A]/35 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF6B4A]">
             <Swords className="h-3 w-3" />
-            ⚔ PROVA NV. {boss.targetLevel} • {boss.difficultyBadge}
+            {isPromotionLocked ? 'PORTÃO BLOQUEADO' : `CHAVE 2 • NV. ${boss.targetLevel}`} •{' '}
+            {boss.difficultyBadge}
           </span>
           {boss.drawnSportNames.map((sportName) => (
             <span
@@ -117,16 +175,18 @@ export const BossGateCard: React.FC<BossGateCardProps> = ({
           ))}
         </div>
 
-        <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[11px] font-bold text-[#C8FF47] bg-[#151E2C] border border-white/[0.06] px-2.5 py-0.5 rounded-full">
-          <Vault className="h-3 w-3" />
-          +{boss.bankedXp.toLocaleString('pt-BR')} XP no cofre
-        </span>
+        {boss.bankedXp > 0 && (
+          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[11px] font-bold text-[#C8FF47] bg-[#151E2C] border border-white/[0.06] px-2.5 py-0.5 rounded-full">
+            <Vault className="h-3 w-3" />+{boss.bankedXp.toLocaleString('pt-BR')} XP no cofre
+          </span>
+        )}
       </div>
 
-      {/* Identidade do Boss & Lore */}
+      {/* Identidade do Boss Personalizado pelo Patamar Atual & Lore */}
       <div className="relative flex flex-col gap-1">
         <p className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
           {boss.bossTitle}
+          {sourceUniverseLabel ? ` · ${sourceUniverseLabel}` : ''}
         </p>
         <h3 className="font-sans text-lg sm:text-xl font-bold text-[#F1F5F9] leading-tight">
           {boss.bossName}
@@ -154,7 +214,7 @@ export const BossGateCard: React.FC<BossGateCardProps> = ({
       <div className="relative flex flex-col gap-2">
         <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] font-semibold">
           {boss.conditions.length > 1 ? 'Fases da Prova' : 'Condição da Vitória'}
-          {boss.windowDays ? ` • Janela de ${boss.windowDays} dias` : ''}
+          {boss.windowDays ? ` • Janela deslizante de ${boss.windowDays} dias` : ''}
         </span>
 
         <div className="flex flex-col gap-2">
@@ -220,32 +280,26 @@ export const BossGateCard: React.FC<BossGateCardProps> = ({
             title={
               boss.rerollReason === 'injury_conflict'
                 ? 'Conflito articular detectado — adapte a prova gratuitamente'
-                : boss.canReroll
-                  ? 'Sortear nova prova entre suas modalidades ativas (1x a cada 7 dias)'
-                  : 'Adaptação tática em recarga (disponível 1x a cada 7 dias ou em caso de lesão)'
+                : boss.rerollReason === 'inactive_sport'
+                  ? 'Modalidade desativada nas configurações — adapte gratuitamente'
+                  : boss.canReroll
+                    ? 'Solicitar nova prova à IA entre suas modalidades ativas (1x a cada 7 dias)'
+                    : 'Adaptação tática em recarga (disponível 1x a cada 7 dias, em caso de lesão ou esporte desativado)'
             }
             className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-mono text-[11px] font-semibold shrink-0 transition-colors ${
-              boss.rerollReason === 'injury_conflict'
+              isFreeAdaptation
                 ? 'bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35 hover:bg-[#F59E0B]/25 cursor-pointer'
                 : boss.canReroll
                   ? 'bg-[#151E2C] hover:bg-[#1C2738] text-[#CBD5E1] border border-white/[0.08] cursor-pointer'
                   : 'bg-[#151E2C]/50 text-[#64748B] border border-white/[0.04] cursor-not-allowed'
             }`}
           >
-            {boss.rerollReason === 'injury_conflict' ? (
+            {isFreeAdaptation ? (
               <ShieldAlert className="h-3.5 w-3.5" />
             ) : (
               <RefreshCw className={`h-3.5 w-3.5 ${isRerolling ? 'animate-spin' : ''}`} />
             )}
-            <span>
-              {isRerolling
-                ? 'Adaptando…'
-                : boss.rerollReason === 'injury_conflict'
-                  ? 'Adaptar (Proteção)'
-                  : boss.canReroll
-                    ? 'Adaptar Prova'
-                    : 'Prova Fixada (7d)'}
-            </span>
+            <span>{rerollLabel}</span>
           </button>
         )}
       </div>

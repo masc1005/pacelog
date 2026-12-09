@@ -1738,6 +1738,7 @@ export class RankingService {
       earnedProgressPercent: baseSummary.overall.progressPercent,
       userSports: this.mapUserSportsForBoss(input.userSports),
       sessions: this.mapSessionsForBoss(input.sessions),
+      rankingContext: this.buildBossRankingContextFromSummary(baseSummary),
     });
 
     const summary: RankingSummary = RankingSummarySchema.parse({
@@ -1749,10 +1750,16 @@ export class RankingService {
         pointsToNextTier: bossView.effectivePointsToNextTier,
         progressPercent: bossView.effectiveProgressPercent,
         isPromotionLocked: bossView.isPromotionLocked,
+        bossStatus: bossView.bossStatus,
+        gateStatus: bossView.gateStatus,
         bankedXp: bossView.bankedXp,
         activeBoss: bossView.activeBoss,
       },
+      bossStatus: bossView.bossStatus,
+      gateStatus: bossView.gateStatus,
       activeBoss: bossView.activeBoss,
+      currentLevelDefeatedBoss: bossView.currentLevelDefeatedBoss,
+      pendingSpawnReason: bossView.pendingSpawnReason,
       bankedXp: bossView.bankedXp,
       recentDefeatedBoss: bossView.recentDefeatedBoss,
     });
@@ -1784,6 +1791,7 @@ export class RankingService {
 
     const input = await this.loadUserRankingInput(userId);
     const baseDetails = computeRankingDetailsFromData(input);
+    const baseSummaryForContext = computeRankingSummaryFromData(input);
     const bossView = await bossGateService.reconcileForUser({
       userId,
       totalOverallPoints: baseDetails.summary.points,
@@ -1793,6 +1801,7 @@ export class RankingService {
       earnedProgressPercent: baseDetails.summary.progressPercent,
       userSports: this.mapUserSportsForBoss(input.userSports),
       sessions: this.mapSessionsForBoss(input.sessions),
+      rankingContext: this.buildBossRankingContextFromSummary(baseSummaryForContext),
     });
 
     const unlockedMilestones = baseDetails.unlockedMilestones.filter(
@@ -1830,11 +1839,17 @@ export class RankingService {
         pointsToNextTier: bossView.effectivePointsToNextTier,
         progressPercent: bossView.effectiveProgressPercent,
         isPromotionLocked: bossView.isPromotionLocked,
+        bossStatus: bossView.bossStatus,
+        gateStatus: bossView.gateStatus,
         bankedXp: bossView.bankedXp,
       },
       unlockedMilestones: safeMilestones,
       nextTierPlan,
+      bossStatus: bossView.bossStatus,
+      gateStatus: bossView.gateStatus,
       activeBoss: bossView.activeBoss,
+      currentLevelDefeatedBoss: bossView.currentLevelDefeatedBoss,
+      pendingSpawnReason: bossView.pendingSpawnReason,
       bankedXp: bossView.bankedXp,
       defeatedBosses: bossView.defeatedBosses,
     });
@@ -1865,6 +1880,26 @@ export class RankingService {
     }));
   }
 
+  private buildBossRankingContextFromSummary(summary: RankingSummary) {
+    return {
+      athleteClassName: summary.overall.routeName ?? summary.convergence?.routeName ?? null,
+      athleteClassTagline: summary.convergence?.routeTagline ?? null,
+      pillarsSummary: {
+        consistencyPoints: summary.overall.breakdown.consistencyPoints,
+        volumePoints: summary.overall.breakdown.volumePoints,
+        progressionPoints: summary.overall.breakdown.progressionPoints,
+        talentPoints: summary.overall.breakdown.talentPoints,
+      },
+      sportSubRanks: summary.bySport.map((sp) => ({
+        sportSlug: sp.sportSlug,
+        sportName: sp.sportName,
+        level: sp.tier.level,
+        title: sp.tier.title,
+        sessionsCount: sp.sessionsCount,
+      })),
+    };
+  }
+
   /**
    * Avalia impacto pós-sessão no Boss Gate (dano de HP, derrota e liberação de bankedXp),
    * retornando `BossDefeatedEventDTO` caso o treino tenha zerado o HP do Guardião.
@@ -1881,6 +1916,7 @@ export class RankingService {
       earnedProgressPercent: baseSummary.overall.progressPercent,
       userSports: this.mapUserSportsForBoss(input.userSports),
       sessions: this.mapSessionsForBoss(input.sessions),
+      rankingContext: this.buildBossRankingContextFromSummary(baseSummary),
     });
 
     await invalidateUserRankingCache(userId);
@@ -1888,14 +1924,33 @@ export class RankingService {
   }
 
   /**
+   * Invocação manual do Guardião pela IA (`POST /api/ranking/boss/spawn`) quando em `PENDING_SPAWN`.
+   */
+  async spawnBossGate(userId: string): Promise<RankingSummary> {
+    const input = await this.loadUserRankingInput(userId);
+    const baseSummary = computeRankingSummaryFromData(input);
+    await bossGateService.spawnPendingBoss({
+      userId,
+      earnedTier: baseSummary.overall.tier,
+      userSports: this.mapUserSportsForBoss(input.userSports),
+      sessions: this.mapSessionsForBoss(input.sessions),
+      rankingContext: this.buildBossRankingContextFromSummary(baseSummary),
+    });
+    await invalidateUserRankingCache(userId);
+    return this.getUserRanking(userId, { bypassCache: true });
+  }
+
+  /**
    * Executa o Reroll Tático ("Adaptar Prova") do Guardião ativo e devolve o RankingSummary atualizado.
    */
   async rerollBossGate(userId: string): Promise<RankingSummary> {
     const input = await this.loadUserRankingInput(userId);
+    const baseSummary = computeRankingSummaryFromData(input);
     await bossGateService.rerollActiveBoss({
       userId,
       userSports: this.mapUserSportsForBoss(input.userSports),
       sessions: this.mapSessionsForBoss(input.sessions),
+      rankingContext: this.buildBossRankingContextFromSummary(baseSummary),
     });
     await invalidateUserRankingCache(userId);
     return this.getUserRanking(userId, { bypassCache: true });

@@ -5,7 +5,9 @@ import {
   type ActiveBossGateDTO,
   type BossConditionDTO,
   type BossDefeatedEventDTO,
+  type BossGateKeyStatus,
   type BossRerollReason,
+  type BossStatus,
   type DefeatedBossSummaryDTO,
   type RankingTier,
 } from '@pacelog/shared';
@@ -18,10 +20,13 @@ import {
   type IStoredActiveBoss,
 } from './boss-gate.model.js';
 import {
+  BossAISpawnUnavailableError,
   generateBossGateChallenge,
   type ActiveSportCandidate,
   type BossCalibrationSessionItem,
   type BossInjuryContextItem,
+  type BossRankingContextInput,
+  type GeneratedBossSpec,
 } from './boss-gate.generator.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -266,6 +271,7 @@ export function evaluateBossConditionsAgainstSessions(params: {
 
 export function resolveRerollEligibility(params: {
   drawnSports: readonly string[];
+  activeSportKeys?: readonly string[];
   injuries: readonly BossInjuryContextItem[];
   lastRerolledAt: Date | null;
   now?: Date;
@@ -274,9 +280,22 @@ export function resolveRerollEligibility(params: {
   rerollReason: BossRerollReason;
   nextRerollAvailableAt: string | null;
 } {
-  const { drawnSports, injuries, lastRerolledAt, now = new Date() } = params;
+  const { drawnSports, activeSportKeys, injuries, lastRerolledAt, now = new Date() } = params;
 
-  // Lesão ativa/em recuperação com severidade >= 5 conflitante libera Reroll imediato sem penalidade
+  // 1. Se o atleta desativou uma modalidade sorteada nas configurações, libera adaptação gratuita imediata
+  if (activeSportKeys && activeSportKeys.length > 0) {
+    const activeSet = new Set(activeSportKeys);
+    const hasInactiveSport = drawnSports.some((slug) => !activeSet.has(slug));
+    if (hasInactiveSport) {
+      return {
+        canReroll: true,
+        rerollReason: 'inactive_sport',
+        nextRerollAvailableAt: null,
+      };
+    }
+  }
+
+  // 2. Lesão ativa/em recuperação com severidade >= 5 conflitante libera Reroll imediato sem penalidade
   const conflictRegions = injuries
     .filter((i) => (i.status === 'active' || i.status === 'recovering') && i.severity >= 5)
     .map((i) => i.region);
@@ -318,22 +337,69 @@ export function resolveRerollEligibility(params: {
   };
 }
 
+function toStoredActiveBoss(generated: GeneratedBossSpec, spawnedAt: Date): IStoredActiveBoss {
+  return {
+    id: generated.id,
+    sourceTierLevel: generated.sourceTierLevel,
+    sourceTierTitle: generated.sourceTierTitle,
+    sourceUniverse: generated.sourceUniverse,
+    lockedLevel: generated.lockedLevel,
+    targetLevel: generated.targetLevel,
+    targetTierTitle: generated.targetTierTitle,
+    universe: generated.universe,
+    accentColor: generated.accentColor,
+    era: generated.era,
+    difficultyTier: generated.difficultyTier,
+    difficultyBadge: generated.difficultyBadge,
+    isEraMilestone: generated.isEraMilestone,
+    bossName: generated.bossName,
+    bossTitle: generated.bossTitle,
+    drawnSports: generated.drawnSports,
+    drawnSportNames: generated.drawnSportNames,
+    lore: generated.lore,
+    tacticalTip: generated.tacticalTip,
+    hpRemainingPercent: 100,
+    gateMinPoints: generated.gateMinPoints,
+    windowDays: generated.windowDays,
+    spawnedAt,
+    // Sem timer de expiração punitivo: o Boss acompanha o atleta durante todo o nível
+    expiresAt: null,
+    conditions: generated.conditions,
+  };
+}
+
+function normalizeDefeatedSummary(b: DefeatedBossSummaryDTO): DefeatedBossSummaryDTO {
+  const sourceTier = RANKING_TIERS[Math.max(0, b.lockedLevel - 1)] ?? RANKING_TIERS[0];
+  return {
+    ...b,
+    sourceTierLevel: b.sourceTierLevel ?? b.lockedLevel,
+    sourceTierTitle: b.sourceTierTitle ?? sourceTier.title,
+    sourceUniverse: b.sourceUniverse ?? b.universe ?? sourceTier.universe,
+  };
+}
+
 function toActiveBossDTO(params: {
   stored: IStoredActiveBoss;
   bankedXp: number;
+  activeSportKeys: readonly string[];
   injuries: readonly BossInjuryContextItem[];
   lastRerolledAt: Date | null;
 }): ActiveBossGateDTO {
-  const { stored, bankedXp, injuries, lastRerolledAt } = params;
+  const { stored, bankedXp, activeSportKeys, injuries, lastRerolledAt } = params;
   const rerollInfo = resolveRerollEligibility({
     drawnSports: stored.drawnSports,
+    activeSportKeys,
     injuries,
     lastRerolledAt,
   });
+  const sourceTier = RANKING_TIERS[Math.max(0, stored.lockedLevel - 1)] ?? RANKING_TIERS[0];
 
   return {
     id: stored.id,
     status: 'ACTIVE',
+    sourceTierLevel: stored.sourceTierLevel ?? stored.lockedLevel,
+    sourceTierTitle: stored.sourceTierTitle ?? sourceTier.title,
+    sourceUniverse: stored.sourceUniverse ?? stored.universe ?? sourceTier.universe,
     lockedLevel: stored.lockedLevel,
     targetLevel: stored.targetLevel,
     targetTierTitle: stored.targetTierTitle,
@@ -368,11 +434,26 @@ export interface ReconciledBossRankingView {
   effectivePointsToNextTier: number;
   effectiveProgressPercent: number;
   isPromotionLocked: boolean;
+  bossStatus: BossStatus;
+  gateStatus: BossGateKeyStatus;
   bankedXp: number;
   activeBoss: ActiveBossGateDTO | null;
+  currentLevelDefeatedBoss: DefeatedBossSummaryDTO | null;
+  pendingSpawnReason: string | null;
   defeatedBosses: DefeatedBossSummaryDTO[];
   recentDefeatedBoss: DefeatedBossSummaryDTO | null;
   bossDefeatedEvent: BossDefeatedEventDTO | null;
+}
+
+function computeTierXpProgress(totalPoints: number, tier: RankingTier, nextTier: RankingTier | null) {
+  if (!nextTier) {
+    return { pointsToNextTier: 0, progressPercent: 100 };
+  }
+  const span = Math.max(1, nextTier.minPoints - tier.minPoints);
+  const gained = Math.max(0, totalPoints - tier.minPoints);
+  const pointsToNextTier = Math.max(0, Math.round(nextTier.minPoints - totalPoints));
+  const progressPercent = Math.min(100, Math.max(0, Math.round((gained / span) * 100)));
+  return { pointsToNextTier, progressPercent };
 }
 
 export class BossGateService {
@@ -393,11 +474,12 @@ export class BossGateService {
   }
 
   /**
-   * Reconcilia o estado persistido do Boss Gate com os pontos totais e sessões do atleta:
-   * - Inicializa atletas existentes no seu patamar atual (grandfathering sem rebaixar histórico).
-   * - Avalia dano nas condições do Boss ativo e promove automaticamente se HP === 0%.
-   * - Invoca um novo Guardião quando o XP atinge 100% do patamar desbloqueado atual.
-   * - Guarda todo o XP excedente em `bankedXp` (Cofre de Espera).
+   * Reconcilia o Ciclo de Vida de 2 Chaves (XP + Guardião do Patamar Atual):
+   * - O Guardião nasce ativo desde o 1º dia do nível atual (100% gerado pela IA).
+   * - Se a IA estiver indisponível, nunca quebra o Ranking: marca `PENDING_SPAWN`.
+   * - Cenário 1: derrotou Boss antes de 100% XP -> `DEFEATED` + `GATE_OPEN` (promove assim que fechar 100% XP).
+   * - Cenário 2: bateu 100% XP com Boss vivo -> `GATE_LOCKED` + acumula excedente em `bankedXp`.
+   * - Cenário 3: matou o Boss já com 100% XP -> promoção imediata + resgate de `bankedXp` + invocação do novo Boss.
    */
   async reconcileForUser(params: {
     userId: string;
@@ -408,29 +490,30 @@ export class BossGateService {
     earnedProgressPercent: number;
     userSports: readonly ActiveSportCandidate[];
     sessions: readonly BossCalibrationSessionItem[];
+    rankingContext?: BossRankingContextInput;
   }): Promise<ReconciledBossRankingView> {
     const {
       userId,
       totalOverallPoints,
       earnedTier,
-      earnedNextTier,
-      earnedPointsToNextTier,
-      earnedProgressPercent,
       userSports,
       sessions,
+      rankingContext,
     } = params;
 
     const injuries = await this.loadActiveInjuries(userId);
+    const activeSportKeys = userSports.filter((s) => s.isActive).map((s) => s.sportKey);
     let doc: IBossGateProgressDocument | null = await BossGateProgressModel.findOne({ userId });
 
-    // Grandfathering na primeira vez: atletas já evoluídos começam com seu patamar atual desbloqueado;
-    // novos atletas começam em Nv. 1 e enfrentam o primeiro Boss ao atingir o Nv. 2.
+    // Grandfathering na primeira vez: atletas já evoluídos começam no seu patamar atual desbloqueado
     if (!doc) {
       doc = await BossGateProgressModel.create({
         userId,
         highestUnlockedLevel: Math.max(1, earnedTier.level),
         lastDrawnSports: [],
         lastRerolledAt: null,
+        pendingSpawnForLevel: null,
+        lastSpawnError: null,
         activeBoss: null,
         defeatedBosses: [],
         lastDefeatedEvent: null,
@@ -440,7 +523,39 @@ export class BossGateService {
     let bossDefeatedEvent: BossDefeatedEventDTO | null = null;
     let dirty = false;
 
-    // 1. Se existe um Boss ATIVO, avalia dano causado pelas sessões pós-spawn
+    const trySpawnBossForLevel = async (level: number) => {
+      if (level >= RANKING_TIERS.length) return;
+      const currentTier = RANKING_TIERS[level - 1] ?? RANKING_TIERS[0];
+      const targetTier = RANKING_TIERS[level];
+      if (!targetTier) return;
+
+      try {
+        const generated = await generateBossGateChallenge({
+          lockedTier: currentTier,
+          targetTier,
+          maxLadderLevel: RANKING_TIERS.length,
+          userSports,
+          sessions,
+          injuries,
+          lastDrawnSports: doc!.lastDrawnSports ?? [],
+          rankingContext,
+        });
+        doc!.activeBoss = toStoredActiveBoss(generated, new Date());
+        doc!.pendingSpawnForLevel = null;
+        doc!.lastSpawnError = null;
+        dirty = true;
+      } catch (err) {
+        const reason =
+          err instanceof BossAISpawnUnavailableError
+            ? err.message
+            : 'Guardião aguardando invocação pela IA.';
+        doc!.pendingSpawnForLevel = level;
+        doc!.lastSpawnError = reason;
+        dirty = true;
+      }
+    };
+
+    // 1. Se existe um Boss ATIVO para o nível atual, avalia dano causado pelas sessões pós-spawn
     if (doc.activeBoss) {
       const evaluation = evaluateBossConditionsAgainstSessions({
         conditions: doc.activeBoss.conditions,
@@ -455,19 +570,22 @@ export class BossGateService {
 
       if (evaluation.isDefeated) {
         const defeatedBoss = doc.activeBoss;
-        const unlockedBankedXp = Math.max(
-          0,
-          Math.round(totalOverallPoints - defeatedBoss.gateMinPoints)
-        );
-        const defeatedAtIso = new Date().toISOString();
         const prevTier =
           RANKING_TIERS[Math.max(0, defeatedBoss.lockedLevel - 1)] ?? RANKING_TIERS[0];
         const nextUnlockedTier =
           RANKING_TIERS[Math.min(RANKING_TIERS.length - 1, defeatedBoss.targetLevel - 1)] ??
           earnedTier;
+        const hasReachedXpGate = totalOverallPoints >= defeatedBoss.gateMinPoints;
+        const unlockedBankedXp = hasReachedXpGate
+          ? Math.max(0, Math.round(totalOverallPoints - defeatedBoss.gateMinPoints))
+          : 0;
+        const defeatedAtIso = new Date().toISOString();
 
         const summaryItem: DefeatedBossSummaryDTO = {
           id: defeatedBoss.id,
+          sourceTierLevel: defeatedBoss.sourceTierLevel ?? defeatedBoss.lockedLevel,
+          sourceTierTitle: defeatedBoss.sourceTierTitle ?? prevTier.title,
+          sourceUniverse: defeatedBoss.sourceUniverse ?? defeatedBoss.universe,
           lockedLevel: defeatedBoss.lockedLevel,
           targetLevel: defeatedBoss.targetLevel,
           targetTierTitle: defeatedBoss.targetTierTitle,
@@ -490,6 +608,7 @@ export class BossGateService {
           bossTitle: defeatedBoss.bossTitle,
           difficultyBadge: defeatedBoss.difficultyBadge,
           drawnSportNames: defeatedBoss.drawnSportNames,
+          promoted: hasReachedXpGate,
           previousLevel: prevTier.level,
           previousTitle: prevTier.title,
           newLevel: nextUnlockedTier.level,
@@ -501,9 +620,11 @@ export class BossGateService {
         };
 
         doc.defeatedBosses = [summaryItem, ...(doc.defeatedBosses ?? [])];
-        doc.highestUnlockedLevel = Math.max(doc.highestUnlockedLevel, defeatedBoss.targetLevel);
         doc.lastDrawnSports = defeatedBoss.drawnSports;
         doc.activeBoss = null;
+        if (hasReachedXpGate) {
+          doc.highestUnlockedLevel = Math.max(doc.highestUnlockedLevel, defeatedBoss.targetLevel);
+        }
         doc.lastDefeatedEvent = {
           bossId: summaryItem.id,
           eventPayload: bossDefeatedEvent,
@@ -512,57 +633,38 @@ export class BossGateService {
       }
     }
 
-    // 2. Se não há Boss ativo e o XP bruto já alcançou o próximo nível além de `highestUnlockedLevel`, invoca o Guardião!
-    if (
-      !doc.activeBoss &&
-      earnedTier.level > doc.highestUnlockedLevel &&
-      doc.highestUnlockedLevel < RANKING_TIERS.length
-    ) {
-      const lockedTier = RANKING_TIERS[doc.highestUnlockedLevel - 1] ?? RANKING_TIERS[0];
-      const targetTier = RANKING_TIERS[doc.highestUnlockedLevel];
-
-      if (targetTier && totalOverallPoints >= targetTier.minPoints) {
-        const generated = await generateBossGateChallenge({
-          lockedTier,
-          targetTier,
-          maxLadderLevel: RANKING_TIERS.length,
-          userSports,
-          sessions,
-          injuries,
-          lastDrawnSports: doc.lastDrawnSports ?? [],
-        });
-
-        const spawnedAt = new Date();
-        const expiresAt = generated.windowDays
-          ? new Date(spawnedAt.getTime() + generated.windowDays * MS_PER_DAY)
-          : null;
-
-        doc.activeBoss = {
-          id: generated.id,
-          lockedLevel: generated.lockedLevel,
-          targetLevel: generated.targetLevel,
-          targetTierTitle: generated.targetTierTitle,
-          universe: generated.universe,
-          accentColor: generated.accentColor,
-          era: generated.era,
-          difficultyTier: generated.difficultyTier,
-          difficultyBadge: generated.difficultyBadge,
-          isEraMilestone: generated.isEraMilestone,
-          bossName: generated.bossName,
-          bossTitle: generated.bossTitle,
-          drawnSports: generated.drawnSports,
-          drawnSportNames: generated.drawnSportNames,
-          lore: generated.lore,
-          tacticalTip: generated.tacticalTip,
-          hpRemainingPercent: 100,
-          gateMinPoints: generated.gateMinPoints,
-          windowDays: generated.windowDays,
-          spawnedAt,
-          expiresAt,
-          conditions: generated.conditions,
-        };
+    // 2. Cenário 1 (fechamento): se o Boss do nível atual JÁ estava derrotado (PORTÃO ABERTO)
+    //    e o atleta agora completou 100% do XP, promove automaticamente para Nv. X + 1!
+    while (doc.highestUnlockedLevel < RANKING_TIERS.length && !doc.activeBoss) {
+      const nextTierCandidate = RANKING_TIERS[doc.highestUnlockedLevel];
+      const alreadyDefeatedThisLevel = (doc.defeatedBosses ?? []).some(
+        (b) => b.lockedLevel === doc!.highestUnlockedLevel
+      );
+      if (
+        alreadyDefeatedThisLevel &&
+        nextTierCandidate &&
+        totalOverallPoints >= nextTierCandidate.minPoints
+      ) {
+        doc.highestUnlockedLevel = nextTierCandidate.level;
+        doc.pendingSpawnForLevel = null;
+        doc.lastSpawnError = null;
         dirty = true;
+      } else {
+        break;
       }
+    }
+
+    // 3. Sistema de 2 Chaves ativo desde o 1º dia do nível:
+    //    Se o atleta está abaixo do topo, não tem Boss ativo e ainda não derrotou o Boss deste nível, invoca pela IA!
+    const alreadyDefeatedCurrentLevel = (doc.defeatedBosses ?? []).some(
+      (b) => b.lockedLevel === doc!.highestUnlockedLevel
+    );
+    if (
+      doc.highestUnlockedLevel < RANKING_TIERS.length &&
+      !doc.activeBoss &&
+      !alreadyDefeatedCurrentLevel
+    ) {
+      await trySpawnBossForLevel(doc.highestUnlockedLevel);
     }
 
     if (dirty) {
@@ -571,49 +673,75 @@ export class BossGateService {
       await doc.save();
     }
 
-    const defeatedBosses = doc.defeatedBosses ?? [];
+    const defeatedBosses = (doc.defeatedBosses ?? []).map(normalizeDefeatedSummary);
     const recentDefeatedBoss = defeatedBosses[0] ?? null;
 
-    // 3. Monta a visão efetiva do patamar (travada em NV X se houver Boss ativo, ou livre)
-    if (doc.activeBoss) {
-      const lockedTier =
-        RANKING_TIERS[Math.max(0, doc.activeBoss.lockedLevel - 1)] ?? RANKING_TIERS[0];
-      const targetTier =
-        RANKING_TIERS[Math.min(RANKING_TIERS.length - 1, doc.activeBoss.targetLevel - 1)] ?? null;
-      const bankedXp = Math.max(
-        0,
-        Math.round(totalOverallPoints - doc.activeBoss.gateMinPoints)
-      );
+    const effectiveLevel = Math.max(1, Math.min(RANKING_TIERS.length, doc.highestUnlockedLevel));
+    const effectiveTier = RANKING_TIERS[effectiveLevel - 1] ?? RANKING_TIERS[0];
+    const effectiveNextTier = RANKING_TIERS[effectiveLevel] ?? null;
+    const currentLevelDefeatedBoss =
+      defeatedBosses.find((b) => b.lockedLevel === effectiveLevel) ?? null;
 
-      const activeBossDTO = toActiveBossDTO({
-        stored: doc.activeBoss,
-        bankedXp,
-        injuries,
-        lastRerolledAt: doc.lastRerolledAt,
-      });
-
-      return {
-        effectiveTier: lockedTier,
-        effectiveNextTier: targetTier,
-        effectivePointsToNextTier: 0,
-        effectiveProgressPercent: 100,
-        isPromotionLocked: true,
-        bankedXp,
-        activeBoss: activeBossDTO,
-        defeatedBosses,
-        recentDefeatedBoss,
-        bossDefeatedEvent,
-      };
+    let bossStatus: BossStatus;
+    if (!effectiveNextTier) {
+      bossStatus = 'NONE';
+    } else if (doc.activeBoss) {
+      bossStatus = 'ACTIVE';
+    } else if (currentLevelDefeatedBoss) {
+      bossStatus = 'DEFEATED';
+    } else {
+      bossStatus = 'PENDING_SPAWN';
     }
 
+    const hasReachedXpGate = Boolean(
+      effectiveNextTier && totalOverallPoints >= effectiveNextTier.minPoints
+    );
+    const isPromotionLocked = Boolean(
+      effectiveNextTier && hasReachedXpGate && bossStatus !== 'DEFEATED'
+    );
+
+    let gateStatus: BossGateKeyStatus;
+    if (!effectiveNextTier) {
+      gateStatus = 'MAX_LEVEL';
+    } else if (isPromotionLocked) {
+      gateStatus = 'GATE_LOCKED';
+    } else if (bossStatus === 'DEFEATED') {
+      gateStatus = 'GATE_OPEN';
+    } else {
+      gateStatus = 'IN_PROGRESS';
+    }
+
+    const bankedXp =
+      isPromotionLocked && effectiveNextTier
+        ? Math.max(0, Math.round(totalOverallPoints - effectiveNextTier.minPoints))
+        : 0;
+
+    const { pointsToNextTier, progressPercent } = isPromotionLocked
+      ? { pointsToNextTier: 0, progressPercent: 100 }
+      : computeTierXpProgress(totalOverallPoints, effectiveTier, effectiveNextTier);
+
+    const activeBossDTO = doc.activeBoss
+      ? toActiveBossDTO({
+          stored: doc.activeBoss,
+          bankedXp,
+          activeSportKeys,
+          injuries,
+          lastRerolledAt: doc.lastRerolledAt,
+        })
+      : null;
+
     return {
-      effectiveTier: earnedTier,
-      effectiveNextTier: earnedNextTier,
-      effectivePointsToNextTier: earnedPointsToNextTier,
-      effectiveProgressPercent: earnedProgressPercent,
-      isPromotionLocked: false,
-      bankedXp: 0,
-      activeBoss: null,
+      effectiveTier,
+      effectiveNextTier,
+      effectivePointsToNextTier: pointsToNextTier,
+      effectiveProgressPercent: progressPercent,
+      isPromotionLocked,
+      bossStatus,
+      gateStatus,
+      bankedXp,
+      activeBoss: activeBossDTO,
+      currentLevelDefeatedBoss,
+      pendingSpawnReason: bossStatus === 'PENDING_SPAWN' ? (doc.lastSpawnError ?? 'Guardião aguardando invocação pela IA.') : null,
       defeatedBosses,
       recentDefeatedBoss,
       bossDefeatedEvent,
@@ -621,16 +749,95 @@ export class BossGateService {
   }
 
   /**
+   * Invocação manual do Guardião (`POST /api/ranking/boss/spawn`) quando em estado `PENDING_SPAWN`.
+   */
+  async spawnPendingBoss(params: {
+    userId: string;
+    earnedTier: RankingTier;
+    userSports: readonly ActiveSportCandidate[];
+    sessions: readonly BossCalibrationSessionItem[];
+    rankingContext?: BossRankingContextInput;
+  }): Promise<void> {
+    const { userId, earnedTier, userSports, sessions, rankingContext } = params;
+    let doc = await BossGateProgressModel.findOne({ userId });
+
+    if (!doc) {
+      doc = await BossGateProgressModel.create({
+        userId,
+        highestUnlockedLevel: Math.max(1, earnedTier.level),
+        lastDrawnSports: [],
+        lastRerolledAt: null,
+        pendingSpawnForLevel: null,
+        lastSpawnError: null,
+        activeBoss: null,
+        defeatedBosses: [],
+        lastDefeatedEvent: null,
+      });
+    }
+
+    if (doc.activeBoss) {
+      return;
+    }
+
+    if (doc.highestUnlockedLevel >= RANKING_TIERS.length) {
+      throw new HttpError(409, 'BOSS_MAX_LEVEL', {
+        message: 'Você já alcançou o patamar máximo da escada.',
+      });
+    }
+
+    const alreadyDefeated = (doc.defeatedBosses ?? []).some(
+      (b) => b.lockedLevel === doc!.highestUnlockedLevel
+    );
+    if (alreadyDefeated) {
+      throw new HttpError(409, 'BOSS_ALREADY_DEFEATED', {
+        message: 'O Guardião do seu patamar atual já foi derrotado. Complete o XP para subir.',
+      });
+    }
+
+    const injuries = await this.loadActiveInjuries(userId);
+    const currentTier = RANKING_TIERS[doc.highestUnlockedLevel - 1] ?? RANKING_TIERS[0];
+    const targetTier = RANKING_TIERS[doc.highestUnlockedLevel];
+
+    try {
+      const generated = await generateBossGateChallenge({
+        lockedTier: currentTier,
+        targetTier,
+        maxLadderLevel: RANKING_TIERS.length,
+        userSports,
+        sessions,
+        injuries,
+        lastDrawnSports: doc.lastDrawnSports ?? [],
+        rankingContext,
+      });
+      doc.activeBoss = toStoredActiveBoss(generated, new Date());
+      doc.pendingSpawnForLevel = null;
+      doc.lastSpawnError = null;
+      doc.markModified('activeBoss');
+      await doc.save();
+    } catch (err) {
+      const msg =
+        err instanceof BossAISpawnUnavailableError
+          ? err.message
+          : 'A IA está temporariamente indisponível para invocar o Guardião.';
+      doc.pendingSpawnForLevel = doc.highestUnlockedLevel;
+      doc.lastSpawnError = msg;
+      await doc.save();
+      throw new HttpError(503, 'BOSS_AI_UNAVAILABLE', { message: msg });
+    }
+  }
+
+  /**
    * Reroll Tático ("Adaptar Prova"):
-   * - Imediato e sem consumir cooldown se houver conflito com lesão ativa/em recuperação (>= 5/10).
+   * - Gratuito e imediato se a modalidade sorteada foi desativada (`inactive_sport`) ou conflita com lesão (`injury_conflict`).
    * - Caso contrário, permitido 1x a cada 7 dias.
    */
   async rerollActiveBoss(params: {
     userId: string;
     userSports: readonly ActiveSportCandidate[];
     sessions: readonly BossCalibrationSessionItem[];
+    rankingContext?: BossRankingContextInput;
   }): Promise<void> {
-    const { userId, userSports, sessions } = params;
+    const { userId, userSports, sessions, rankingContext } = params;
     const doc = await BossGateProgressModel.findOne({ userId });
 
     if (!doc || !doc.activeBoss) {
@@ -640,8 +847,10 @@ export class BossGateService {
     }
 
     const injuries = await this.loadActiveInjuries(userId);
+    const activeSportKeys = userSports.filter((s) => s.isActive).map((s) => s.sportKey);
     const eligibility = resolveRerollEligibility({
       drawnSports: doc.activeBoss.drawnSports,
+      activeSportKeys,
       injuries,
       lastRerolledAt: doc.lastRerolledAt,
     });
@@ -660,53 +869,39 @@ export class BossGateService {
       RANKING_TIERS[1];
 
     const previousSports = doc.activeBoss.drawnSports;
-    const generated = await generateBossGateChallenge({
-      lockedTier,
-      targetTier,
-      maxLadderLevel: RANKING_TIERS.length,
-      userSports,
-      sessions,
-      injuries,
-      lastDrawnSports: previousSports,
-    });
+    try {
+      const generated = await generateBossGateChallenge({
+        lockedTier,
+        targetTier,
+        maxLadderLevel: RANKING_TIERS.length,
+        userSports,
+        sessions,
+        injuries,
+        lastDrawnSports: previousSports,
+        rankingContext,
+      });
 
-    const spawnedAt = new Date();
-    const expiresAt = generated.windowDays
-      ? new Date(spawnedAt.getTime() + generated.windowDays * MS_PER_DAY)
-      : null;
+      const spawnedAt = new Date();
+      doc.activeBoss = toStoredActiveBoss(generated, spawnedAt);
+      doc.lastDrawnSports = previousSports;
+      doc.pendingSpawnForLevel = null;
+      doc.lastSpawnError = null;
+      if (
+        eligibility.rerollReason !== 'injury_conflict' &&
+        eligibility.rerollReason !== 'inactive_sport'
+      ) {
+        doc.lastRerolledAt = spawnedAt;
+      }
 
-    doc.activeBoss = {
-      id: generated.id,
-      lockedLevel: generated.lockedLevel,
-      targetLevel: generated.targetLevel,
-      targetTierTitle: generated.targetTierTitle,
-      universe: generated.universe,
-      accentColor: generated.accentColor,
-      era: generated.era,
-      difficultyTier: generated.difficultyTier,
-      difficultyBadge: generated.difficultyBadge,
-      isEraMilestone: generated.isEraMilestone,
-      bossName: generated.bossName,
-      bossTitle: generated.bossTitle,
-      drawnSports: generated.drawnSports,
-      drawnSportNames: generated.drawnSportNames,
-      lore: generated.lore,
-      tacticalTip: generated.tacticalTip,
-      hpRemainingPercent: 100,
-      gateMinPoints: generated.gateMinPoints,
-      windowDays: generated.windowDays,
-      spawnedAt,
-      expiresAt,
-      conditions: generated.conditions,
-    };
-
-    doc.lastDrawnSports = previousSports;
-    if (eligibility.rerollReason !== 'injury_conflict') {
-      doc.lastRerolledAt = spawnedAt;
+      doc.markModified('activeBoss');
+      await doc.save();
+    } catch (err) {
+      const msg =
+        err instanceof BossAISpawnUnavailableError
+          ? err.message
+          : 'A IA está temporariamente indisponível para adaptar a prova.';
+      throw new HttpError(503, 'BOSS_AI_UNAVAILABLE', { message: msg });
     }
-
-    doc.markModified('activeBoss');
-    await doc.save();
   }
 }
 

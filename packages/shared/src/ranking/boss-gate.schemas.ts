@@ -4,8 +4,13 @@ import {
   BOSS_CONDITION_MODES,
   BOSS_CONDITION_TYPES,
   BOSS_DIFFICULTY_TIERS,
+  BOSS_GATE_KEY_STATUSES,
   BOSS_REROLL_REASONS,
+  BOSS_STATUSES,
 } from './boss-gate.types.js';
+
+export const BossStatusSchema = z.enum(BOSS_STATUSES);
+export const BossGateKeyStatusSchema = z.enum(BOSS_GATE_KEY_STATUSES);
 
 export const BossConditionSchema = z.object({
   id: z.string().min(1),
@@ -28,6 +33,9 @@ export const BossConditionSchema = z.object({
 export const ActiveBossGateSchema = z.object({
   id: z.string().min(1),
   status: z.literal('ACTIVE'),
+  sourceTierLevel: z.number().int().min(1).max(60),
+  sourceTierTitle: z.string().min(1),
+  sourceUniverse: z.enum(RANK_UNIVERSES),
   lockedLevel: z.number().int().min(1).max(60),
   targetLevel: z.number().int().min(2).max(60),
   targetTierTitle: z.string().min(1),
@@ -57,6 +65,9 @@ export const ActiveBossGateSchema = z.object({
 
 export const DefeatedBossSummarySchema = z.object({
   id: z.string().min(1),
+  sourceTierLevel: z.number().int().min(1).max(60),
+  sourceTierTitle: z.string().min(1),
+  sourceUniverse: z.enum(RANK_UNIVERSES),
   lockedLevel: z.number().int().min(1).max(60),
   targetLevel: z.number().int().min(2).max(60),
   targetTierTitle: z.string().min(1),
@@ -79,6 +90,7 @@ export const BossDefeatedEventSchema = z.object({
   bossTitle: z.string().min(1),
   difficultyBadge: z.string().min(1),
   drawnSportNames: z.array(z.string().min(1)).min(1),
+  promoted: z.boolean(),
   previousLevel: z.number().int().min(1).max(60),
   previousTitle: z.string().min(1),
   newLevel: z.number().int().min(2).max(60),
@@ -93,6 +105,8 @@ export const BossDefeatedEventSchema = z.object({
  * Schema estrito validado após geração criativa da IA (Guardrail pós-Gemini).
  */
 export const AIBossGenerationResponseSchema = z.object({
+  sourceTierLevel: z.number().int().min(1).max(60),
+  sourceUniverse: z.enum(RANK_UNIVERSES),
   bossName: z.string().trim().min(3).max(80),
   bossTitle: z.string().trim().min(3).max(110),
   difficultyBadge: z.string().trim().min(3).max(50).optional(),

@@ -23,6 +23,10 @@ export const rankingApi = {
       method: 'PATCH',
       body: JSON.stringify(input),
     }),
+  spawnBoss: () =>
+    apiClient<RankingSummary>('/api/ranking/boss/spawn', {
+      method: 'POST',
+    }),
   rerollBoss: (input: RerollBossInput = {}) =>
     apiClient<RankingSummary>('/api/ranking/boss/reroll', {
       method: 'POST',

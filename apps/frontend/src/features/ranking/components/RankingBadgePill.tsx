@@ -27,8 +27,11 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
   const { ranking, isLoading } = useRankingSummary();
   const resolvedTier = tierProp ?? ranking?.overall.tier ?? RANKING_TIERS[0];
   const resolvedPoints = pointsProp ?? ranking?.overall.points ?? 0;
-  const isPromotionLocked =
-    !tierProp && Boolean(ranking?.activeBoss || ranking?.overall.isPromotionLocked);
+  const isPromotionLocked = !tierProp && Boolean(ranking?.overall.isPromotionLocked);
+  const isGateOpen =
+    !tierProp &&
+    !isPromotionLocked &&
+    (ranking?.bossStatus === 'DEFEATED' || ranking?.overall.bossStatus === 'DEFEATED');
 
   if (isLoading && !tierProp && !ranking) {
     return (
@@ -46,11 +49,15 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
   return (
     <Link
       to="/progress?tab=rank"
-      title={`NV ${resolvedTier.level}${isPromotionLocked ? ' ⚔ Prova de promoção ativa' : ''} • ${resolvedTier.title} (${resolvedPoints.toLocaleString('pt-BR')} pts) — Ver Ranking`}
-      aria-label={`Patente atual Nível ${resolvedTier.level} ${resolvedTier.title}, ${resolvedPoints} pontos${isPromotionLocked ? ', prova de promoção ativa' : ''}. Abrir aba de Rank`}
+      title={`NV ${resolvedTier.level}${isPromotionLocked ? ' ⚔ Portão bloqueado pelo Guardião' : isGateOpen ? ' ✓ Guardião derrotado — portão aberto' : ''} • ${resolvedTier.title} (${resolvedPoints.toLocaleString('pt-BR')} pts) — Ver Ranking`}
+      aria-label={`Patente atual Nível ${resolvedTier.level} ${resolvedTier.title}, ${resolvedPoints} pontos${isPromotionLocked ? ', portão bloqueado aguardando derrotar o Guardião' : isGateOpen ? ', Guardião derrotado e portão aberto' : ''}. Abrir aba de Rank`}
       className={clsx(
         'inline-flex items-center gap-1.5 rounded-full bg-[#0E1520] hover:bg-[#151E2C] border px-2.5 py-1 transition-all min-w-0 group',
-        isPromotionLocked ? 'border-[#FF6B4A]/40' : 'border-white/[0.06]',
+        isPromotionLocked
+          ? 'border-[#FF6B4A]/45'
+          : isGateOpen
+            ? 'border-[#34D399]/35'
+            : 'border-white/[0.06]',
         compact ? 'max-w-[148px] shrink' : 'shrink-0',
         className
       )}
@@ -69,6 +76,11 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
         {isPromotionLocked && (
           <span className="text-[#FF6B4A]" aria-hidden="true">
             ⚔
+          </span>
+        )}
+        {isGateOpen && (
+          <span className="text-[#34D399]" aria-hidden="true">
+            ✓
           </span>
         )}
       </span>
