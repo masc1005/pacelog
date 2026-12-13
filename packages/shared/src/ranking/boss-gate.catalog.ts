@@ -7,18 +7,38 @@ export const SINGLE_SESSION_OVERLOAD_CAP = 1.20;
 export const BOSS_TACTICAL_REROLL_COOLDOWN_DAYS = 7;
 
 /**
- * Resolve o perfil progressivo de dificuldade (Era 1 → Era 5+) a partir do `currentLevel` do ranking atual.
- * - Na escada padrão de 25 níveis (`maxLadderLevel <= 25`), cada Era cobre 5 níveis
- *   (marcos de virada de Era ao promover para os Nv. 5, 10, 15, 20 e 25).
- * - Em escadas estendidas de 50/60 níveis (`maxLadderLevel > 25`), cada Era cobre 10 níveis
+ * Resolve o perfil progressivo de dificuldade (Era 1 → Era 5 + Ascensão Infinita) a partir do `currentLevel` do ranking atual.
+ * - Na escada principal de 50 níveis (`maxLadderLevel = 50`), cada Era cobre 10 níveis
  *   (marcos de virada de Era ao promover para os Nv. 10, 20, 30, 40 e 50).
+ * - Acima do teto fixo (`targetLevel > maxLadderLevel`, ex.: `Nv. 51+`), entra em modo
+ *   **Guardião Cósmico de Ascensão (`★1, ★2...`)** recorrente a cada nível infinito.
+ * - Mantém compatibilidade caso `maxLadderLevel <= 25` seja informado explicitamente.
  */
 export function resolveBossDifficultyProfile(
   currentLevel: number,
-  maxLadderLevel: number = 25
+  maxLadderLevel: number = 50
 ): BossDifficultyProfile {
   const safeCurrent = Math.max(1, Math.floor(currentLevel));
   const targetLevel = safeCurrent + 1;
+
+  if (targetLevel > maxLadderLevel) {
+    const ascensionStars = targetLevel - maxLadderLevel;
+    return {
+      era: 5,
+      tier: 'lendario',
+      label: `Ascensão ★${ascensionStars}`,
+      badge: `GUARDIÃO CÓSMICO • ASCENSÃO ★${ascensionStars}`,
+      isEraMilestone: true,
+      overloadMinMultiplier: 1.20,
+      overloadMaxMultiplier: 1.28,
+      singleSessionMaxCapMultiplier: SINGLE_SESSION_OVERLOAD_CAP,
+      conditionsCount: 3,
+      sportsToDrawCount: 2,
+      minRpeGate: 8,
+      windowDays: 14,
+    };
+  }
+
   const eraStep = maxLadderLevel > 25 ? 10 : 5;
   const rawEra = Math.ceil(safeCurrent / eraStep);
   const era = Math.max(1, Math.min(5, rawEra)) as 1 | 2 | 3 | 4 | 5;

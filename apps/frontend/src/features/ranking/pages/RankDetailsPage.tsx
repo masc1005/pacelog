@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Flame, Shield, Target, Trophy } from 'lucide-react';
-import { RANK_UNIVERSE_LABELS } from '@pacelog/shared';
+import { BASE_RANKING_MAX_LEVEL, RANK_UNIVERSE_LABELS } from '@pacelog/shared';
 import type { RankingDetails } from '@pacelog/shared';
 import { RankArchetypeEmblem } from '../components/RankArchetypeEmblem';
 import { BossBestiarySection } from '../components/BossBestiarySection';
@@ -50,7 +50,10 @@ function SummaryCard({ details }: { details: RankingDetails }) {
         />
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-            NV {summary.level} / 25 · {RANK_UNIVERSE_LABELS[summary.universe]}
+            {summary.level > BASE_RANKING_MAX_LEVEL
+              ? `NV ${summary.level} · ASCENSÃO ★${summary.level - BASE_RANKING_MAX_LEVEL}`
+              : `NV ${summary.level} / ${BASE_RANKING_MAX_LEVEL}`}{' '}
+            · {RANK_UNIVERSE_LABELS[summary.universe]}
           </p>
           <h1 className="truncate text-xl font-bold text-white">{summary.title}</h1>
           {summary.routeName && (
@@ -210,8 +213,16 @@ function NextTierSection({ details }: { details: RankingDetails }) {
             <p className="truncate text-base font-bold text-white">{plan.nextTitle}</p>
           </div>
           <div className="text-right">
-            <p className="font-mono text-lg font-bold text-[#C8FF47]">{numberFmt.format(plan.pointsRemaining)} pts</p>
-            {plan.estimatedWeeksAtCurrentPace !== null && (
+            {plan.pointsRemaining === 0 ? (
+              <p className="font-mono text-xs font-bold text-[#FF6B4A]">
+                XP 100% · Derrote o Guardião
+              </p>
+            ) : (
+              <p className="font-mono text-lg font-bold text-[#C8FF47]">
+                {numberFmt.format(plan.pointsRemaining)} pts
+              </p>
+            )}
+            {plan.estimatedWeeksAtCurrentPace !== null && plan.pointsRemaining > 0 && (
               <p className="font-mono text-[11px] text-slate-300">~{plan.estimatedWeeksAtCurrentPace} semanas</p>
             )}
           </div>

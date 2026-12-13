@@ -19,7 +19,13 @@ import {
   Award,
   Swords,
 } from 'lucide-react';
-import { RANKING_TIERS, RANK_UNIVERSE_LABELS } from '@pacelog/shared';
+import {
+  BASE_RANKING_MAX_LEVEL,
+  RANKING_ERAS,
+  RANKING_TIERS,
+  RANK_UNIVERSE_LABELS,
+  getRankingTierByLevel,
+} from '@pacelog/shared';
 import type { DomainProgressDTO, RankingTier, SportRankTrend } from '@pacelog/shared';
 import { Card } from '../../../components/ui/Card';
 import { RankArchetypeEmblem } from './RankArchetypeEmblem';
@@ -27,45 +33,6 @@ import { TalentTreeView } from './TalentTreeView';
 import { DomainDetailSheet } from './DomainDetailSheet';
 import { BossGateCard } from './BossGateCard';
 import { useRankingSummary } from '../hooks/useRankingSummary';
-
-interface PowerBracketGroup {
-  id: string;
-  label: string;
-  rangeLabel: string;
-  minLevel: number;
-  maxLevel: number;
-}
-
-const POWER_BRACKETS: readonly PowerBracketGroup[] = [
-  {
-    id: 'mortal_walls',
-    label: 'Mortal & Muralhas',
-    rangeLabel: 'Nv. 1–5',
-    minLevel: 1,
-    maxLevel: 5,
-  },
-  {
-    id: 'ninja_sanctuary',
-    label: 'Ninja & Santuário',
-    rangeLabel: 'Nv. 6–12',
-    minLevel: 6,
-    maxLevel: 12,
-  },
-  {
-    id: 'cosmos_saiyans',
-    label: 'Cosmos & Saiyajins',
-    rangeLabel: 'Nv. 13–18',
-    minLevel: 13,
-    maxLevel: 18,
-  },
-  {
-    id: 'divine_realm',
-    label: 'Patamar Divino',
-    rangeLabel: 'Nv. 19–25',
-    minLevel: 19,
-    maxLevel: 25,
-  },
-] as const;
 
 function renderTrendBadge(trend: SportRankTrend) {
   if (trend === 'up') {
@@ -282,10 +249,24 @@ export const RankingTabView: React.FC = () => {
   };
 
   const focusedTiers = useMemo(() => {
-    const currentIdx = Math.max(0, (ranking?.overall.tier.level ?? 1) - 1);
-    const startIdx = Math.max(0, Math.min(RANKING_TIERS.length - 5, currentIdx - 1));
-    const endIdx = Math.min(RANKING_TIERS.length, Math.max(startIdx + 5, currentIdx + 4));
-    return RANKING_TIERS.slice(startIdx, endIdx);
+    const currentLevel = Math.max(1, ranking?.overall.tier.level ?? 1);
+    const startLevel = Math.max(1, currentLevel - 1);
+    const endLevel = Math.max(startLevel + 4, currentLevel + 3);
+    const list: RankingTier[] = [];
+    for (let lvl = startLevel; lvl <= endLevel; lvl++) {
+      list.push(getRankingTierByLevel(lvl));
+    }
+    return list;
+  }, [ranking?.overall.tier.level]);
+
+  const ascensionLadderPreview = useMemo(() => {
+    const currentLevel = Math.max(1, ranking?.overall.tier.level ?? 1);
+    const maxAscLevel = Math.max(BASE_RANKING_MAX_LEVEL + 3, currentLevel + 2);
+    const list: RankingTier[] = [];
+    for (let lvl = BASE_RANKING_MAX_LEVEL + 1; lvl <= maxAscLevel; lvl++) {
+      list.push(getRankingTierByLevel(lvl));
+    }
+    return list;
   }, [ranking?.overall.tier.level]);
 
   if (isLoading && !ranking) {
@@ -423,7 +404,7 @@ export const RankingTabView: React.FC = () => {
       ) : (
         <>
       {/* ==========================================
-          1. HERO CARD DO PATAMAR ATUAL (NV X / 25)
+          1. HERO CARD DO PATAMAR ATUAL (NV X / 50 OU ASCENSÃO ★)
       ========================================== */}
       <Card className="p-5 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col gap-4 relative overflow-hidden">
         <div
@@ -459,17 +440,29 @@ export const RankingTabView: React.FC = () => {
                   }}
                   className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full"
                 >
-                  NV {currentTier.level} / 25
+                  {currentTier.level > BASE_RANKING_MAX_LEVEL
+                    ? `NV ${currentTier.level} • ASCENSÃO ★${currentTier.level - BASE_RANKING_MAX_LEVEL}`
+                    : `NV ${currentTier.level} / ${BASE_RANKING_MAX_LEVEL}`}
                 </span>
                 <span className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8] px-2.5 py-0.5 rounded-full bg-[#151E2C]">
                   {RANK_UNIVERSE_LABELS[currentTier.universe]}
                 </span>
-                {(ranking.activeBoss || overall.isPromotionLocked) && (
+                {overall.isPromotionLocked ? (
                   <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF6B4A] bg-[#FF6B4A]/15 border border-[#FF6B4A]/35 px-2.5 py-0.5 rounded-full">
                     <Swords className="h-3 w-3" />
-                    ⚔ Prova Ativa
+                    ⚔ Portão Bloqueado
                   </span>
-                )}
+                ) : ranking.bossStatus === 'DEFEATED' ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#34D399] bg-[#34D399]/15 border border-[#34D399]/35 px-2.5 py-0.5 rounded-full">
+                    <CheckCircle2 className="h-3 w-3" />
+                    ✓ Portão Aberto
+                  </span>
+                ) : ranking.activeBoss ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1] bg-[#151E2C] border border-white/[0.08] px-2.5 py-0.5 rounded-full">
+                    <Swords className="h-3 w-3 text-[#FF6B4A]" />
+                    ⚔ Prova em Curso
+                  </span>
+                ) : null}
               </div>
 
               <h2 className="font-sans text-xl sm:text-2xl font-bold text-[#F1F5F9] leading-tight">
@@ -524,7 +517,7 @@ export const RankingTabView: React.FC = () => {
                     NV {nextTier.level} • {nextTier.title}
                   </strong>
                 </span>
-                {ranking.activeBoss || overall.isPromotionLocked ? (
+                {overall.isPromotionLocked ? (
                   <span className="font-mono tabular-nums text-[11px] font-bold text-[#FF6B4A]">
                     ⚔ Portão Bloqueado • +{(overall.bankedXp ?? 0).toLocaleString('pt-BR')} XP no cofre (100%)
                   </span>
@@ -538,7 +531,7 @@ export const RankingTabView: React.FC = () => {
               <>
                 <span className="text-[#C8FF47] inline-flex items-center gap-1 font-semibold">
                   <Sparkles className="h-3.5 w-3.5" />
-                  Instinto Superior • Topo Absoluto Alcançado
+                  Instinto Superior • Ascensão Infinita Ativa
                 </span>
                 <span className="font-mono text-[#C8FF47] font-bold">100%</span>
               </>
@@ -549,10 +542,7 @@ export const RankingTabView: React.FC = () => {
             <div
               style={{
                 width: `${overall.progressPercent}%`,
-                backgroundColor:
-                  ranking.activeBoss || overall.isPromotionLocked
-                    ? '#FF6B4A'
-                    : currentTier.accentColor,
+                backgroundColor: overall.isPromotionLocked ? '#FF6B4A' : currentTier.accentColor,
               }}
               className="h-full rounded-full transition-all duration-500"
             />
@@ -787,15 +777,15 @@ export const RankingTabView: React.FC = () => {
       </section>
 
       {/* ==========================================
-          3. ESCADA DE EVOLUÇÃO (NV 1 -> NV 25)
+          3. ESCADA DE EVOLUÇÃO (NV 1 -> NV 50 + ASCENSÃO INFINITA)
       ========================================== */}
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between px-0.5">
           <h3 className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] font-semibold">
-            Escada de Evolução (1 → 25)
+            Escada de Evolução (1 → 50 + Ascensão ★)
           </h3>
           <span className="font-mono text-[10px] text-[#64748B]">
-            {showAllTiers ? '25 patamares por faixa de poder' : 'Janela focada'}
+            {showAllTiers ? '50 patamares em 5 Eras + Ascensão Infinita' : 'Janela focada'}
           </span>
         </div>
 
@@ -812,7 +802,7 @@ export const RankingTabView: React.FC = () => {
           </Card>
         ) : (
           <div className="flex flex-col gap-3">
-            {POWER_BRACKETS.map((bracket) => {
+            {RANKING_ERAS.map((bracket) => {
               const tiersInBracket = RANKING_TIERS.filter(
                 (t) => t.level >= bracket.minLevel && t.level <= bracket.maxLevel
               );
@@ -839,6 +829,28 @@ export const RankingTabView: React.FC = () => {
                 </div>
               );
             })}
+
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between px-1">
+                <span className="font-sans text-xs font-semibold text-[#C8FF47] inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Ascensão Infinita Contínua (Guardiões Cósmicos ★)
+                </span>
+                <span className="font-mono text-[10px] uppercase text-[#C8FF47]">
+                  Nv. 51+ → ∞
+                </span>
+              </div>
+              <Card className="bg-[#0E1520] border-white/[0.06] rounded-2xl divide-y divide-white/[0.05] overflow-hidden p-0">
+                {ascensionLadderPreview.map((tier) => (
+                  <LadderTierRow
+                    key={tier.level}
+                    tier={tier}
+                    currentLevel={currentTier.level}
+                    currentPoints={overall.points}
+                  />
+                ))}
+              </Card>
+            </div>
           </div>
         )}
 
@@ -856,7 +868,7 @@ export const RankingTabView: React.FC = () => {
           ) : (
             <>
               <ChevronDown className="h-4 w-4 text-[#C8FF47]" />
-              Ver todos os 25 patamares
+              Ver todos os 50 patamares
             </>
           )}
         </button>

@@ -33,11 +33,11 @@ export const BossConditionSchema = z.object({
 export const ActiveBossGateSchema = z.object({
   id: z.string().min(1),
   status: z.literal('ACTIVE'),
-  sourceTierLevel: z.number().int().min(1).max(60),
+  sourceTierLevel: z.number().int().min(1),
   sourceTierTitle: z.string().min(1),
   sourceUniverse: z.enum(RANK_UNIVERSES),
-  lockedLevel: z.number().int().min(1).max(60),
-  targetLevel: z.number().int().min(2).max(60),
+  lockedLevel: z.number().int().min(1),
+  targetLevel: z.number().int().min(2),
   targetTierTitle: z.string().min(1),
   universe: z.enum(RANK_UNIVERSES),
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
@@ -65,11 +65,11 @@ export const ActiveBossGateSchema = z.object({
 
 export const DefeatedBossSummarySchema = z.object({
   id: z.string().min(1),
-  sourceTierLevel: z.number().int().min(1).max(60),
+  sourceTierLevel: z.number().int().min(1),
   sourceTierTitle: z.string().min(1),
   sourceUniverse: z.enum(RANK_UNIVERSES),
-  lockedLevel: z.number().int().min(1).max(60),
-  targetLevel: z.number().int().min(2).max(60),
+  lockedLevel: z.number().int().min(1),
+  targetLevel: z.number().int().min(2),
   targetTierTitle: z.string().min(1),
   universe: z.enum(RANK_UNIVERSES),
   bossName: z.string().min(1),
@@ -91,9 +91,9 @@ export const BossDefeatedEventSchema = z.object({
   difficultyBadge: z.string().min(1),
   drawnSportNames: z.array(z.string().min(1)).min(1),
   promoted: z.boolean(),
-  previousLevel: z.number().int().min(1).max(60),
+  previousLevel: z.number().int().min(1),
   previousTitle: z.string().min(1),
-  newLevel: z.number().int().min(2).max(60),
+  newLevel: z.number().int().min(2),
   newTitle: z.string().min(1),
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   universe: z.enum(RANK_UNIVERSES),
@@ -105,7 +105,7 @@ export const BossDefeatedEventSchema = z.object({
  * Schema estrito validado após geração criativa da IA (Guardrail pós-Gemini).
  */
 export const AIBossGenerationResponseSchema = z.object({
-  sourceTierLevel: z.number().int().min(1).max(60),
+  sourceTierLevel: z.number().int().min(1),
   sourceUniverse: z.enum(RANK_UNIVERSES),
   bossName: z.string().trim().min(3).max(80),
   bossTitle: z.string().trim().min(3).max(110),

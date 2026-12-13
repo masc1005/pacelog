@@ -1,10 +1,11 @@
 import {
   ATHLETIC_DOMAIN_META,
-  RANKING_TIERS,
+  BASE_RANKING_MAX_LEVEL,
   SPORT_KEYS,
   RankingDetailsSchema,
   RankingSummarySchema,
   TalentTreeSchema,
+  getRankingTierByLevel,
   resolveSportDomain,
   resolveSportTierByPoints,
   resolveTierByPoints,
@@ -1015,7 +1016,7 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
   const summary: RankingSummary = {
     overall: {
       points: totalOverallPoints,
-      maxLevel: convergence.maxLevel,
+      maxLevel: BASE_RANKING_MAX_LEVEL,
       routeName: unifiedClass.name,
       equippedSynergyTitle: convergence.equippedSynergyTitle,
       tier: overallTierInfo.tier,
@@ -1407,7 +1408,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
 
     for (let lvl = 2; lvl <= currentLevel; lvl++) {
       if (!milestoneMap.has(lvl)) {
-        const tierObj = RANKING_TIERS[lvl - 1];
+        const tierObj = getRankingTierByLevel(lvl);
         if (roundedCum >= tierObj.minPoints) {
           milestoneMap.set(lvl, ev.date);
           chronologicalTimeline.push({
@@ -1430,7 +1431,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
 
   const unlockedMilestones: RankingUnlockedMilestone[] = [];
   for (let lvl = 1; lvl <= currentLevel; lvl++) {
-    const tierObj = RANKING_TIERS[lvl - 1];
+    const tierObj = getRankingTierByLevel(lvl);
     unlockedMilestones.push({
       level: tierObj.level,
       title: tierObj.title,
@@ -1530,7 +1531,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
   const details: RankingDetails = {
     summary: {
       level: overallTierInfo.tier.level,
-      maxLevel: convergence.maxLevel,
+      maxLevel: BASE_RANKING_MAX_LEVEL,
       routeName: unifiedDetailsClass.name,
       equippedSynergyTitle: convergence.equippedSynergyTitle,
       title: overallTierInfo.tier.title,
@@ -1814,10 +1815,18 @@ export class RankingService {
       ? {
           nextLevel: bossView.activeBoss.targetLevel,
           nextTitle: bossView.activeBoss.targetTierTitle,
-          pointsRemaining: 0,
-          estimatedWeeksAtCurrentPace: null,
+          pointsRemaining: bossView.effectivePointsToNextTier,
+          estimatedWeeksAtCurrentPace:
+            bossView.effectivePointsToNextTier > 0
+              ? baseDetails.nextTierPlan.estimatedWeeksAtCurrentPace
+              : null,
           actionableSteps: [
-            `Guardião ativo (${bossView.activeBoss.bossName}): ${bossView.activeBoss.conditions
+            ...(bossView.effectivePointsToNextTier > 0
+              ? [
+                  `Chave 1 (XP): somar mais ${bossView.effectivePointsToNextTier.toLocaleString('pt-BR')} pts para completar 100% da barra`,
+                ]
+              : []),
+            `Chave 2 — Guardião ativo (${bossView.activeBoss.bossName}): ${bossView.activeBoss.conditions
               .map((c) => c.label)
               .join(' • ')}`,
             bossView.activeBoss.tacticalTip,

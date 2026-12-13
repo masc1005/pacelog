@@ -106,4 +106,62 @@ describe('FitDance Offline PWA Sync Queue Compatibility', () => {
     expect(sentRequests[1].method).toBe('PUT');
     expect(sentRequests[1].body.metrics.classFormat).toBe('masterclass_event');
   });
+
+  it('dispara evento global pacelog:boss-defeated quando treino sincronizado offline derrota o Guardião', async () => {
+    const receivedEvents: any[] = [];
+    const fakeWindow = {
+      dispatchEvent: (ev: Event) => {
+        if (ev.type === 'pacelog:boss-defeated') {
+          receivedEvents.push((ev as CustomEvent).detail);
+        }
+        return true;
+      },
+    };
+    vi.stubGlobal('window', fakeWindow);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            bossDefeatedEvent: {
+              bossId: 'boss_offline_sync_1',
+              bossName: 'Guardião das Sombras',
+              bossTitle: 'Provação Nv. 10',
+              difficultyBadge: 'MODERADO • ERA 1',
+              drawnSportNames: ['FitDance'],
+              promoted: true,
+              previousLevel: 9,
+              previousTitle: 'Genin',
+              newLevel: 10,
+              newTitle: 'Caçador Mizunoto',
+              accentColor: '#34D399',
+              universe: 'demon_slayer',
+              unlockedBankedXp: 85,
+              defeatedAt: '2026-12-13T03:00:00.000Z',
+            },
+          }),
+          { status: 201 }
+        )
+      )
+    );
+
+    await enqueueOperation(
+      'create_session',
+      { sportKey: 'fitdance', durationSeconds: 3000, rpe: 8 },
+      {
+        userId: 'athlete-boss',
+        clientUuid: '550e8400-e29b-41d4-a716-446655440999',
+        entityTable: 'sessions',
+        apiEndpoint: '/api/sessions',
+        method: 'POST',
+      }
+    );
+
+    const res = await processQueue('athlete-boss');
+    expect(res.synced).toBe(1);
+    expect(receivedEvents).toHaveLength(1);
+    expect(receivedEvents[0].bossId).toBe('boss_offline_sync_1');
+  });
 });
