@@ -3,6 +3,7 @@ import type { GoogleGenAI } from '@google/genai';
 import {
   RANKING_TIERS,
   SINGLE_SESSION_OVERLOAD_CAP,
+  getRankingTierByLevel,
   resolveBossDifficultyProfile,
   type BossConditionDTO,
 } from '@pacelog/shared';
@@ -196,15 +197,20 @@ describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano n
     );
   });
 
-  it('escala dificuldade da Era 1 até a Era 5 respeitando trava fisiológica de +20% em sessão única', () => {
-    const era1 = resolveBossDifficultyProfile(2, 25);
-    const era3 = resolveBossDifficultyProfile(12, 25);
-    const era5 = resolveBossDifficultyProfile(24, 25);
+  it('escala dificuldade da Era 1 até a Era 5 (50 níveis) e Guardiões Cósmicos na Ascensão Infinita (Nv. 51+), respeitando trava fisiológica de +20% em sessão única', () => {
+    const era1 = resolveBossDifficultyProfile(4, 50);
+    const era3 = resolveBossDifficultyProfile(24, 50);
+    const era5 = resolveBossDifficultyProfile(49, 50);
+    const cosmicAscension1 = resolveBossDifficultyProfile(50, 50);
+    const cosmicAscension7 = resolveBossDifficultyProfile(56, 50);
 
     expect(era1.era).toBe(1);
     expect(era3.era).toBe(3);
     expect(era5.era).toBe(5);
     expect(era5.isEraMilestone).toBe(true);
+    expect(cosmicAscension1.badge).toBe('GUARDIÃO CÓSMICO • ASCENSÃO ★1');
+    expect(cosmicAscension7.badge).toBe('GUARDIÃO CÓSMICO • ASCENSÃO ★7');
+    expect(getRankingTierByLevel(51).title).toBe('Instinto Superior ★1');
     expect(era5.overloadMaxMultiplier).toBeGreaterThan(era1.overloadMaxMultiplier);
     expect(era5.minRpeGate).toBeGreaterThanOrEqual(era1.minRpeGate);
 

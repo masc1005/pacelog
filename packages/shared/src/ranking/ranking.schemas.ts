@@ -18,7 +18,10 @@ import {
 } from './boss-gate.schemas.js';
 
 export const RankingTierSchema = z.object({
-  level: z.number().int().min(1).max(60),
+  level: z.number().int().min(1),
+  era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional(),
+  isAscension: z.boolean().optional(),
+  ascensionStars: z.number().int().nonnegative().optional(),
   universe: z.enum(RANK_UNIVERSES),
   title: z.string().min(1),
   shortLabel: z.string().min(1),
@@ -174,7 +177,7 @@ export const RankingSummarySchema = z.object({
 export type RankingSummaryInput = z.infer<typeof RankingSummarySchema>;
 
 export const RankingDetailsSummarySchema = z.object({
-  level: z.number().int().min(1).max(60),
+  level: z.number().int().min(1),
   maxLevel: z.union([z.literal(25), z.literal(50), z.literal(60)]).optional(),
   routeName: z.string().optional(),
   equippedSynergyTitle: EquippedSynergyTitleBadgeSchema.nullable().optional(),
@@ -223,7 +226,7 @@ export const RankingSportContributionSchema = z.object({
   sportName: z.string().min(1),
   domain: z.enum(ATHLETIC_DOMAINS).optional(),
   domainName: z.string().optional(),
-  level: z.number().int().min(1).max(60),
+  level: z.number().int().min(1),
   title: z.string().min(1),
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   universe: z.enum(RANK_UNIVERSES),
@@ -245,7 +248,7 @@ export const RankingTimelineEventSchema = z.object({
 });
 
 export const RankingUnlockedMilestoneSchema = z.object({
-  level: z.number().int().min(1).max(60),
+  level: z.number().int().min(1),
   title: z.string().min(1),
   universe: z.enum(RANK_UNIVERSES),
   minPoints: z.number().int().nonnegative(),
@@ -254,7 +257,7 @@ export const RankingUnlockedMilestoneSchema = z.object({
 });
 
 export const RankingNextTierPlanSchema = z.object({
-  nextLevel: z.number().int().min(2).max(60).nullable(),
+  nextLevel: z.number().int().min(2).nullable(),
   nextTitle: z.string().min(1).nullable(),
   pointsRemaining: z.number().int().nonnegative(),
   estimatedWeeksAtCurrentPace: z.number().positive().nullable(),

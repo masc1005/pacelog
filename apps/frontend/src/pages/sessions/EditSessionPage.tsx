@@ -26,6 +26,8 @@ import { TechniqueSelector } from '../../components/sessions/TechniqueSelector';
 import { toLocalInputDateTime } from '../../lib/utils';
 import { RpeSelector } from '../../components/ui/RpeSelector';
 import { SPORT_META } from '../../config/sportMeta';
+import { emitBossDefeatedEvent } from '../../features/ranking/components/BossDefeatedModal';
+import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
 
 const sportMeta = SPORT_META;
 
@@ -186,10 +188,14 @@ export const EditSessionPage: React.FC = () => {
       };
 
       try {
-        await apiClient<SessionDTO>(`/api/sessions/${id}`, {
+        const updated = await apiClient<any>(`/api/sessions/${id}`, {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
+        invalidateFrontendRankingCache();
+        if (updated?.bossDefeatedEvent) {
+          emitBossDefeatedEvent(updated.bossDefeatedEvent);
+        }
 
         addToast('Sessão atualizada com sucesso!', 'success');
         navigate(`/sessions/${id}`);

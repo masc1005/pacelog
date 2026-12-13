@@ -8,7 +8,7 @@ import { rankingApi } from '../../../services/ranking.api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { invalidateFrontendRankingDetailsCache } from './useRankingDetails';
 import { invalidateFrontendTalentTreeCache } from './useTalentTree';
-import { RANKING_TIERS } from '@pacelog/shared';
+import { getRankingTierByLevel } from '@pacelog/shared';
 import { emitBossDefeatedEvent, hasSeenBossVictory } from '../components/BossDefeatedModal';
 
 interface SharedRankingState {
@@ -59,13 +59,12 @@ async function fetchRanking(forceRefresh = false): Promise<RankingSummary | null
         const defeatedAgeMs = Date.now() - new Date(summary.recentDefeatedBoss.defeatedAt).getTime();
         // Se foi derrotado nos últimos 15 minutos (ex: pós-treino ou sync offline), dispara celebração
         if (Number.isFinite(defeatedAgeMs) && defeatedAgeMs >= 0 && defeatedAgeMs <= 15 * 60_000) {
-          const prevTier =
-            RANKING_TIERS[Math.max(0, summary.recentDefeatedBoss.lockedLevel - 1)] ??
-            RANKING_TIERS[0];
-          const newTier =
-            RANKING_TIERS[
-              Math.min(RANKING_TIERS.length - 1, summary.recentDefeatedBoss.targetLevel - 1)
-            ] ?? summary.overall.tier;
+          const prevTier = getRankingTierByLevel(
+            Math.max(1, summary.recentDefeatedBoss.lockedLevel)
+          );
+          const newTier = getRankingTierByLevel(
+            Math.max(2, summary.recentDefeatedBoss.targetLevel)
+          );
           emitBossDefeatedEvent({
             bossId: summary.recentDefeatedBoss.id,
             bossName: summary.recentDefeatedBoss.bossName,

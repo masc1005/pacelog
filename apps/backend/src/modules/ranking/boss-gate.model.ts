@@ -40,6 +40,7 @@ export interface IStoredActiveBoss {
 
 export interface IBossGateProgressDocument extends Document {
   userId: string;
+  ladderVersion?: number;
   highestUnlockedLevel: number;
   lastDrawnSports: string[];
   lastRerolledAt: Date | null;
@@ -135,6 +136,7 @@ const defeatedBossSubSchema = new Schema<DefeatedBossSummaryDTO>(
 const bossGateProgressSchema = new Schema<IBossGateProgressDocument>(
   {
     userId: { type: String, required: true, unique: true, index: true },
+    ladderVersion: { type: Number, default: 25 },
     highestUnlockedLevel: { type: Number, required: true, default: 1, min: 1 },
     lastDrawnSports: { type: [String], default: [] },
     lastRerolledAt: { type: Date, default: null },

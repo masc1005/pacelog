@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import type { GoogleGenAI } from '@google/genai';
 import {
   AIBossGenerationResponseSchema,
+  BASE_RANKING_MAX_LEVEL,
   RANK_UNIVERSE_LABELS,
   SINGLE_SESSION_OVERLOAD_CAP,
   doesSportConflictWithSevereInjury,
@@ -803,7 +804,7 @@ export async function generateBossGateChallenge(params: {
   const {
     lockedTier,
     targetTier,
-    maxLadderLevel = 25,
+    maxLadderLevel = BASE_RANKING_MAX_LEVEL,
     userSports,
     sessions,
     injuries = [],
@@ -899,8 +900,9 @@ export async function generateBossGateChallenge(params: {
   const currentUniverseLabel = RANK_UNIVERSE_LABELS[lockedTier.universe] ?? lockedTier.universe;
   const injuryNote = buildModerateInjuryTacticalNote(injuries, drawnNames);
 
+  const isAscensionChallenge = targetTier.level > maxLadderLevel;
   const basePrompt = `Você é o Mestre de Provas (Boss Designer) do app de telemetria esportiva PACELOG.
-Crie um Guardião de Patamar personalizado A PARTIR DO PATAMAR ATUAL do atleta para testar se ele merece avançar do Nv. ${lockedTier.level} (${lockedTier.title}) para o Nv. ${targetTier.level} (${targetTier.title}).
+Crie um Guardião de Patamar personalizado A PARTIR DO PATAMAR ATUAL do atleta para testar se ele merece avançar do Nv. ${lockedTier.level} (${lockedTier.title}) para o Nv. ${targetTier.level} (${targetTier.title})${isAscensionChallenge ? ' em ASCENSÃO INFINITA CÓSMICA' : ''}.
 
 OS 4 SINAIS DO RANKING ATUAL DO ATLETA:
 1. Patamar & Universo Atual: Nv. ${lockedTier.level} • "${lockedTier.title}" • Universo: "${currentUniverseLabel}" (código: "${lockedTier.universe}"). A identidade, nome, estética e narrativa do Guardião DEVEM nascer deste universo atual!

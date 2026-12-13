@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import type { RankingTier } from '@pacelog/shared';
-import { RANKING_TIERS } from '@pacelog/shared';
+import { BASE_RANKING_MAX_LEVEL, getRankingTierByLevel } from '@pacelog/shared';
 import { RankArchetypeEmblem } from './RankArchetypeEmblem';
 import { useRankingSummary } from '../hooks/useRankingSummary';
 
@@ -25,8 +25,13 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
   className,
 }) => {
   const { ranking, isLoading } = useRankingSummary();
-  const resolvedTier = tierProp ?? ranking?.overall.tier ?? RANKING_TIERS[0];
+  const resolvedTier = tierProp ?? ranking?.overall.tier ?? getRankingTierByLevel(1);
   const resolvedPoints = pointsProp ?? ranking?.overall.points ?? 0;
+  const ascensionStars =
+    resolvedTier.ascensionStars ??
+    (resolvedTier.level > BASE_RANKING_MAX_LEVEL
+      ? resolvedTier.level - BASE_RANKING_MAX_LEVEL
+      : 0);
   const isPromotionLocked = !tierProp && Boolean(ranking?.overall.isPromotionLocked);
   const isGateOpen =
     !tierProp &&
@@ -72,7 +77,10 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
         style={{ color: resolvedTier.accentColor }}
         className="font-mono text-[10px] font-bold uppercase tracking-wider leading-none shrink-0 inline-flex items-center gap-1"
       >
-        <span>NV {resolvedTier.level}</span>
+        <span>
+          NV {resolvedTier.level}
+          {ascensionStars > 0 ? ` ★${ascensionStars}` : ''}
+        </span>
         {isPromotionLocked && (
           <span className="text-[#FF6B4A]" aria-hidden="true">
             ⚔

@@ -1,7 +1,8 @@
 import {
+  BASE_RANKING_MAX_LEVEL,
   BOSS_TACTICAL_REROLL_COOLDOWN_DAYS,
-  RANKING_TIERS,
   doesSportConflictWithSevereInjury,
+  getRankingTierByLevel,
   type ActiveBossGateDTO,
   type BossConditionDTO,
   type BossDefeatedEventDTO,
@@ -369,7 +370,7 @@ function toStoredActiveBoss(generated: GeneratedBossSpec, spawnedAt: Date): ISto
 }
 
 function normalizeDefeatedSummary(b: DefeatedBossSummaryDTO): DefeatedBossSummaryDTO {
-  const sourceTier = RANKING_TIERS[Math.max(0, b.lockedLevel - 1)] ?? RANKING_TIERS[0];
+  const sourceTier = getRankingTierByLevel(Math.max(1, b.lockedLevel));
   return {
     ...b,
     sourceTierLevel: b.sourceTierLevel ?? b.lockedLevel,
@@ -392,7 +393,7 @@ function toActiveBossDTO(params: {
     injuries,
     lastRerolledAt,
   });
-  const sourceTier = RANKING_TIERS[Math.max(0, stored.lockedLevel - 1)] ?? RANKING_TIERS[0];
+  const sourceTier = getRankingTierByLevel(Math.max(1, stored.lockedLevel));
 
   return {
     id: stored.id,
@@ -509,6 +510,7 @@ export class BossGateService {
     if (!doc) {
       doc = await BossGateProgressModel.create({
         userId,
+        ladderVersion: BASE_RANKING_MAX_LEVEL,
         highestUnlockedLevel: Math.max(1, earnedTier.level),
         lastDrawnSports: [],
         lastRerolledAt: null,
@@ -523,17 +525,30 @@ export class BossGateService {
     let bossDefeatedEvent: BossDefeatedEventDTO | null = null;
     let dirty = false;
 
+    // Migração suave de documentos legados da escada de 25 níveis para a escada de 50 níveis + Ascensão Infinita
+    if ((doc.ladderVersion ?? 25) < BASE_RANKING_MAX_LEVEL) {
+      doc.highestUnlockedLevel = Math.max(doc.highestUnlockedLevel, earnedTier.level);
+      doc.ladderVersion = BASE_RANKING_MAX_LEVEL;
+      const expectedNextGateMin = getRankingTierByLevel(doc.highestUnlockedLevel + 1).minPoints;
+      if (
+        doc.activeBoss &&
+        (doc.activeBoss.lockedLevel !== doc.highestUnlockedLevel ||
+          doc.activeBoss.gateMinPoints !== expectedNextGateMin)
+      ) {
+        doc.activeBoss = null;
+      }
+      dirty = true;
+    }
+
     const trySpawnBossForLevel = async (level: number) => {
-      if (level >= RANKING_TIERS.length) return;
-      const currentTier = RANKING_TIERS[level - 1] ?? RANKING_TIERS[0];
-      const targetTier = RANKING_TIERS[level];
-      if (!targetTier) return;
+      const currentTier = getRankingTierByLevel(level);
+      const targetTier = getRankingTierByLevel(level + 1);
 
       try {
         const generated = await generateBossGateChallenge({
           lockedTier: currentTier,
           targetTier,
-          maxLadderLevel: RANKING_TIERS.length,
+          maxLadderLevel: BASE_RANKING_MAX_LEVEL,
           userSports,
           sessions,
           injuries,
@@ -570,11 +585,8 @@ export class BossGateService {
 
       if (evaluation.isDefeated) {
         const defeatedBoss = doc.activeBoss;
-        const prevTier =
-          RANKING_TIERS[Math.max(0, defeatedBoss.lockedLevel - 1)] ?? RANKING_TIERS[0];
-        const nextUnlockedTier =
-          RANKING_TIERS[Math.min(RANKING_TIERS.length - 1, defeatedBoss.targetLevel - 1)] ??
-          earnedTier;
+        const prevTier = getRankingTierByLevel(Math.max(1, defeatedBoss.lockedLevel));
+        const nextUnlockedTier = getRankingTierByLevel(Math.max(2, defeatedBoss.targetLevel));
         const hasReachedXpGate = totalOverallPoints >= defeatedBoss.gateMinPoints;
         const unlockedBankedXp = hasReachedXpGate
           ? Math.max(0, Math.round(totalOverallPoints - defeatedBoss.gateMinPoints))
@@ -634,17 +646,15 @@ export class BossGateService {
     }
 
     // 2. Cenário 1 (fechamento): se o Boss do nível atual JÁ estava derrotado (PORTÃO ABERTO)
-    //    e o atleta agora completou 100% do XP, promove automaticamente para Nv. X + 1!
-    while (doc.highestUnlockedLevel < RANKING_TIERS.length && !doc.activeBoss) {
-      const nextTierCandidate = RANKING_TIERS[doc.highestUnlockedLevel];
+    //    e o atleta agora completou 100% do XP, promove automaticamente para Nv. X + 1 (inclusive em Ascensão Infinita)!
+    let autoPromotionSteps = 0;
+    while (!doc.activeBoss && autoPromotionSteps < 500) {
+      autoPromotionSteps += 1;
+      const nextTierCandidate = getRankingTierByLevel(doc.highestUnlockedLevel + 1);
       const alreadyDefeatedThisLevel = (doc.defeatedBosses ?? []).some(
         (b) => b.lockedLevel === doc!.highestUnlockedLevel
       );
-      if (
-        alreadyDefeatedThisLevel &&
-        nextTierCandidate &&
-        totalOverallPoints >= nextTierCandidate.minPoints
-      ) {
+      if (alreadyDefeatedThisLevel && totalOverallPoints >= nextTierCandidate.minPoints) {
         doc.highestUnlockedLevel = nextTierCandidate.level;
         doc.pendingSpawnForLevel = null;
         doc.lastSpawnError = null;
@@ -654,16 +664,12 @@ export class BossGateService {
       }
     }
 
-    // 3. Sistema de 2 Chaves ativo desde o 1º dia do nível:
-    //    Se o atleta está abaixo do topo, não tem Boss ativo e ainda não derrotou o Boss deste nível, invoca pela IA!
+    // 3. Sistema de 2 Chaves ativo desde o 1º dia do nível (1..50 e 51+ em Ascensão Infinita):
+    //    Se não há Boss ativo e ainda não derrotou o Boss deste nível, invoca pela IA!
     const alreadyDefeatedCurrentLevel = (doc.defeatedBosses ?? []).some(
       (b) => b.lockedLevel === doc!.highestUnlockedLevel
     );
-    if (
-      doc.highestUnlockedLevel < RANKING_TIERS.length &&
-      !doc.activeBoss &&
-      !alreadyDefeatedCurrentLevel
-    ) {
+    if (!doc.activeBoss && !alreadyDefeatedCurrentLevel) {
       await trySpawnBossForLevel(doc.highestUnlockedLevel);
     }
 
@@ -676,9 +682,9 @@ export class BossGateService {
     const defeatedBosses = (doc.defeatedBosses ?? []).map(normalizeDefeatedSummary);
     const recentDefeatedBoss = defeatedBosses[0] ?? null;
 
-    const effectiveLevel = Math.max(1, Math.min(RANKING_TIERS.length, doc.highestUnlockedLevel));
-    const effectiveTier = RANKING_TIERS[effectiveLevel - 1] ?? RANKING_TIERS[0];
-    const effectiveNextTier = RANKING_TIERS[effectiveLevel] ?? null;
+    const effectiveLevel = Math.max(1, doc.highestUnlockedLevel);
+    const effectiveTier = getRankingTierByLevel(effectiveLevel);
+    const effectiveNextTier = getRankingTierByLevel(effectiveLevel + 1);
     const currentLevelDefeatedBoss =
       defeatedBosses.find((b) => b.lockedLevel === effectiveLevel) ?? null;
 
@@ -764,6 +770,7 @@ export class BossGateService {
     if (!doc) {
       doc = await BossGateProgressModel.create({
         userId,
+        ladderVersion: BASE_RANKING_MAX_LEVEL,
         highestUnlockedLevel: Math.max(1, earnedTier.level),
         lastDrawnSports: [],
         lastRerolledAt: null,
@@ -779,12 +786,6 @@ export class BossGateService {
       return;
     }
 
-    if (doc.highestUnlockedLevel >= RANKING_TIERS.length) {
-      throw new HttpError(409, 'BOSS_MAX_LEVEL', {
-        message: 'Você já alcançou o patamar máximo da escada.',
-      });
-    }
-
     const alreadyDefeated = (doc.defeatedBosses ?? []).some(
       (b) => b.lockedLevel === doc!.highestUnlockedLevel
     );
@@ -795,14 +796,14 @@ export class BossGateService {
     }
 
     const injuries = await this.loadActiveInjuries(userId);
-    const currentTier = RANKING_TIERS[doc.highestUnlockedLevel - 1] ?? RANKING_TIERS[0];
-    const targetTier = RANKING_TIERS[doc.highestUnlockedLevel];
+    const currentTier = getRankingTierByLevel(doc.highestUnlockedLevel);
+    const targetTier = getRankingTierByLevel(doc.highestUnlockedLevel + 1);
 
     try {
       const generated = await generateBossGateChallenge({
         lockedTier: currentTier,
         targetTier,
-        maxLadderLevel: RANKING_TIERS.length,
+        maxLadderLevel: BASE_RANKING_MAX_LEVEL,
         userSports,
         sessions,
         injuries,
@@ -862,18 +863,15 @@ export class BossGateService {
       });
     }
 
-    const lockedTier =
-      RANKING_TIERS[Math.max(0, doc.activeBoss.lockedLevel - 1)] ?? RANKING_TIERS[0];
-    const targetTier =
-      RANKING_TIERS[Math.min(RANKING_TIERS.length - 1, doc.activeBoss.targetLevel - 1)] ??
-      RANKING_TIERS[1];
+    const lockedTier = getRankingTierByLevel(Math.max(1, doc.activeBoss.lockedLevel));
+    const targetTier = getRankingTierByLevel(Math.max(2, doc.activeBoss.targetLevel));
 
     const previousSports = doc.activeBoss.drawnSports;
     try {
       const generated = await generateBossGateChallenge({
         lockedTier,
         targetTier,
-        maxLadderLevel: RANKING_TIERS.length,
+        maxLadderLevel: BASE_RANKING_MAX_LEVEL,
         userSports,
         sessions,
         injuries,

@@ -5,7 +5,9 @@ import {
   ATHLETIC_DOMAINS,
   CONVERGENCE_ROUTES,
   DOMAIN_LADDERS,
+  MULTIVERSE_UNIVERSES,
   RANKING_TIERS,
+  getRankingTierByLevel,
   resolveConvergenceStep,
   resolveTierByPoints,
 } from '@pacelog/shared';
@@ -138,11 +140,13 @@ vi.mock('./hooks/useRankingDetails', () => ({
   invalidateFrontendRankingDetailsCache: vi.fn(),
 }));
 
-describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
-  it('renderiza todos os 25 emblemas SVG vetoriais (base, aot, naruto, saint_seiya e dragon_ball)', () => {
-    expect(RANKING_TIERS).toHaveLength(25);
+describe('Ranking Frontend Components (50-Level Multiverse Ladder + Infinite Ascension)', () => {
+  it('renderiza emblemas SVG vetoriais únicos para todos os 50 patamares, 18 universos e Ascensão Infinita (★)', () => {
+    expect(RANKING_TIERS).toHaveLength(50);
 
-    for (const tier of RANKING_TIERS) {
+    const seenUniverses = new Set<string>();
+    for (const tier of [...RANKING_TIERS, getRankingTierByLevel(52)]) {
+      seenUniverses.add(tier.universe);
       const unlockedHtml = renderToString(
         <RankArchetypeEmblem
           universe={tier.universe}
@@ -166,34 +170,47 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
       expect(lockedHtml).toContain('<svg');
       expect(lockedHtml).toContain('#4B5563');
     }
+
+    for (const u of MULTIVERSE_UNIVERSES) {
+      expect(seenUniverses.has(u)).toBe(true);
+    }
   });
 
-  it('renderiza a micro-pílula RankingBadgePill com NV {level} • {title} apontando para /progress?tab=rank', () => {
-    const { tier } = resolveTierByPoints(1200); // NV 5 • Genin
+  it('renderiza a micro-pílula RankingBadgePill com NV {level} • {title} (e ★k na Ascensão) apontando para /progress?tab=rank', () => {
+    const { tier } = resolveTierByPoints(1800); // NV 9 • Genin
     const html = renderToString(
       <MemoryRouter>
-        <RankingBadgePill tier={tier} points={1200} />
+        <RankingBadgePill tier={tier} points={1800} />
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
 
     expect(html).toContain('href="/progress?tab=rank"');
-    expect(html).toContain('NV 5');
+    expect(html).toContain('NV 9');
     expect(html).toContain('Genin');
+
+    const asc52 = getRankingTierByLevel(52);
+    const ascHtml = renderToString(
+      <MemoryRouter>
+        <RankingBadgePill tier={asc52} points={asc52.minPoints} />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(ascHtml).toContain('NV 52 ★2');
+    expect(ascHtml).toContain('Instinto Superior ★2');
   });
 
-  it('renderiza janela focada por padrão em RankingTabView e empty state apontando para /settings quando não há esportes ativos', () => {
-    const resolved = resolveTierByPoints(2400); // NV 7 • Chunin
+  it('renderiza janela focada por padrão em RankingTabView (NV X / 50) e empty state apontando para /settings quando não há esportes ativos', () => {
+    const resolved = resolveTierByPoints(3400); // NV 13 • Chunin
     mockRankingState.ranking = {
       overall: {
-        points: 2400,
+        points: 3400,
         tier: resolved.tier,
         nextTier: resolved.nextTier,
         pointsToNextTier: resolved.pointsToNextTier,
         progressPercent: resolved.progressPercent,
         breakdown: {
-          consistencyPoints: 520,
-          volumePoints: 1760,
-          progressionPoints: 120,
+          consistencyPoints: 720,
+          volumePoints: 2460,
+          progressionPoints: 220,
         },
         inactivityShieldDaysLeft: 12,
       },
@@ -206,15 +223,15 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
       </MemoryRouter>
     ).replace(/<!-- -->/g, '');
 
-    expect(html).toContain('NV 7 / 25');
+    expect(html).toContain('NV 13 / 50');
     expect(html).toContain('Chunin');
     expect(html).toContain('Naruto');
-    expect(html).toContain('Ver todos os 25 patamares');
+    expect(html).toContain('Ver todos os 50 patamares');
     expect(html).toContain('href="/settings"');
-    // Janela focada exibe patamar anterior (6), atual (7) e próximos 3 (8, 9, 10), ocultando inicialmente Nv. 25
-    expect(html).toContain('Aspirante do Santuário');
-    expect(html).toContain('Ackerman');
-    expect(html).not.toContain('Deus do Olimpo');
+    // Janela focada exibe patamar anterior (12), atual (13) e próximos 3 (14, 15, 16), ocultando inicialmente Nv. 50
+    expect(html).toContain('Guerreiro de Escudos');
+    expect(html).toContain('Respiração Constante');
+    expect(html).not.toContain('Monarca das Sombras');
   });
 
   it('abre por padrão a convergência e mostra a rota, os domínios ativos e a coleção de sinergias', () => {
@@ -656,5 +673,39 @@ describe('Ranking Frontend Components (25-Level Anime Ladder)', () => {
     expect(detailsHtml).toContain('Bestiário (Guardiões Derrotados)');
     expect(detailsHtml).toContain('Mestre Marin — Prova da Urna de Bronze');
     expect(detailsHtml).toContain('+120 XP');
+
+    // Regressão Bug #1: Boss ativo desde o 1º dia do nível com XP < 100% NÃO deve exibir "Portão Bloqueado"
+    mockRankingState.ranking = {
+      overall: {
+        points: 2500,
+        tier: t6,
+        nextTier: t7,
+        pointsToNextTier: 290,
+        progressPercent: 35,
+        isPromotionLocked: false,
+        bossStatus: 'ACTIVE',
+        gateStatus: 'IN_PROGRESS',
+        bankedXp: 0,
+        breakdown: {
+          consistencyPoints: 500,
+          volumePoints: 1800,
+          progressionPoints: 200,
+        },
+        inactivityShieldDaysLeft: 14,
+      },
+      bySport: [],
+      bossStatus: 'ACTIVE',
+      gateStatus: 'IN_PROGRESS',
+      activeBoss: { ...demoActiveBoss, bankedXp: 0 },
+    };
+
+    const inProgressHtml = renderToString(
+      <MemoryRouter initialEntries={['/progress?tab=rank']}>
+        <RankingTabView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(inProgressHtml).toContain('Faltam 290 pts (35%)');
+    expect(inProgressHtml).toContain('Prova em Curso');
+    expect(inProgressHtml).not.toContain('Portão Bloqueado');
   });
 });

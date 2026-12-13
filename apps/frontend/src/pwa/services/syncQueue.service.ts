@@ -12,6 +12,8 @@ import {
   dbGetQueueItem,
 } from './indexedDb.service';
 import { API_BASE_URL } from '../../lib/api';
+import { emitBossDefeatedEvent } from '../../features/ranking/components/BossDefeatedModal';
+import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
 
 // ──────────────────────────────────────────────────────
 // Configuração de backoff
@@ -171,6 +173,17 @@ export async function processQueue(
           });
 
           if (response.ok || response.status === 204) {
+            if (response.status !== 204) {
+              const payloadData = await response.json().catch(() => null);
+              const defeatedEvent =
+                payloadData?.bossDefeatedEvent ?? payloadData?.data?.bossDefeatedEvent;
+              if (defeatedEvent) {
+                emitBossDefeatedEvent(defeatedEvent);
+              }
+            }
+            if (latestItem.entityTable === 'sessions' || latestItem.entityTable === 'strength') {
+              invalidateFrontendRankingCache();
+            }
             // Sucesso — remover da fila
             await dbDeleteQueueItem(latestItem.id);
             result.synced++;

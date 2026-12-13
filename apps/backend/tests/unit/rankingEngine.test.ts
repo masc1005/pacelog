@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BASE_RANKING_MAX_LEVEL,
+  MULTIVERSE_UNIVERSES,
   RANKING_TIERS,
   RankingDetailsSchema,
   RankingSummarySchema,
   SPORT_RANK_SCALE,
+  buildAscensionRankingTier,
+  getRankingTierByLevel,
   getScaledRankingTiers,
+  resolveTierByPoints,
 } from '@pacelog/shared';
 import {
   computeRankingDetailsFromData,
@@ -44,22 +49,27 @@ function makeRunningSession(
   };
 }
 
-describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => {
-  it('define os 25 patamares em ordem estritamente crescente de minPoints e aplica SPORT_RANK_SCALE', () => {
-    expect(RANKING_TIERS).toHaveLength(25);
+describe('Ranking Deterministic Engine (50-Level Multiverse Ladder + Infinite Ascension)', () => {
+  it('define os 50 patamares cobrindo todos os 18 universos em ordem estritamente crescente de minPoints e aplica SPORT_RANK_SCALE', () => {
+    expect(BASE_RANKING_MAX_LEVEL).toBe(50);
+    expect(RANKING_TIERS).toHaveLength(50);
     expect(RANKING_TIERS[0]).toMatchObject({
       level: 1,
       universe: 'base',
       title: 'Humano Comum',
       minPoints: 0,
     });
-    expect(RANKING_TIERS[24]).toMatchObject({
-      level: 25,
+    expect(RANKING_TIERS[49]).toMatchObject({
+      level: 50,
       universe: 'dragon_ball',
       title: 'Instinto Superior',
       minPoints: 86000,
-      maxPoints: null,
     });
+
+    const usedUniverses = new Set(RANKING_TIERS.map((t) => t.universe));
+    for (const universe of MULTIVERSE_UNIVERSES) {
+      expect(usedUniverses.has(universe)).toBe(true);
+    }
 
     for (let i = 0; i < RANKING_TIERS.length; i++) {
       expect(RANKING_TIERS[i].level).toBe(i + 1);
@@ -69,8 +79,11 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       }
     }
 
+    const level51 = buildAscensionRankingTier(51);
+    expect(RANKING_TIERS[49].maxPoints).toBe(level51.minPoints - 1);
+
     const scaled = getScaledRankingTiers(SPORT_RANK_SCALE);
-    expect(scaled).toHaveLength(25);
+    expect(scaled).toHaveLength(50);
     expect(scaled[0].minPoints).toBe(0);
     for (let i = 1; i < scaled.length; i++) {
       expect(scaled[i].minPoints).toBeGreaterThan(scaled[i - 1].minPoints);
@@ -89,17 +102,18 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
 
     expect(RankingSummarySchema.safeParse(summary).success).toBe(true);
     expect(summary.overall.points).toBe(0);
+    expect(summary.overall.maxLevel).toBe(50);
     expect(summary.overall.tier.level).toBe(1);
     expect(summary.overall.tier.title).toBe('Humano Comum');
     expect(summary.overall.nextTier?.level).toBe(2);
-    expect(summary.overall.nextTier?.title).toBe('Recruta das Muralhas');
+    expect(summary.overall.nextTier?.title).toBe('Caçador Rank E');
     expect(summary.overall.pointsToNextTier).toBe(150);
     expect(summary.overall.inactivityShieldDaysLeft).toBe(14);
     expect(summary.bySport).toHaveLength(2);
     expect(summary.bySport.every((s) => s.tier.level === 1 && s.points === 0)).toBe(true);
   });
 
-  it('mantém usuários com poucos treinos ou spam em um único dia nos níveis iniciais (1 a 6)', () => {
+  it('mantém usuários com poucos treinos ou spam em um único dia nos níveis iniciais da Era 1', () => {
     // Spam de 20 treinos pesados no mesmo dia não sai do Nv. 1 (< 150 pts)
     const twentySessionsSameDay: RankingSessionRecord[] = Array.from({ length: 20 }, (_, i) => ({
       id: `spam-${i}`,
@@ -117,7 +131,7 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
     expect(spamSummary.overall.tier.level).toBe(1);
     expect(spamSummary.overall.points).toBeLessThan(150);
 
-    // 8 treinos distribuídos em ~3 semanas permanece nos níveis iniciais (1 a 4)
+    // 8 treinos distribuídos em ~3 semanas permanece nos níveis iniciais da Era 1 (2 a 6)
     const fewWorkouts = [18, 16, 13, 11, 8, 6, 3, 0].map((d) =>
       makeRunningSession(`few-${d}`, d, { durationSeconds: 2700, rpe: 7 })
     );
@@ -126,10 +140,10 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       referenceDate: BASE_REF,
     });
     expect(fewSummary.overall.tier.level).toBeGreaterThanOrEqual(2);
-    expect(fewSummary.overall.tier.level).toBeLessThanOrEqual(4);
+    expect(fewSummary.overall.tier.level).toBeLessThanOrEqual(6);
   });
 
-  it('calibra curva hardcore realista: 1–2 meses entre Genin (Nv. 5) e Chunin (Nv. 7), Cavaleiro de Prata (Nv. 14) exige 1+ ano e topo em Instinto Superior (Nv. 25)', () => {
+  it('calibra curva realista de 50 níveis + Ascensão Infinita contínua pós-Nv. 50 (★1, ★2...)', () => {
     const sixWeeksSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 6; w++) {
       for (const offset of [0, 1, 3, 5, 6]) {
@@ -149,8 +163,8 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       sessions: sixWeeksSessions,
       referenceDate: BASE_REF,
     });
-    expect(oneAndHalfMonth.overall.tier.level).toBeGreaterThanOrEqual(5);
-    expect(oneAndHalfMonth.overall.tier.level).toBeLessThanOrEqual(7);
+    expect(oneAndHalfMonth.overall.tier.level).toBeGreaterThanOrEqual(7);
+    expect(oneAndHalfMonth.overall.tier.level).toBeLessThanOrEqual(12);
 
     const twoMonthsSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 9; w++) {
@@ -171,8 +185,8 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       sessions: twoMonthsSessions,
       referenceDate: BASE_REF,
     });
-    expect(twoMonths.overall.tier.level).toBeGreaterThanOrEqual(6);
-    expect(twoMonths.overall.tier.level).toBeLessThanOrEqual(7);
+    expect(twoMonths.overall.tier.level).toBeGreaterThanOrEqual(9);
+    expect(twoMonths.overall.tier.level).toBeLessThanOrEqual(14);
 
     const sixMonthsSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 26; w++) {
@@ -192,7 +206,7 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       sessions: sixMonthsSessions,
       referenceDate: BASE_REF,
     });
-    expect(sixMonths.overall.tier.level).toBeLessThan(14);
+    expect(sixMonths.overall.tier.level).toBeLessThan(26);
 
     const oneYearPlusSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 56; w++) {
@@ -213,7 +227,7 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       sessions: oneYearPlusSessions,
       referenceDate: BASE_REF,
     });
-    expect(oneYearPlus.overall.tier.level).toBeGreaterThanOrEqual(14);
+    expect(oneYearPlus.overall.tier.level).toBeGreaterThanOrEqual(24);
 
     const ultraSessions: RankingSessionRecord[] = [];
     for (let w = 0; w < 390; w++) {
@@ -249,10 +263,22 @@ describe('Ranking Deterministic Engine (25-Level Hardcore Anime Ladder)', () => 
       sessions: ultraSessions,
       referenceDate: BASE_REF,
     });
-    expect(ultraSummary.overall.tier.level).toBe(25);
-    expect(ultraSummary.overall.tier.title).toBe('Instinto Superior');
-    expect(ultraSummary.overall.nextTier).toBeNull();
-    expect(ultraSummary.overall.progressPercent).toBe(100);
+    expect(ultraSummary.overall.tier.level).toBeGreaterThanOrEqual(50);
+    expect(ultraSummary.overall.tier.title).toContain('Instinto Superior');
+    expect(ultraSummary.overall.nextTier).not.toBeNull();
+    expect(ultraSummary.overall.nextTier!.level).toBe(ultraSummary.overall.tier.level + 1);
+    expect(ultraSummary.overall.nextTier!.isAscension).toBe(true);
+
+    // Valida progressão contínua na Ascensão Infinita até níveis elevados (ex.: 200.000+ pts)
+    const highAscension = resolveTierByPoints(200_000);
+    expect(highAscension.tier.level).toBeGreaterThan(60);
+    expect(highAscension.tier.isAscension).toBe(true);
+    expect(highAscension.tier.ascensionStars).toBe(highAscension.tier.level - 50);
+    expect(highAscension.tier.title).toBe(`Instinto Superior ★${highAscension.tier.ascensionStars}`);
+    expect(highAscension.nextTier.level).toBe(highAscension.tier.level + 1);
+    expect(getRankingTierByLevel(highAscension.tier.level).minPoints).toBe(
+      highAscension.tier.minPoints
+    );
   });
 
   it('respeita a janela de carência de 14 dias sem penalidade antes do decaimento suave', () => {

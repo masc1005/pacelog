@@ -42,6 +42,9 @@ export type RankingTimelineEventType = (typeof RANKING_TIMELINE_EVENT_TYPES)[num
 
 export interface RankingTier {
   level: number;
+  era?: 1 | 2 | 3 | 4 | 5;
+  isAscension?: boolean;
+  ascensionStars?: number;
   universe: RankUniverse;
   title: string;
   shortLabel: string;
