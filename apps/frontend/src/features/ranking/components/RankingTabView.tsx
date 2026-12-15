@@ -618,6 +618,7 @@ export const RankingTabView: React.FC = () => {
             currentLevelDefeatedBoss={ranking.currentLevelDefeatedBoss ?? null}
             pendingSpawnReason={ranking.pendingSpawnReason ?? null}
             isPromotionLocked={Boolean(overall.isPromotionLocked)}
+            routeId={ranking.convergence?.routeId ?? null}
             onReroll={handleRerollBoss}
             isRerolling={isRerolling}
             onSpawn={handleSpawnBoss}

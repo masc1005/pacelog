@@ -310,3 +310,219 @@ input[type='time'] {
     min-width: 0;
   }
 }
+
+/* Boss Gate — RPG Hit Impact (4 Progressive Tiers) & Slow HP Drain Animations */
+@keyframes boss-hit-shake-light {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  22% { transform: translate3d(-3px, 0, 0); }
+  50% { transform: translate3d(3px, 0, 0); }
+  78% { transform: translate3d(-2px, 0, 0); }
+}
+
+@keyframes boss-hit-shake-heavy {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  14% { transform: translate3d(-6px, 1px, 0); }
+  30% { transform: translate3d(6px, -1px, 0); }
+  48% { transform: translate3d(-4px, 1px, 0); }
+  68% { transform: translate3d(3px, 0, 0); }
+  84% { transform: translate3d(-2px, 0, 0); }
+}
+
+@keyframes boss-hit-shake-critical {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  10% { transform: translate3d(-9px, 2px, 0) rotate(-0.6deg); }
+  24% { transform: translate3d(9px, -2px, 0) rotate(0.6deg); }
+  40% { transform: translate3d(-7px, 1px, 0) rotate(-0.4deg); }
+  56% { transform: translate3d(6px, -1px, 0) rotate(0.35deg); }
+  72% { transform: translate3d(-4px, 1px, 0) rotate(-0.2deg); }
+  86% { transform: translate3d(2px, 0, 0) rotate(0deg); }
+}
+
+@keyframes boss-hit-shake-finisher {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  8% { transform: translate3d(-11px, 3px, 0) scale(1.018) rotate(-0.9deg); }
+  20% { transform: translate3d(11px, -3px, 0) scale(1.014) rotate(0.9deg); }
+  34% { transform: translate3d(-9px, 2px, 0) scale(1.01) rotate(-0.6deg); }
+  48% { transform: translate3d(8px, -2px, 0) scale(1.006) rotate(0.5deg); }
+  64% { transform: translate3d(-5px, 1px, 0) scale(1.003) rotate(-0.3deg); }
+  80% { transform: translate3d(3px, 0, 0) scale(1) rotate(0.15deg); }
+}
+
+@keyframes boss-hit-flash {
+  0% { opacity: 0; }
+  16% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes boss-slash-sweep {
+  0% {
+    opacity: 0;
+    transform: translate(-65%, -65%) rotate(-24deg) scaleX(0.3);
+  }
+  26% {
+    opacity: 1;
+    transform: translate(0%, 0%) rotate(-24deg) scaleX(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(65%, 65%) rotate(-24deg) scaleX(0.75);
+  }
+}
+
+@keyframes boss-slash-sweep-reverse {
+  0% {
+    opacity: 0;
+    transform: translate(65%, -65%) rotate(24deg) scaleX(0.3);
+  }
+  26% {
+    opacity: 1;
+    transform: translate(0%, 0%) rotate(24deg) scaleX(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-65%, 65%) rotate(24deg) scaleX(0.75);
+  }
+}
+
+@keyframes boss-shockwave-ring {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes boss-damage-float {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.8);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.1);
+  }
+  74% {
+    opacity: 1;
+    transform: translateY(-18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.95);
+  }
+}
+
+.boss-hit-shake-light {
+  animation: boss-hit-shake-light 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.boss-hit-shake-heavy {
+  animation: boss-hit-shake-heavy 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.boss-hit-shake-critical {
+  animation: boss-hit-shake-critical 540ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.boss-hit-shake-finisher {
+  animation: boss-hit-shake-finisher 640ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.boss-hit-flash {
+  animation: boss-hit-flash 580ms ease-out forwards;
+}
+
+.boss-slash-sweep {
+  animation: boss-slash-sweep 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.boss-slash-sweep-reverse {
+  animation: boss-slash-sweep-reverse 460ms 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.boss-shockwave-ring {
+  animation: boss-shockwave-ring 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.boss-damage-float {
+  animation: boss-damage-float 1750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-hit-shake-light,
+  .boss-hit-shake-heavy,
+  .boss-hit-shake-critical,
+  .boss-hit-shake-finisher,
+  .boss-hit-flash,
+  .boss-slash-sweep,
+  .boss-slash-sweep-reverse,
+  .boss-shockwave-ring,
+  .boss-damage-float {
+    animation: none !important;
+  }
+}
+
+/* Class-Specific Boss Strike Animations */
+@keyframes boss-smash-slam {
+  0% { opacity: 0; transform: translateY(-42%) scaleY(0.25) scaleX(0.7); }
+  22% { opacity: 1; transform: translateY(0%) scaleY(1.15) scaleX(1.05); }
+  100% { opacity: 0; transform: translateY(18%) scaleY(0.8) scaleX(1.35); }
+}
+
+@keyframes boss-combo-burst {
+  0% { opacity: 0; transform: scale(0.25); }
+  25% { opacity: 1; transform: scale(0.85); }
+  100% { opacity: 0; transform: scale(1.85); }
+}
+
+@keyframes boss-lightning-flicker {
+  0% { opacity: 0; transform: scale(0.88); }
+  12% { opacity: 1; transform: scale(1.04); }
+  24% { opacity: 0.25; }
+  36% { opacity: 1; transform: scale(1.02); }
+  58% { opacity: 0.65; }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes boss-cosmic-prism {
+  0% { opacity: 0; transform: scale(0.35) rotate(0deg); }
+  26% { opacity: 0.95; transform: scale(1.15) rotate(65deg); }
+  100% { opacity: 0; transform: scale(2.1) rotate(140deg); }
+}
+
+.boss-smash-slam {
+  animation: boss-smash-slam 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.boss-combo-burst-1 {
+  animation: boss-combo-burst 420ms ease-out forwards;
+}
+
+.boss-combo-burst-2 {
+  animation: boss-combo-burst 440ms 95ms ease-out both;
+}
+
+.boss-combo-burst-3 {
+  animation: boss-combo-burst 480ms 190ms ease-out both;
+}
+
+.boss-lightning-flicker {
+  animation: boss-lightning-flicker 540ms ease-out forwards;
+}
+
+.boss-cosmic-prism {
+  animation: boss-cosmic-prism 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-smash-slam,
+  .boss-combo-burst-1,
+  .boss-combo-burst-2,
+  .boss-combo-burst-3,
+  .boss-lightning-flicker,
+  .boss-cosmic-prism {
+    animation: none !important;
+  }
+}
