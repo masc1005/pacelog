@@ -24,6 +24,7 @@ import {
   addSetController,
   completeSetController,
   editSetController,
+  updateCompletedExerciseSetsController,
   removeSetController,
   getStrengthInsightController,
   generateStrengthInsightController,
@@ -42,6 +43,7 @@ import {
   addSetInputSchema,
   completeSetInputSchema,
   editSetInputSchema,
+  updateCompletedExerciseSetsSchema,
   finishSessionInputSchema,
   patchSessionInputSchema,
   listStrengthSessionsQuerySchema,
@@ -170,6 +172,11 @@ strengthRoutes.post(
   '/sessions/:id/sets/complete',
   validate(completeSetInputSchema),
   completeSetController
+);
+strengthRoutes.patch(
+  '/sessions/:id/exercises/:exerciseId/sets',
+  validate(updateCompletedExerciseSetsSchema),
+  updateCompletedExerciseSetsController
 );
 strengthRoutes.patch(
   '/sessions/:id/exercises/:exerciseId/sets/:setId',

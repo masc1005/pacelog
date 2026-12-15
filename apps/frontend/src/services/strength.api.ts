@@ -15,6 +15,7 @@ import type {
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
+  UpdateCompletedExerciseSetsInput,
   FinishSessionInput,
   PatchSessionInput,
   ExerciseListResult,
@@ -163,6 +164,24 @@ export const strengthApi = {
       `${BASE}/sessions/${id}/exercises/${exerciseId}/sets/${setId}`,
       { method: 'PATCH', body: JSON.stringify(input) }
     ),
+
+  updateCompletedExerciseSets: async (
+    id: string,
+    exerciseId: string,
+    input: UpdateCompletedExerciseSetsInput
+  ) => {
+    const res = await apiClient<
+      CompletedStrengthSession & { bossDefeatedEvent?: BossDefeatedEventDTO }
+    >(`${BASE}/sessions/${id}/exercises/${exerciseId}/sets`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+    invalidateFrontendRankingCache();
+    if (res?.bossDefeatedEvent) {
+      emitBossDefeatedEvent(res.bossDefeatedEvent);
+    }
+    return res;
+  },
 
   removeSet: (id: string, exerciseId: string, setId: string) =>
     apiClient<ActiveStrengthSession>(

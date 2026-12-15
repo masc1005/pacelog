@@ -8,6 +8,7 @@ import {
   addSetInputSchema,
   completeSetInputSchema,
   editSetInputSchema,
+  updateCompletedExerciseSetsSchema,
   finishSessionInputSchema,
   patchSessionInputSchema,
 } from '@pacelog/shared';
@@ -22,6 +23,7 @@ export {
   addSetInputSchema,
   completeSetInputSchema,
   editSetInputSchema,
+  updateCompletedExerciseSetsSchema,
   finishSessionInputSchema,
   patchSessionInputSchema,
 };

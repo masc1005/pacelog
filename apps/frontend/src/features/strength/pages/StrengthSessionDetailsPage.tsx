@@ -7,12 +7,17 @@ import { useSettings } from '../../../hooks/useSettings';
 import { useActiveStrengthSession } from '../hooks/useActiveStrengthSession';
 import { formatDuration } from '../hooks/useSessionTimer';
 import { StrengthInsightCard } from '../components/StrengthInsightCard';
+import { EditCompletedExerciseSetsSheet } from '../components/EditCompletedExerciseSetsSheet';
 import { SET_TYPE_META, normalizePrimarySetType } from '../components/SetRow';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Trash2, ArrowLeft, Pencil, Bookmark, Play, Check } from 'lucide-react';
 import { randomUUID, toLocalInputDateTime } from '../../../lib/utils';
-import type { CompletedStrengthSession } from '@pacelog/shared';
+import type {
+  CompletedStrengthSession,
+  StrengthExerciseEntry,
+  UpdateCompletedExerciseSetsInput,
+} from '@pacelog/shared';
 
 export const StrengthSessionDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +43,12 @@ export const StrengthSessionDetailsPage: React.FC = () => {
   const [isSavingRoutine, setIsSavingRoutine] = useState(false);
   const [routineSaved, setRoutineSaved] = useState(false);
   const [isRepeatingWorkout, setIsRepeatingWorkout] = useState(false);
+
+  // Edição pós-treino de séries por exercício
+  const [editingExercise, setEditingExercise] = useState<StrengthExerciseEntry | null>(null);
+  const [focusSetId, setFocusSetId] = useState<string | null>(null);
+  const [isSavingExerciseSets, setIsSavingExerciseSets] = useState(false);
+  const [isInsightStale, setIsInsightStale] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -132,6 +143,23 @@ export const StrengthSessionDetailsPage: React.FC = () => {
       toastError(err?.message || 'Erro ao salvar ficha de treino.');
     } finally {
       setIsSavingRoutine(false);
+    }
+  };
+
+  const handleSaveExerciseSets = async (input: UpdateCompletedExerciseSetsInput) => {
+    if (!id || !editingExercise) return;
+    setIsSavingExerciseSets(true);
+    try {
+      const updated = await strengthApi.updateCompletedExerciseSets(id, editingExercise.id, input);
+      setSession(updated);
+      setIsInsightStale(true);
+      success(`${editingExercise.exerciseNameSnapshot} atualizado • Volume da sessão recalculado`);
+      setEditingExercise(null);
+      setFocusSetId(null);
+    } catch (err: any) {
+      toastError(err?.message || 'Erro ao salvar alterações das séries.');
+    } finally {
+      setIsSavingExerciseSets(false);
     }
   };
 
@@ -382,15 +410,31 @@ export const StrengthSessionDetailsPage: React.FC = () => {
       </section>
 
       {/* Insight de IA */}
-      <StrengthInsightCard sessionId={id!} />
+      <StrengthInsightCard
+        sessionId={id!}
+        isDataStale={isInsightStale}
+        onRegenerated={() => setIsInsightStale(false)}
+      />
 
       <section className="flex flex-col gap-6">
         {session.exercises.map((exercise) => (
           <div key={exercise.id} className="flex flex-col bg-[#0E1520] border border-white/[0.06] rounded-[4px] overflow-hidden">
-            <div className="p-4 bg-[#0E1520] border-b border-white/[0.06]">
+            <div className="p-4 bg-[#0E1520] border-b border-white/[0.06] flex items-center justify-between gap-2">
               <h3 className="font-sans font-bold text-[#F1F5F9]">
                 {exercise.exerciseNameSnapshot}
               </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusSetId(null);
+                  setEditingExercise(exercise);
+                }}
+                className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#94A3B8] hover:text-[#C8FF47] px-2 py-1 rounded border border-white/[0.06] hover:border-[#C8FF47]/40 bg-[#151E2C]/60 transition-colors cursor-pointer shrink-0"
+                aria-label={`Editar séries de ${exercise.exerciseNameSnapshot}`}
+              >
+                <Pencil className="h-3 w-3" />
+                <span>Editar</span>
+              </button>
             </div>
 
             <div className="flex flex-col">
@@ -407,7 +451,16 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   const typeKey = normalizePrimarySetType(set.type);
                   const typeMeta = SET_TYPE_META[typeKey];
                   return (
-                    <div key={set.id} className="grid grid-cols-4 items-center px-4 py-3 bg-[#0E1520] border-b border-white/[0.06]/50 font-mono text-sm text-[#F1F5F9] last:border-0">
+                    <button
+                      type="button"
+                      key={set.id}
+                      onClick={() => {
+                        setFocusSetId(set.id);
+                        setEditingExercise(exercise);
+                      }}
+                      title="Toque para editar esta série"
+                      className="w-full text-left grid grid-cols-4 items-center px-4 py-3 bg-[#0E1520] hover:bg-[#151E2C]/70 active:bg-[#1C2738] border-b border-white/[0.06]/50 font-mono text-sm text-[#F1F5F9] last:border-0 transition-colors cursor-pointer"
+                    >
                       <div className="flex items-center gap-1.5">
                         <span className="text-[#94A3B8]">{set.setNumber}</span>
                         <span className={`px-1.5 py-0.5 rounded-[2px] border font-mono text-[9px] font-bold uppercase ${typeMeta.badgeClass}`}>
@@ -423,13 +476,27 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                           : '—'}
                       </span>
                       <span>{set.rpe ?? '—'}</span>
-                    </div>
+                    </button>
                   );
                 })}
             </div>
           </div>
         ))}
       </section>
+
+      <EditCompletedExerciseSetsSheet
+        isOpen={Boolean(editingExercise)}
+        exercise={editingExercise}
+        focusSetId={focusSetId}
+        isSaving={isSavingExerciseSets}
+        onClose={() => {
+          if (!isSavingExerciseSets) {
+            setEditingExercise(null);
+            setFocusSetId(null);
+          }
+        }}
+        onSave={handleSaveExerciseSets}
+      />
 
       {session.notes && (
         <section className="flex flex-col gap-2 p-4 bg-[#0E1520] border border-white/[0.06] rounded-[4px]">
