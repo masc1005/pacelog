@@ -39,57 +39,83 @@ export interface BossEvaluationOutput {
   decisiveSessionIds: string[];
 }
 
+interface SessionConditionEvaluation {
+  matchesSport: boolean;
+  allCriteriaMet: boolean;
+  criteriaRatio: number;
+  value: number;
+  missingCriteria: string[];
+}
+
 function getSessionMetricForCondition(
   cond: BossConditionDTO,
   session: BossCalibrationSessionItem
-): { matches: boolean; value: number } {
+): SessionConditionEvaluation {
   if (session.sportKey !== cond.sportSlug) {
-    return { matches: false, value: 0 };
+    return {
+      matchesSport: false,
+      allCriteriaMet: false,
+      criteriaRatio: 0,
+      value: 0,
+      missingCriteria: [],
+    };
   }
-  if (cond.minRpe !== undefined && (session.rpe ?? 0) < cond.minRpe) {
-    return { matches: false, value: 0 };
+
+  let criteriaRatio = 1;
+  const missingCriteria: string[] = [];
+
+  if (cond.minRpe !== undefined) {
+    const sessionRpe = Number(session.rpe ?? 0);
+    if (sessionRpe < cond.minRpe) {
+      criteriaRatio *= Math.max(0, Math.min(1, sessionRpe / cond.minRpe));
+      missingCriteria.push(`RPE ${sessionRpe}/${cond.minRpe}`);
+    }
   }
 
   const m = session.metrics ?? {};
   const durationMinutes = Math.max(1, session.durationSeconds / 60);
+  let value = 0;
 
   switch (cond.type) {
     case 'STRENGTH_SESSION_VOLUME_KG':
     case 'STRENGTH_ACCUMULATED_VOLUME_KG': {
-      const vol = Number(m.totalVolumeKg ?? 0);
-      return { matches: vol > 0, value: vol };
+      value = Number(m.totalVolumeKg ?? 0);
+      break;
     }
     case 'STRENGTH_DENSITY_KG_MIN': {
       const vol = Number(m.totalVolumeKg ?? 0);
-      const density = vol > 0 ? Number((vol / durationMinutes).toFixed(1)) : 0;
-      return { matches: density > 0, value: density };
+      value = vol > 0 ? Number((vol / durationMinutes).toFixed(1)) : 0;
+      break;
     }
     case 'STRENGTH_VALID_SETS_COUNT': {
-      const sets = Number(m.completedSets ?? m.totalSets ?? 0);
-      return { matches: sets > 0, value: sets };
+      value = Number(m.completedSets ?? m.totalSets ?? 0);
+      break;
     }
     case 'BOXING_ROUNDS_SINGLE_SESSION':
     case 'BOXING_ROUNDS_ACCUMULATED': {
-      const rounds = Number(m.roundsCount ?? m.rounds ?? 0);
-      return { matches: rounds > 0, value: rounds };
+      value = Number(m.roundsCount ?? m.rounds ?? 0);
+      break;
     }
     case 'JIUJITSU_ROLLS_OR_DURATION': {
       if (cond.unit === 'rounds' || cond.unit === 'rolas') {
-        const rolls = Number(m.roundsCount ?? m.rollsCount ?? 0);
-        return { matches: rolls > 0, value: rolls };
+        value = Number(m.roundsCount ?? m.rollsCount ?? 0);
+      } else {
+        value = Math.round(durationMinutes);
       }
-      return { matches: durationMinutes > 0, value: Math.round(durationMinutes) };
+      break;
     }
     case 'RUNNING_DISTANCE_KM':
     case 'CYCLING_DISTANCE_OR_DURATION': {
       if (cond.unit === 'min') {
-        return { matches: durationMinutes > 0, value: Math.round(durationMinutes) };
+        value = Math.round(durationMinutes);
+      } else {
+        const km =
+          Number(m.distanceKm ?? 0) > 0
+            ? Number(m.distanceKm)
+            : Number(m.distanceMeters ?? 0) / 1000;
+        value = Number(km.toFixed(2));
       }
-      const km =
-        Number(m.distanceKm ?? 0) > 0
-          ? Number(m.distanceKm)
-          : Number(m.distanceMeters ?? 0) / 1000;
-      return { matches: km > 0, value: Number(km.toFixed(2)) };
+      break;
     }
     case 'RUNNING_PACE_UNDER': {
       const km =
@@ -97,46 +123,71 @@ function getSessionMetricForCondition(
           ? Number(m.distanceKm)
           : Number(m.distanceMeters ?? 0) / 1000;
       if (cond.minDistanceKm !== undefined && km < cond.minDistanceKm) {
-        return { matches: false, value: 0 };
+        criteriaRatio *= Math.max(0, Math.min(1, km / cond.minDistanceKm));
+        missingCriteria.push(`${Number(km.toFixed(1))}/${cond.minDistanceKm} km`);
       }
-      const pace =
+      value =
         Number(m.paceSecondsPerKm ?? 0) > 0
           ? Number(m.paceSecondsPerKm)
           : km > 0
             ? Math.round(session.durationSeconds / km)
             : 0;
-      return { matches: pace > 0, value: pace };
+      break;
     }
     case 'SWIMMING_DISTANCE_M': {
-      const meters = Number(m.totalDistanceMeters ?? m.distanceMeters ?? 0);
-      return { matches: meters > 0, value: meters };
+      value = Number(m.totalDistanceMeters ?? m.distanceMeters ?? 0);
+      break;
     }
     case 'FITDANCE_DURATION_OR_SONGS': {
       if (cond.unit === 'músicas' || cond.unit === 'songs') {
-        const songs = Number(m.songsCount ?? 0);
-        return { matches: songs > 0, value: songs };
+        value = Number(m.songsCount ?? 0);
+      } else {
+        value = Math.round(durationMinutes);
       }
-      return { matches: durationMinutes > 0, value: Math.round(durationMinutes) };
+      break;
     }
     case 'ANY_SPORT_SRPE_LOAD_AU': {
-      const srpe =
+      value =
         Number(session.load?.srpe ?? session.sessionalLoad ?? 0) ||
         Math.round(durationMinutes * (session.rpe || 6));
-      return { matches: srpe > 0, value: srpe };
+      break;
     }
     case 'ANY_SPORT_DURATION_RPE': {
-      return { matches: durationMinutes > 0, value: Math.round(durationMinutes) };
+      value = Math.round(durationMinutes);
+      break;
     }
     case 'SPORT_SESSIONS_IN_WINDOW': {
-      return { matches: true, value: 1 };
+      value = 1;
+      break;
     }
     default:
-      return { matches: false, value: 0 };
+      value = 0;
+      break;
   }
+
+  if (value <= 0) {
+    return {
+      matchesSport: false,
+      allCriteriaMet: false,
+      criteriaRatio: 0,
+      value: 0,
+      missingCriteria,
+    };
+  }
+
+  return {
+    matchesSport: true,
+    allCriteriaMet: missingCriteria.length === 0,
+    criteriaRatio,
+    value,
+    missingCriteria,
+  };
 }
 
 /**
  * Avaliador puro de dano no HP do Boss com base nas sessões concluídas após `spawnedAt`.
+ * Sessões da modalidade correta que não cumprem critérios secundários (ex.: `minRpe` ou `minDistanceKm`)
+ * causam hit parcial proporcional (sem nunca concluir/derrotar a condição sozinhas).
  */
 export function evaluateBossConditionsAgainstSessions(params: {
   conditions: readonly BossConditionDTO[];
@@ -172,81 +223,187 @@ export function evaluateBossConditionsAgainstSessions(params: {
         : eligibleSessions;
 
     if (cond.mode === 'pace_under') {
-      let bestPace = Infinity;
-      let bestSessionId: string | null = null;
+      let bestFullPace = Infinity;
+      let bestFullSessionId: string | null = null;
+      let bestProgress = 0;
+      let bestDisplayPace = Infinity;
+      let bestPartialNote: string | null = null;
 
       for (const s of candidatePool) {
         const res = getSessionMetricForCondition(cond, s);
-        if (res.matches && res.value < bestPace) {
-          bestPace = res.value;
-          bestSessionId = s.id;
+        if (!res.matchesSport) continue;
+
+        const paceRatio = res.value <= cond.targetValue ? 1 : cond.targetValue / res.value;
+
+        if (res.allCriteriaMet) {
+          if (res.value < bestFullPace) {
+            bestFullPace = res.value;
+            bestFullSessionId = s.id;
+          }
+          const pct =
+            res.value <= cond.targetValue
+              ? 100
+              : Math.max(5, Math.min(95, Math.round(paceRatio * 100)));
+          if (pct >= bestProgress) {
+            bestProgress = pct;
+            bestDisplayPace = res.value;
+            bestPartialNote = null;
+          }
+        } else if (res.criteriaRatio > 0) {
+          const partialPct = Math.min(
+            95,
+            Math.max(1, Math.round(paceRatio * res.criteriaRatio * 100))
+          );
+          if (partialPct > bestProgress) {
+            bestProgress = partialPct;
+            bestDisplayPace = res.value;
+            bestPartialNote = `Hit parcial (${partialPct}%): faltou ${res.missingCriteria.join(', ')}`;
+          }
         }
       }
 
-      if (!Number.isFinite(bestPace)) {
-        return { ...cond, currentValue: 0, progressPercent: 0, completed: false };
+      if (bestFullPace <= cond.targetValue) {
+        if (bestFullSessionId) decisiveIds.add(bestFullSessionId);
+        return {
+          ...cond,
+          currentValue: Math.round(bestFullPace),
+          progressPercent: 100,
+          completed: true,
+          partialHitNote: null,
+        };
       }
 
-      const completed = bestPace <= cond.targetValue;
-      if (completed && bestSessionId) decisiveIds.add(bestSessionId);
-      const progressPercent = completed
-        ? 100
-        : Math.max(5, Math.min(95, Math.round((cond.targetValue / bestPace) * 100)));
+      if (!Number.isFinite(bestDisplayPace) || bestProgress <= 0) {
+        return {
+          ...cond,
+          currentValue: 0,
+          progressPercent: 0,
+          completed: false,
+          partialHitNote: null,
+        };
+      }
 
       return {
         ...cond,
-        currentValue: Math.round(bestPace),
-        progressPercent,
-        completed,
+        currentValue: Math.round(bestDisplayPace),
+        progressPercent: bestProgress,
+        completed: false,
+        partialHitNote: bestPartialNote,
       };
     }
 
     if (cond.mode === 'single_session') {
-      let bestVal = 0;
+      let bestFullVal = 0;
+      let bestFullSessionId: string | null = null;
+      let bestProgress = 0;
+      let bestDisplayVal = 0;
       let bestSessionId: string | null = null;
+      let bestPartialNote: string | null = null;
 
       for (const s of candidatePool) {
         const res = getSessionMetricForCondition(cond, s);
-        if (res.matches && res.value > bestVal) {
-          bestVal = res.value;
-          bestSessionId = s.id;
+        if (!res.matchesSport) continue;
+
+        const primaryRatio = Math.min(1, res.value / cond.targetValue);
+
+        if (res.allCriteriaMet) {
+          if (res.value > bestFullVal) {
+            bestFullVal = res.value;
+            bestFullSessionId = s.id;
+          }
+          const isComplete = res.value >= cond.targetValue;
+          const pct = isComplete
+            ? 100
+            : Math.min(99, Math.max(1, Math.round(primaryRatio * 100)));
+          if (pct >= bestProgress) {
+            bestProgress = pct;
+            bestDisplayVal = res.value;
+            bestSessionId = s.id;
+            bestPartialNote = null;
+          }
+        } else if (res.criteriaRatio > 0) {
+          const partialPct = Math.min(
+            95,
+            Math.max(1, Math.round(primaryRatio * res.criteriaRatio * 100))
+          );
+          if (partialPct > bestProgress) {
+            bestProgress = partialPct;
+            bestDisplayVal = res.value;
+            bestSessionId = s.id;
+            bestPartialNote = `Hit parcial (${partialPct}%): faltou ${res.missingCriteria.join(', ')}`;
+          }
         }
       }
 
-      const completed = bestVal >= cond.targetValue;
-      if (bestVal > 0 && bestSessionId) decisiveIds.add(bestSessionId);
-      const progressPercent = completed
-        ? 100
-        : Math.min(99, Math.max(0, Math.round((bestVal / cond.targetValue) * 100)));
+      if (bestFullVal >= cond.targetValue) {
+        if (bestFullSessionId) decisiveIds.add(bestFullSessionId);
+        return {
+          ...cond,
+          currentValue: Number(bestFullVal.toFixed(2)),
+          progressPercent: 100,
+          completed: true,
+          partialHitNote: null,
+        };
+      }
+
+      if (bestDisplayVal > 0 && bestSessionId) decisiveIds.add(bestSessionId);
 
       return {
         ...cond,
-        currentValue: Number(bestVal.toFixed(2)),
-        progressPercent,
-        completed,
+        currentValue: Number(bestDisplayVal.toFixed(2)),
+        progressPercent: bestProgress,
+        completed: false,
+        partialHitNote: bestPartialNote,
       };
     }
 
     // accumulated | sessions_count
-    let sumVal = 0;
+    let fullSum = 0;
+    let partialSum = 0;
+    let partialMissingSample: string | null = null;
+
     for (const s of candidatePool) {
       const res = getSessionMetricForCondition(cond, s);
-      if (res.matches) {
-        sumVal += res.value;
+      if (!res.matchesSport) continue;
+
+      if (res.allCriteriaMet) {
+        fullSum += res.value;
         decisiveIds.add(s.id);
+      } else if (res.criteriaRatio > 0) {
+        partialSum += res.value * res.criteriaRatio;
+        if (!partialMissingSample && res.missingCriteria.length > 0) {
+          partialMissingSample = res.missingCriteria.join(', ');
+        }
       }
     }
 
-    const completed = sumVal >= cond.targetValue;
-    const progressPercent = completed
-      ? 100
-      : Math.min(99, Math.max(0, Math.round((sumVal / cond.targetValue) * 100)));
+    if (fullSum >= cond.targetValue) {
+      return {
+        ...cond,
+        currentValue: Number(fullSum.toFixed(2)),
+        progressPercent: 100,
+        completed: true,
+        partialHitNote: null,
+      };
+    }
+
+    const effectiveSum = fullSum + partialSum;
+    const hasPartialContribution = partialSum > 0;
+    const maxIncompletePct = hasPartialContribution ? 95 : 99;
+    const progressPercent =
+      effectiveSum > 0
+        ? Math.min(maxIncompletePct, Math.max(1, Math.round((effectiveSum / cond.targetValue) * 100)))
+        : 0;
+    const partialHitNote = hasPartialContribution
+      ? `Hit parcial (${progressPercent}%): faltou ${partialMissingSample ?? 'critério mínimo'}`
+      : null;
 
     return {
       ...cond,
-      currentValue: Number(sumVal.toFixed(2)),
+      currentValue: Number(effectiveSum.toFixed(2)),
       progressPercent,
-      completed,
+      completed: false,
+      partialHitNote,
     };
   });
 
@@ -458,6 +615,48 @@ function computeTierXpProgress(totalPoints: number, tier: RankingTier, nextTier:
 }
 
 export class BossGateService {
+  private readonly reconcileQueueByUser = new Map<string, Promise<unknown>>();
+
+  private async getOrCreateProgressDoc(
+    userId: string,
+    initialLevel: number
+  ): Promise<IBossGateProgressDocument> {
+    const existing = await BossGateProgressModel.findOne({ userId });
+    if (existing) return existing;
+
+    try {
+      const upserted = await BossGateProgressModel.findOneAndUpdate(
+        { userId },
+        {
+          $setOnInsert: {
+            userId,
+            ladderVersion: BASE_RANKING_MAX_LEVEL,
+            highestUnlockedLevel: Math.max(1, initialLevel),
+            lastDrawnSports: [],
+            lastRerolledAt: null,
+            pendingSpawnForLevel: null,
+            lastSpawnError: null,
+            activeBoss: null,
+            defeatedBosses: [],
+            lastDefeatedEvent: null,
+          },
+        },
+        { upsert: true, new: true }
+      );
+      if (upserted) return upserted;
+    } catch (err: any) {
+      if (err?.code !== 11000) {
+        throw err;
+      }
+    }
+
+    const fallback = await BossGateProgressModel.findOne({ userId });
+    if (!fallback) {
+      throw new HttpError(500, 'BOSS_PROGRESS_INIT_FAILED');
+    }
+    return fallback;
+  }
+
   async loadActiveInjuries(userId: string): Promise<BossInjuryContextItem[]> {
     const docs = await InjuryModel.find(
       scopedFilter(userId, { status: { $in: ['active', 'recovering'] } })
@@ -493,6 +692,33 @@ export class BossGateService {
     sessions: readonly BossCalibrationSessionItem[];
     rankingContext?: BossRankingContextInput;
   }): Promise<ReconciledBossRankingView> {
+    const { userId } = params;
+    const prev = this.reconcileQueueByUser.get(userId) ?? Promise.resolve();
+    const next = prev
+      .catch(() => undefined)
+      .then(() => this.executeReconcileForUser(params));
+
+    this.reconcileQueueByUser.set(userId, next);
+    try {
+      return await next;
+    } finally {
+      if (this.reconcileQueueByUser.get(userId) === next) {
+        this.reconcileQueueByUser.delete(userId);
+      }
+    }
+  }
+
+  private async executeReconcileForUser(params: {
+    userId: string;
+    totalOverallPoints: number;
+    earnedTier: RankingTier;
+    earnedNextTier: RankingTier | null;
+    earnedPointsToNextTier: number;
+    earnedProgressPercent: number;
+    userSports: readonly ActiveSportCandidate[];
+    sessions: readonly BossCalibrationSessionItem[];
+    rankingContext?: BossRankingContextInput;
+  }): Promise<ReconciledBossRankingView> {
     const {
       userId,
       totalOverallPoints,
@@ -504,23 +730,8 @@ export class BossGateService {
 
     const injuries = await this.loadActiveInjuries(userId);
     const activeSportKeys = userSports.filter((s) => s.isActive).map((s) => s.sportKey);
-    let doc: IBossGateProgressDocument | null = await BossGateProgressModel.findOne({ userId });
-
     // Grandfathering na primeira vez: atletas já evoluídos começam no seu patamar atual desbloqueado
-    if (!doc) {
-      doc = await BossGateProgressModel.create({
-        userId,
-        ladderVersion: BASE_RANKING_MAX_LEVEL,
-        highestUnlockedLevel: Math.max(1, earnedTier.level),
-        lastDrawnSports: [],
-        lastRerolledAt: null,
-        pendingSpawnForLevel: null,
-        lastSpawnError: null,
-        activeBoss: null,
-        defeatedBosses: [],
-        lastDefeatedEvent: null,
-      });
-    }
+    const doc = await this.getOrCreateProgressDoc(userId, earnedTier.level);
 
     let bossDefeatedEvent: BossDefeatedEventDTO | null = null;
     let dirty = false;
@@ -765,22 +976,7 @@ export class BossGateService {
     rankingContext?: BossRankingContextInput;
   }): Promise<void> {
     const { userId, earnedTier, userSports, sessions, rankingContext } = params;
-    let doc = await BossGateProgressModel.findOne({ userId });
-
-    if (!doc) {
-      doc = await BossGateProgressModel.create({
-        userId,
-        ladderVersion: BASE_RANKING_MAX_LEVEL,
-        highestUnlockedLevel: Math.max(1, earnedTier.level),
-        lastDrawnSports: [],
-        lastRerolledAt: null,
-        pendingSpawnForLevel: null,
-        lastSpawnError: null,
-        activeBoss: null,
-        defeatedBosses: [],
-        lastDefeatedEvent: null,
-      });
-    }
+    const doc = await this.getOrCreateProgressDoc(userId, earnedTier.level);
 
     if (doc.activeBoss) {
       return;

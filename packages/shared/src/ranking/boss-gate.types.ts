@@ -89,6 +89,7 @@ export interface BossConditionDTO {
   completed: boolean;
   minRpe?: number;
   minDistanceKm?: number;
+  partialHitNote?: string | null;
   unit: string;
   mode: BossConditionMode;
   minAllowedTarget: number;

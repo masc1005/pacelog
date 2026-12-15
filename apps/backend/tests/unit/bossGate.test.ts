@@ -258,7 +258,7 @@ describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano n
       },
     ];
 
-    const ignoredEval = evaluateBossConditionsAgainstSessions({
+    const ignoredPreSpawnEval = evaluateBossConditionsAgainstSessions({
       conditions,
       windowDays: 7,
       spawnedAt,
@@ -272,6 +272,18 @@ describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano n
           rpe: 9,
           metrics: { roundsCount: 25 },
         },
+      ],
+    });
+    expect(ignoredPreSpawnEval.hpRemainingPercent).toBe(100);
+    expect(ignoredPreSpawnEval.isDefeated).toBe(false);
+
+    // Sessão pós-spawn com RPE abaixo do mínimo causa hit parcial proporcional (sem derrotar o Boss)
+    const lowRpePartialHitEval = evaluateBossConditionsAgainstSessions({
+      conditions,
+      windowDays: 7,
+      spawnedAt,
+      referenceDate: NOW,
+      sessions: [
         {
           id: 'low-rpe',
           sportKey: 'boxing',
@@ -282,8 +294,71 @@ describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano n
         },
       ],
     });
-    expect(ignoredEval.hpRemainingPercent).toBe(100);
-    expect(ignoredEval.isDefeated).toBe(false);
+    expect(lowRpePartialHitEval.hpRemainingPercent).toBe(40);
+    expect(lowRpePartialHitEval.isDefeated).toBe(false);
+    expect(lowRpePartialHitEval.conditions[0].partialHitNote).toContain('RPE 6/7.5');
+
+    // Sessão única de musculação que bate volume (6806/5200 kg) mas com RPE 6 < 7: hit parcial de 86% (HP 14%)
+    const strengthCond: BossConditionDTO[] = [
+      {
+        id: 'c_str_vol',
+        type: 'STRENGTH_SESSION_VOLUME_KG',
+        sportSlug: 'strength',
+        sportName: 'Musculação / Força',
+        label: 'Acumular volume total de 5200 kg em uma única sessão de Musculação / Força',
+        targetValue: 5200,
+        minAllowedTarget: 4800,
+        maxAllowedTarget: 5600,
+        currentValue: 0,
+        minRpe: 7,
+        unit: 'kg',
+        mode: 'single_session',
+        progressPercent: 0,
+        completed: false,
+      },
+    ];
+    const strengthPartialEval = evaluateBossConditionsAgainstSessions({
+      conditions: strengthCond,
+      windowDays: null,
+      spawnedAt,
+      referenceDate: NOW,
+      sessions: [
+        {
+          id: 'str-rpe6',
+          sportKey: 'strength',
+          startedAt: new Date(spawnedAt.getTime() + 120_000),
+          durationSeconds: 3480,
+          rpe: 6,
+          metrics: { totalVolumeKg: 6806 },
+        },
+      ],
+    });
+    expect(strengthPartialEval.isDefeated).toBe(false);
+    expect(strengthPartialEval.hpRemainingPercent).toBe(14);
+    expect(strengthPartialEval.conditions[0].currentValue).toBe(6806);
+    expect(strengthPartialEval.conditions[0].progressPercent).toBe(86);
+    expect(strengthPartialEval.conditions[0].partialHitNote).toContain('RPE 6/7');
+
+    // Cumprindo o RPE >= 7, derrota o Boss normalmente
+    const strengthKillEval = evaluateBossConditionsAgainstSessions({
+      conditions: strengthCond,
+      windowDays: null,
+      spawnedAt,
+      referenceDate: NOW,
+      sessions: [
+        {
+          id: 'str-rpe7',
+          sportKey: 'strength',
+          startedAt: new Date(spawnedAt.getTime() + 120_000),
+          durationSeconds: 3480,
+          rpe: 7,
+          metrics: { totalVolumeKg: 6806 },
+        },
+      ],
+    });
+    expect(strengthKillEval.isDefeated).toBe(true);
+    expect(strengthKillEval.hpRemainingPercent).toBe(0);
+    expect(strengthKillEval.conditions[0].partialHitNote).toBeNull();
 
     const partialEval = evaluateBossConditionsAgainstSessions({
       conditions,
