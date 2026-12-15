@@ -12,6 +12,17 @@ import type { ProgressSummaryDTO, ProgressOverviewDTO, LoadSummary } from '@pace
 import { apiClient } from '../../lib/api';
 import { SPORT_LABELS, formatDuration } from '../../lib/utils';
 import { useSettings } from '../../hooks/useSettings';
+import { useAuth } from '../../contexts/AuthContext';
+import { dedupeSwrFetch, getSwrEntry, syncSwrCacheUser } from '../../lib/swrCache';
+
+interface HomeDashboardCachePayload {
+  sessions: any[];
+  progressSummary: ProgressSummaryDTO | null;
+  overview: ProgressOverviewDTO | null;
+}
+
+const HOME_CACHE_KEY = 'home:dashboard';
+const HOME_STALE_MS = 30_000;
 
 const FALLBACK_LOAD: LoadSummary = {
   currentSrpe: 0,
@@ -28,33 +39,64 @@ const FALLBACK_LOAD: LoadSummary = {
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { userSports } = useSettings();
   const { ranking } = useRankingSummary({ revalidateOnMount: true });
-  const [sessions, setSessions] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [progressSummary, setProgressSummary] = useState<ProgressSummaryDTO | null>(null);
-  const [overview, setOverview] = useState<ProgressOverviewDTO | null>(null);
+  syncSwrCacheUser(user?.id ?? null);
+  const initialCache = getSwrEntry<HomeDashboardCachePayload>(HOME_CACHE_KEY, HOME_STALE_MS);
+
+  const [sessions, setSessions] = useState<any[]>(initialCache?.data.sessions ?? []);
+  const [isLoading, setIsLoading] = useState(!initialCache);
+  const [progressSummary, setProgressSummary] = useState<ProgressSummaryDTO | null>(
+    initialCache?.data.progressSummary ?? null
+  );
+  const [overview, setOverview] = useState<ProgressOverviewDTO | null>(
+    initialCache?.data.overview ?? null
+  );
 
   useEffect(() => {
+    syncSwrCacheUser(user?.id ?? null);
+    const cached = getSwrEntry<HomeDashboardCachePayload>(HOME_CACHE_KEY, HOME_STALE_MS);
+    if (cached) {
+      setSessions(cached.data.sessions);
+      setProgressSummary(cached.data.progressSummary);
+      setOverview(cached.data.overview);
+      setIsLoading(false);
+      if (cached.isFresh) return;
+    }
+
+    let cancelled = false;
     async function loadDashboardData() {
       try {
-        const [sessionsData, progressData, overviewData] = await Promise.all([
-          apiClient<any[]>('/api/sessions?limit=20').catch(() => []),
-          apiClient<ProgressSummaryDTO>('/api/progress/summary?weekOffset=0').catch(() => null),
-          apiClient<ProgressOverviewDTO>('/api/progress/overview').catch(() => null),
-        ]);
+        const fresh = await dedupeSwrFetch<HomeDashboardCachePayload>(HOME_CACHE_KEY, async () => {
+          const [sessionsData, progressData, overviewData] = await Promise.all([
+            apiClient<any[]>('/api/sessions?limit=20').catch(() => []),
+            apiClient<ProgressSummaryDTO>('/api/progress/summary?weekOffset=0').catch(() => null),
+            apiClient<ProgressOverviewDTO>('/api/progress/overview').catch(() => null),
+          ]);
+          return {
+            sessions: Array.isArray(sessionsData) ? sessionsData : [],
+            progressSummary: progressData ?? null,
+            overview: overviewData ?? null,
+          };
+        });
 
-        if (sessionsData && Array.isArray(sessionsData)) setSessions(sessionsData);
-        if (progressData) setProgressSummary(progressData);
-        if (overviewData) setOverview(overviewData);
+        if (!cancelled) {
+          setSessions(fresh.sessions);
+          if (fresh.progressSummary) setProgressSummary(fresh.progressSummary);
+          if (fresh.overview) setOverview(fresh.overview);
+        }
       } catch {
         // Silencioso em inicialização offline
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     }
     loadDashboardData();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   if (isLoading) {
     return (

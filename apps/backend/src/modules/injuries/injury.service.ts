@@ -4,6 +4,7 @@ import type { OnboardingInitialInjuryInput } from '@pacelog/shared';
 import { InjuryModel } from './injury.model.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { HttpError } from '../../utils/httpError.js';
+import { invalidateUserProgressCache } from '../progress/progress.cache.js';
 
 export class InjuryService {
   async list(userId: string, status?: InjuryStatus) {
@@ -30,6 +31,7 @@ export class InjuryService {
         notes: input.notes,
       }],
     });
+    await invalidateUserProgressCache(userId);
     return this.serialize(injury.toJSON());
   }
 
@@ -84,6 +86,7 @@ export class InjuryService {
       notes: injury.notes,
     });
     await injury.save();
+    await invalidateUserProgressCache(userId);
     return this.serialize(injury.toJSON());
   }
 
@@ -93,6 +96,7 @@ export class InjuryService {
     }
     const deleted = await InjuryModel.findOneAndDelete(scopedFilter(userId, { _id: id }));
     if (!deleted) throw new HttpError(404, 'INJURY_NOT_FOUND');
+    await invalidateUserProgressCache(userId);
   }
 
   private serialize(injury: any) {

@@ -42,6 +42,11 @@ import {
   resolveValidTimeZone,
 } from './streak.service.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
+import {
+  buildProgressCacheKey,
+  getOrSetJsonCache,
+  PROGRESS_CACHE_TTL_SECONDS,
+} from './progress.cache.js';
 import { computePrimaryMetric } from '../sessions/sport.rules.js';
 import {
   calculateConfidence as calcComparisonConfidence,
@@ -159,44 +164,50 @@ export class ProgressService {
     generatedAt: string;
     regions: MuscleFatigueRegionDTO[];
   }> {
-    const now = Date.now();
-    const since = new Date(now - 72 * 60 * 60 * 1000);
-    const [strengthSessions, generalSessions, readiness] = await Promise.all([
-      ActiveStrengthSessionModel.find({
-        userId,
-        status: 'completed',
-        finishedAt: { $gte: since },
-      }).lean(),
-      SessionModel.find({
-        userId,
-        status: 'completed',
-        startedAt: { $gte: since },
-        sportKey: { $ne: 'strength' },
-      }).select('sportKey startedAt durationSeconds rpe load sessionalLoad').lean(),
-      DailyReadinessModel.find({
-        userId,
-        createdAt: { $gte: since },
-      }).select('soreRegions').lean(),
-    ]);
-    const exerciseKeys = strengthSessions.flatMap((session) =>
-      (session.exercises ?? []).map((exercise) => exercise.exerciseKey)
-    );
-    const exerciseDefinitions = await ExerciseModel.find({ key: { $in: exerciseKeys } })
-      .select('key primaryMuscleGroup secondaryMuscleGroups type')
-      .lean();
+    const cacheKey = buildProgressCacheKey(userId, 'fatigue:0');
+    return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
+      const now = Date.now();
+      const since = new Date(now - 72 * 60 * 60 * 1000);
+      const [strengthSessions, generalSessions, readiness] = await Promise.all([
+        ActiveStrengthSessionModel.find({
+          userId,
+          status: 'completed',
+          finishedAt: { $gte: since },
+        }).lean(),
+        SessionModel.find({
+          userId,
+          status: 'completed',
+          startedAt: { $gte: since },
+          sportKey: { $ne: 'strength' },
+        }).select('sportKey startedAt durationSeconds rpe load sessionalLoad').lean(),
+        DailyReadinessModel.find({
+          userId,
+          createdAt: { $gte: since },
+        }).select('soreRegions').lean(),
+      ]);
+      const exerciseKeys = strengthSessions.flatMap((session) =>
+        (session.exercises ?? []).map((exercise) => exercise.exerciseKey)
+      );
+      const exerciseDefinitions =
+        exerciseKeys.length > 0
+          ? await ExerciseModel.find({ key: { $in: exerciseKeys } })
+              .select('key primaryMuscleGroup secondaryMuscleGroups type')
+              .lean()
+          : [];
 
-    const regions = computeMuscleFatigueRegions({
-      strengthSessions,
-      generalSessions,
-      readinessEntries: readiness,
-      exerciseDefinitions,
-      nowMs: now,
+      const regions = computeMuscleFatigueRegions({
+        strengthSessions,
+        generalSessions,
+        readinessEntries: readiness,
+        exerciseDefinitions,
+        nowMs: now,
+      });
+
+      return {
+        generatedAt: new Date(now).toISOString(),
+        regions,
+      };
     });
-
-    return {
-      generatedAt: new Date(now).toISOString(),
-      regions,
-    };
   }
 
   async checkDeloadNeed(userId: string): Promise<{
@@ -204,48 +215,51 @@ export class ProgressService {
     reasons: string[];
     score: number;
   }> {
-    const [timeline, readiness, comparison] = await Promise.all([
-      this.getLoadTimeline(userId),
-      DailyReadinessModel.find({ userId }).sort({ dateKey: -1 }).limit(5).lean(),
-      this.getComparison(userId, 28),
-    ]);
-    const weeks = timeline.weekly.slice(-4).map((week) => week.totalSrpe);
-    const elevatedWeeks = weeks.length >= 3
-      ? weeks.slice(1).filter((value, index) => value >= weeks[index] * 0.95).length
-      : 0;
-    const loadSignal = elevatedWeeks >= 2 && weeks.at(-1)! > (timeline.baseline.fourWeekAvg || 0);
-    const readinessSignal = (() => {
-      if (readiness.length < 3) return false;
-      const recentWindow = readiness.slice(0, Math.ceil(readiness.length / 2));
-      const previousWindow = readiness.slice(Math.ceil(readiness.length / 2));
-      const average = (items: typeof readiness) => ({
-        score: items.reduce((sum, item) => sum + item.readinessScore, 0) / items.length,
-        muscle: items.reduce((sum, item) => sum + item.muscleRecovery, 0) / items.length,
-        energy: items.reduce((sum, item) => sum + item.energyLevel, 0) / items.length,
-      });
-      const recentAverage = average(recentWindow);
-      const previousAverage = average(previousWindow);
+    const cacheKey = buildProgressCacheKey(userId, 'deload:0');
+    return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
+      const [timeline, readiness, comparison] = await Promise.all([
+        this.getLoadTimeline(userId),
+        DailyReadinessModel.find({ userId }).sort({ dateKey: -1 }).limit(5).lean(),
+        this.getComparison(userId, 28),
+      ]);
+      const weeks = timeline.weekly.slice(-4).map((week) => week.totalSrpe);
+      const elevatedWeeks = weeks.length >= 3
+        ? weeks.slice(1).filter((value, index) => value >= weeks[index] * 0.95).length
+        : 0;
+      const loadSignal = elevatedWeeks >= 2 && weeks.at(-1)! > (timeline.baseline.fourWeekAvg || 0);
+      const readinessSignal = (() => {
+        if (readiness.length < 3) return false;
+        const recentWindow = readiness.slice(0, Math.ceil(readiness.length / 2));
+        const previousWindow = readiness.slice(Math.ceil(readiness.length / 2));
+        const average = (items: typeof readiness) => ({
+          score: items.reduce((sum, item) => sum + item.readinessScore, 0) / items.length,
+          muscle: items.reduce((sum, item) => sum + item.muscleRecovery, 0) / items.length,
+          energy: items.reduce((sum, item) => sum + item.energyLevel, 0) / items.length,
+        });
+        const recentAverage = average(recentWindow);
+        const previousAverage = average(previousWindow);
 
-      return (
-        recentAverage.score <= previousAverage.score - 5 ||
-        recentAverage.muscle <= previousAverage.muscle - 0.5 ||
-        recentAverage.energy <= previousAverage.energy - 0.5
+        return (
+          recentAverage.score <= previousAverage.score - 5 ||
+          recentAverage.muscle <= previousAverage.muscle - 0.5 ||
+          recentAverage.energy <= previousAverage.energy - 0.5
+        );
+      })();
+      const performanceSignal = comparison.sports.some(
+        (sport) =>
+          sport.primaryMetric.status === 'declined' ||
+          (sport.primaryMetric.status === 'stable' && sport.sessions.current >= 3)
       );
-    })();
-    const performanceSignal = comparison.sports.some(
-      (sport) =>
-        sport.primaryMetric.status === 'declined' ||
-        (sport.primaryMetric.status === 'stable' && sport.sessions.current >= 3)
-    );
-    const reasons: string[] = [];
-    if (loadSignal) reasons.push('carga elevada ou crescente por várias semanas');
-    if (readinessSignal) reasons.push('queda recente na prontidão média');
-    if (performanceSignal) reasons.push('estagnação ou queda de rendimento');
-    return {
-      needed: shouldRecommendDeload([loadSignal, readinessSignal, performanceSignal]),
-      reasons,
-      score: reasons.length,
-    };
+      const reasons: string[] = [];
+      if (loadSignal) reasons.push('carga elevada ou crescente por várias semanas');
+      if (readinessSignal) reasons.push('queda recente na prontidão média');
+      if (performanceSignal) reasons.push('estagnação ou queda de rendimento');
+      return {
+        needed: shouldRecommendDeload([loadSignal, readinessSignal, performanceSignal]),
+        reasons,
+        score: reasons.length,
+      };
+    });
   }
 
   async getWeightHistory(userId: string, periodDays = 42): Promise<{
@@ -253,30 +267,33 @@ export class ProgressService {
     currentWeightKg: number | null;
     deltaKg: number;
   }> {
-    const start = new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000);
-    const entries = await DailyReadinessModel.find({
-      userId,
-      dateKey: { $gte: start.toISOString().slice(0, 10) },
-      $or: [
-        { bodyWeightKg: { $exists: true, $ne: null } },
-        { weightKg: { $exists: true, $ne: null } },
-      ],
-    })
-      .sort({ dateKey: 1 })
-      .select('dateKey bodyWeightKg weightKg')
-      .lean();
-    const points = entries.map((entry) => ({
-      dateKey: entry.dateKey,
-      weightKg: Number(entry.weightKg ?? entry.bodyWeightKg),
-    }));
-    return {
-      points,
-      currentWeightKg: points.at(-1)?.weightKg ?? null,
-      deltaKg:
-        points.length > 1
-          ? Number((points.at(-1)!.weightKg - points[0].weightKg).toFixed(2))
-          : 0,
-    };
+    const cacheKey = buildProgressCacheKey(userId, `weight:${periodDays}`);
+    return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
+      const start = new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000);
+      const entries = await DailyReadinessModel.find({
+        userId,
+        dateKey: { $gte: start.toISOString().slice(0, 10) },
+        $or: [
+          { bodyWeightKg: { $exists: true, $ne: null } },
+          { weightKg: { $exists: true, $ne: null } },
+        ],
+      })
+        .sort({ dateKey: 1 })
+        .select('dateKey bodyWeightKg weightKg')
+        .lean();
+      const points = entries.map((entry) => ({
+        dateKey: entry.dateKey,
+        weightKg: Number(entry.weightKg ?? entry.bodyWeightKg),
+      }));
+      return {
+        points,
+        currentWeightKg: points.at(-1)?.weightKg ?? null,
+        deltaKg:
+          points.length > 1
+            ? Number((points.at(-1)!.weightKg - points[0].weightKg).toFixed(2))
+            : 0,
+      };
+    });
   }
 
   /**
@@ -284,6 +301,8 @@ export class ProgressService {
    * Novo endpoint para o dashboard V2: ranking de evolução, eficiência e comparativos relativos.
    */
   async getComparison(userId: string, periodDays = 30): Promise<ProgressComparisonDTO> {
+    const cacheKey = buildProgressCacheKey(userId, `comparison:p${periodDays}:0`);
+    return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
     const now = new Date();
     const periodStart = new Date(now.getTime() - periodDays * 24 * 60 * 60 * 1000);
     const baselineStart = new Date(now.getTime() - periodDays * 2 * 24 * 60 * 60 * 1000);
@@ -449,6 +468,7 @@ export class ProgressService {
       },
       confidence: overallConfidence,
     };
+    });
   }
 
 
@@ -465,6 +485,11 @@ export class ProgressService {
     const isWeekOffset = typeof options === 'object' && options?.weekOffset !== undefined;
     const weekOffset = isWeekOffset ? Number(options.weekOffset) : 0;
     const periodDays = typeof options === 'number' ? options : (options?.periodDays ?? 7);
+    const cacheKey = buildProgressCacheKey(
+      userId,
+      isWeekOffset ? `summary:w${weekOffset}` : `summary:p${periodDays}`
+    );
+    return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
 
     const userSettings = await UserSettingsModel.findOne({ userId }).select('weekStart').lean();
     const weekStart: WeekStart = userSettings?.weekStart === 'sunday' ? 'sunday' : 'monday';
@@ -623,6 +648,7 @@ export class ProgressService {
       explanations,
       sessionsCount: currentSessions.length,
     } as ProgressSummaryDTO;
+    });
   }
 
   /**
@@ -630,6 +656,8 @@ export class ProgressService {
    * Progresso por esporte com métrica principal, baseline e confiança.
    */
   async getSportProgressV2(userId: string, sportKey: SportKey): Promise<ProgressBySportDTO> {
+    const cacheKey = buildProgressCacheKey(userId, `by-sport:${sportKey}`);
+    return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
@@ -639,7 +667,10 @@ export class ProgressService {
       sportKey,
       status: 'completed',
       startedAt: { $gte: sixtyDaysAgo },
-    }).sort({ startedAt: 1 }).exec();
+    })
+      .select('sportKey startedAt durationSeconds rpe sessionalLoad load metrics')
+      .sort({ startedAt: 1 })
+      .lean();
 
     const currentSessions = sessions.filter(s => new Date(s.startedAt) >= thirtyDaysAgo);
     const baselineSessions = sessions.filter(s => new Date(s.startedAt) < thirtyDaysAgo);
@@ -725,6 +756,7 @@ export class ProgressService {
       confidence,
       sessionsCount: currentSessions.length,
     };
+    });
   }
 
   /**
@@ -832,128 +864,145 @@ export class ProgressService {
    * Usa a nova linguagem descritiva (sem 'danger_zone', sem linguagem médica).
    */
   async getOverview(userId: string): Promise<ProgressOverviewDTO> {
-    const now = new Date();
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const twentyEightDaysAgo = new Date(now.getTime() - 28 * 24 * 60 * 60 * 1000);
+    const cacheKey = buildProgressCacheKey(userId, 'overview');
+    return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
+      const now = new Date();
+      const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const twentyEightDaysAgo = new Date(now.getTime() - 28 * 24 * 60 * 60 * 1000);
 
-    const sessionsLast28d = await SessionModel.find({
-      userId,
-      status: 'completed',
-      startedAt: { $gte: twentyEightDaysAgo },
-    }).sort({ startedAt: -1 }).exec();
+      const [
+        sessionsLast28d,
+        recentSessions,
+        userSettings,
+        recentPersonalRecords,
+        recentInjuries,
+      ] = await Promise.all([
+        SessionModel.find({
+          userId,
+          status: 'completed',
+          startedAt: { $gte: twentyEightDaysAgo },
+        })
+          .select('sportKey startedAt durationSeconds sessionalLoad load')
+          .sort({ startedAt: -1 })
+          .lean(),
+        SessionModel.find({ userId, status: 'completed' })
+          .sort({ startedAt: -1 })
+          .limit(60)
+          .select('startedAt')
+          .lean(),
+        UserSettingsModel.findOne({ userId }).select('timezone streakGraceDays').lean(),
+        this.getPersonalRecords(userId),
+        InjuryModel.find(
+          scopedFilter(userId, { status: { $in: ['active', 'recovering'] } })
+        )
+          .sort({ updatedAt: -1 })
+          .limit(20)
+          .select('region side severity category status updatedAt')
+          .lean(),
+      ]);
 
-    let acuteLoad = 0;
-    let chronicSum = 0;
-    let weeklyTotalDurationSeconds = 0;
-    let weeklySessionsCount = 0;
+      let acuteLoad = 0;
+      let chronicSum = 0;
+      let weeklyTotalDurationSeconds = 0;
+      let weeklySessionsCount = 0;
+      const sportMap7d = new Map<
+        SportKey,
+        { totalSessions: number; totalDurationSeconds: number; totalSessionalLoad: number }
+      >();
 
-    for (const session of sessionsLast28d) {
-      const load = (session as any).load?.srpe ?? Number(session.sessionalLoad) ?? 0;
-      const duration = Number(session.durationSeconds) || 0;
-      const sessionDate = new Date(session.startedAt);
+      for (const session of sessionsLast28d) {
+        const load = (session as any).load?.srpe ?? Number(session.sessionalLoad) ?? 0;
+        const duration = Number(session.durationSeconds) || 0;
+        const sessionDate = new Date(session.startedAt);
 
-      chronicSum += load;
+        chronicSum += load;
 
-      if (sessionDate >= sevenDaysAgo) {
-        acuteLoad += load;
-        weeklyTotalDurationSeconds += duration;
-        weeklySessionsCount += 1;
+        if (sessionDate >= sevenDaysAgo) {
+          acuteLoad += load;
+          weeklyTotalDurationSeconds += duration;
+          weeklySessionsCount += 1;
+
+          const sk = session.sportKey as SportKey;
+          const prev = sportMap7d.get(sk);
+          if (prev) {
+            prev.totalSessions += 1;
+            prev.totalDurationSeconds += duration;
+            prev.totalSessionalLoad += Number(session.sessionalLoad) || 0;
+          } else {
+            sportMap7d.set(sk, {
+              totalSessions: 1,
+              totalDurationSeconds: duration,
+              totalSessionalLoad: Number(session.sessionalLoad) || 0,
+            });
+          }
+        }
       }
-    }
 
-    const chronicLoad = Math.max(1, Math.round(chronicSum / 4));
-    const ratio = Math.round((acuteLoad / chronicLoad) * 100) / 100;
+      const chronicLoad = Math.max(1, Math.round(chronicSum / 4));
+      const ratio = Math.round((acuteLoad / chronicLoad) * 100) / 100;
 
-    // Linguagem descritiva — sem 'danger_zone', sem 'risco de lesão'
-    let acwrStatus: AcwrStatus = 'baseline';
-    let acwrMessage = 'Carga percebida dentro do seu padrão histórico recente.';
+      // Linguagem descritiva — sem 'danger_zone', sem 'risco de lesão'
+      let acwrStatus: AcwrStatus = 'baseline';
+      let acwrMessage = 'Carga percebida dentro do seu padrão histórico recente.';
 
-    if (sessionsLast28d.length < 3) {
-      acwrStatus = 'insufficient_data';
-      acwrMessage = 'Dados insuficientes para comparar com períodos anteriores.';
-    } else if (ratio < 0.8) {
-      acwrStatus = 'below_baseline';
-      acwrMessage = 'Carga percebida abaixo da sua média recente.';
-    } else if (ratio > 1.5) {
-      acwrStatus = 'high_variation';
-      acwrMessage = 'Carga percebida com variação relevante em relação à sua média recente. Observe sua recuperação.';
-    } else if (ratio > 1.3) {
-      acwrStatus = 'elevated_vs_baseline';
-      acwrMessage = 'Carga percebida acima do seu padrão recente. Acompanhe como se sente nos próximos dias.';
-    }
+      if (sessionsLast28d.length < 3) {
+        acwrStatus = 'insufficient_data';
+        acwrMessage = 'Dados insuficientes para comparar com períodos anteriores.';
+      } else if (ratio < 0.8) {
+        acwrStatus = 'below_baseline';
+        acwrMessage = 'Carga percebida abaixo da sua média recente.';
+      } else if (ratio > 1.5) {
+        acwrStatus = 'high_variation';
+        acwrMessage = 'Carga percebida com variação relevante em relação à sua média recente. Observe sua recuperação.';
+      } else if (ratio > 1.3) {
+        acwrStatus = 'elevated_vs_baseline';
+        acwrMessage = 'Carga percebida acima do seu padrão recente. Acompanhe como se sente nos próximos dias.';
+      }
 
-    const acwr: AcwrReadout = {
-      acuteLoad,
-      chronicLoad,
-      ratio,
-      status: acwrStatus,
-      message: acwrMessage,
-      disclaimer: LOAD_DISCLAIMER,
-    };
+      const acwr: AcwrReadout = {
+        acuteLoad,
+        chronicLoad,
+        ratio,
+        status: acwrStatus,
+        message: acwrMessage,
+        disclaimer: LOAD_DISCLAIMER,
+      };
 
-    // Streak de dias consecutivos ativos (respeitando o fuso horário e streakGraceDays do atleta)
-    const [recentSessions, userSettings] = await Promise.all([
-      SessionModel.find({ userId, status: 'completed' })
-        .sort({ startedAt: -1 })
-        .limit(60)
-        .select('startedAt')
-        .lean(),
-      UserSettingsModel.findOne({ userId }).select('timezone streakGraceDays').lean(),
-    ]);
-    const totalActiveDaysStreak = calculateActiveStreak(
-      recentSessions.map((s) => s.startedAt),
-      new Date(),
-      userSettings?.timezone,
-      userSettings?.streakGraceDays ?? 0
-    );
+      const totalActiveDaysStreak = calculateActiveStreak(
+        recentSessions.map((s) => s.startedAt),
+        new Date(),
+        userSettings?.timezone,
+        userSettings?.streakGraceDays ?? 0
+      );
 
-    // Distribuição por esporte (7 dias)
-    const sportsAgg = await SessionModel.aggregate([
-      { $match: { userId, status: 'completed', startedAt: { $gte: sevenDaysAgo } } },
-      {
-        $group: {
-          _id: '$sportKey',
-          totalSessions: { $sum: 1 },
-          totalDurationSeconds: { $sum: '$durationSeconds' },
-          totalSessionalLoad: { $sum: '$sessionalLoad' },
-        },
-      },
-    ]);
+      const sportsBreakdown: SportSummaryStats[] = Array.from(sportMap7d.entries()).map(
+        ([sportKey, stats]) => ({
+          sportKey,
+          ...stats,
+        })
+      );
 
-    const sportsBreakdown: SportSummaryStats[] = sportsAgg.map((item) => ({
-      sportKey: item._id as SportKey,
-      totalSessions: item.totalSessions,
-      totalDurationSeconds: item.totalDurationSeconds,
-      totalSessionalLoad: item.totalSessionalLoad,
-    }));
+      const injurySummary = recentInjuries.map((injury: any) => ({
+        id: injury._id.toString(),
+        region: injury.region,
+        side: injury.side,
+        severity: injury.severity,
+        category: injury.category,
+        status: injury.status,
+        updatedAt: injury.updatedAt,
+      }));
 
-    const recentPersonalRecords = await this.getPersonalRecords(userId);
-    const recentInjuries = await InjuryModel.find(
-      scopedFilter(userId, { status: { $in: ['active', 'recovering'] } })
-    )
-      .sort({ updatedAt: -1 })
-      .limit(20)
-      .lean();
-    const injurySummary = recentInjuries.map((injury: any) => ({
-      id: injury._id.toString(),
-      region: injury.region,
-      side: injury.side,
-      severity: injury.severity,
-      category: injury.category,
-      status: injury.status,
-      updatedAt: injury.updatedAt,
-    }));
-
-    return {
-      acwr,
-      totalActiveDaysStreak,
-      weeklyTotalDurationSeconds,
-      weeklyTotalSessionalLoad: acuteLoad,
-      weeklySessionsCount,
-      sportsBreakdown,
-      recentPersonalRecords: recentPersonalRecords.slice(0, 4),
-      injurySummary,
-    };
+      return {
+        acwr,
+        totalActiveDaysStreak,
+        weeklyTotalDurationSeconds,
+        weeklyTotalSessionalLoad: acuteLoad,
+        weeklySessionsCount,
+        sportsBreakdown,
+        recentPersonalRecords: recentPersonalRecords.slice(0, 4),
+        injurySummary,
+      };
+    });
   }
 
   /**
@@ -1115,7 +1164,12 @@ export class ProgressService {
    * @legacy Recordes pessoais — retorna apenas o melhor recorde verdadeiro por métrica/esporte.
    */
   async getPersonalRecords(userId: string): Promise<PersonalRecordItem[]> {
-    const sessions = await SessionModel.find({ userId, status: 'completed' }).sort({ startedAt: -1 }).exec();
+    const cacheKey = buildProgressCacheKey(userId, 'prs');
+    return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
+      const sessions = await SessionModel.find({ userId, status: 'completed' })
+        .select('sportKey startedAt metrics')
+        .sort({ startedAt: -1 })
+        .lean();
 
     const prMap = new Map<string, { numValue: number; isLowerBetter?: boolean; item: PersonalRecordItem }>();
 
@@ -1297,6 +1351,7 @@ export class ProgressService {
     return Array.from(prMap.values())
       .map((entry) => entry.item)
       .sort((a, b) => new Date(b.achievedAt).getTime() - new Date(a.achievedAt).getTime());
+    });
   }
 }
 

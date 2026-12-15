@@ -9,6 +9,7 @@ import { UserSportModel } from '../settings/userSport.model.js';
 import { InjuryModel } from '../injuries/injury.model.js';
 import { hasFitDanceSensitiveInjury } from '../injuries/fitdance-injury.rules.js';
 import { formatDateInTimeZone, resolveValidTimeZone } from '../progress/streak.service.js';
+import { invalidateUserProgressCache } from '../progress/progress.cache.js';
 import type {
   ReadinessStatus,
   TrainingRecommendation,
@@ -222,6 +223,7 @@ export class DailyReadinessService {
       );
     }
 
+    await invalidateUserProgressCache(userId);
     return updated;
   }
 }

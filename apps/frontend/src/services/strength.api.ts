@@ -84,11 +84,21 @@ export const strengthApi = {
       params: { page, limit },
     }),
 
-  patchSession: (id: string, input: PatchSessionInput) =>
-    apiClient<ActiveStrengthSession | CompletedStrengthSession>(`${BASE}/sessions/${id}`, {
+  patchSession: async (id: string, input: PatchSessionInput) => {
+    const res = await apiClient<
+      (ActiveStrengthSession | CompletedStrengthSession) & {
+        bossDefeatedEvent?: BossDefeatedEventDTO;
+      }
+    >(`${BASE}/sessions/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(input),
-    }),
+    });
+    invalidateFrontendRankingCache();
+    if (res?.bossDefeatedEvent) {
+      emitBossDefeatedEvent(res.bossDefeatedEvent);
+    }
+    return res;
+  },
 
   pauseSession: (id: string) =>
     apiClient<ActiveStrengthSession>(`${BASE}/sessions/${id}/pause`, {
