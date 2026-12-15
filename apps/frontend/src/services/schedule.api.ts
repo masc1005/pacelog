@@ -1,4 +1,5 @@
 import { apiClient } from '../lib/api';
+import { invalidateSwrByPrefix } from '../lib/swrCache';
 import type {
   WeeklyScheduleDTO,
   UpdateWeeklyScheduleDayInput,
@@ -12,22 +13,31 @@ const BASE = '/api/schedule';
 export const scheduleApi = {
   getSchedule: () => apiClient<WeeklyScheduleDTO>(BASE),
 
-  updateDay: (input: UpdateWeeklyScheduleDayInput) =>
-    apiClient<WeeklyScheduleDTO>(`${BASE}/day`, {
+  updateDay: async (input: UpdateWeeklyScheduleDayInput) => {
+    const updated = await apiClient<WeeklyScheduleDTO>(`${BASE}/day`, {
       method: 'PUT',
       body: JSON.stringify(input),
-    }),
+    });
+    invalidateSwrByPrefix('schedule:');
+    return updated;
+  },
 
-  updateSchedule: (input: UpdateWeeklyScheduleInput) =>
-    apiClient<WeeklyScheduleDTO>(BASE, {
+  updateSchedule: async (input: UpdateWeeklyScheduleInput) => {
+    const updated = await apiClient<WeeklyScheduleDTO>(BASE, {
       method: 'PUT',
       body: JSON.stringify(input),
-    }),
+    });
+    invalidateSwrByPrefix('schedule:');
+    return updated;
+  },
 
-  activateDeload: () =>
-    apiClient<WeeklyScheduleDTO>(`${BASE}/deload`, {
+  activateDeload: async () => {
+    const updated = await apiClient<WeeklyScheduleDTO>(`${BASE}/deload`, {
       method: 'POST',
-    }),
+    });
+    invalidateSwrByPrefix('schedule:');
+    return updated;
+  },
 
   generateWithAI: (input: GenerateAIScheduleInput) =>
     apiClient<GeneratedWeeklyScheduleDTO>(`${BASE}/ai-generate`, {

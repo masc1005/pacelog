@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../ui/Card';
 import { GoalProgressBar } from './GoalProgressBar';
 import { apiClient } from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
+import { dedupeSwrFetch, getSwrEntry, syncSwrCacheUser } from '../../lib/swrCache';
 import type { GoalDTO, SportKey } from '@pacelog/shared';
 import {
   Target,
@@ -36,36 +38,62 @@ interface GoalHighlightCardProps {
   compact?: boolean;
 }
 
+const GOALS_ACTIVE_CACHE_KEY = 'goals:active';
+const GOALS_STALE_MS = 30_000;
+
+function pickHighlightGoal(goals: GoalDTO[]): GoalDTO | null {
+  if (!goals || goals.length === 0) return null;
+  const sorted = [...goals].sort((a, b) => {
+    if (a.deadline && b.deadline) {
+      return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+    }
+    if (a.deadline) return -1;
+    if (b.deadline) return 1;
+    return (b.progressPercent || 0) - (a.progressPercent || 0);
+  });
+  return sorted[0] ?? null;
+}
+
 export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = false }) => {
   const navigate = useNavigate();
-  const [highlightGoal, setHighlightGoal] = useState<GoalDTO | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { user } = useAuth();
+  syncSwrCacheUser(user?.id ?? null);
+  const initialCache = getSwrEntry<GoalDTO[]>(GOALS_ACTIVE_CACHE_KEY, GOALS_STALE_MS);
+
+  const [highlightGoal, setHighlightGoal] = useState<GoalDTO | null>(() =>
+    initialCache ? pickHighlightGoal(initialCache.data) : null
+  );
+  const [isLoading, setIsLoading] = useState(!initialCache);
 
   useEffect(() => {
+    syncSwrCacheUser(user?.id ?? null);
+    const cached = getSwrEntry<GoalDTO[]>(GOALS_ACTIVE_CACHE_KEY, GOALS_STALE_MS);
+    if (cached) {
+      setHighlightGoal(pickHighlightGoal(cached.data));
+      setIsLoading(false);
+      if (cached.isFresh) return;
+    }
+
+    let cancelled = false;
     async function loadFeaturedGoal() {
       try {
-        const goals = await apiClient<GoalDTO[]>('/api/goals?status=active');
-        if (goals.length > 0) {
-          const sorted = [...goals].sort((a, b) => {
-            if (a.deadline && b.deadline) {
-              return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
-            }
-            if (a.deadline) return -1;
-            if (b.deadline) return 1;
-            return (b.progressPercent || 0) - (a.progressPercent || 0);
-          });
-          setHighlightGoal(sorted[0]);
-        } else {
-          setHighlightGoal(null);
+        const goals = await dedupeSwrFetch<GoalDTO[]>(GOALS_ACTIVE_CACHE_KEY, () =>
+          apiClient<GoalDTO[]>('/api/goals?status=active')
+        );
+        if (!cancelled) {
+          setHighlightGoal(pickHighlightGoal(goals));
         }
       } catch {
         // Silencioso em inicialização offline
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     }
     loadFeaturedGoal();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   if (isLoading) {
     if (compact) {

@@ -34,13 +34,27 @@ import { useInjuries } from '../../features/injuries/hooks/useInjuries';
 import { randomUUID } from '../../lib/utils';
 import { readinessApi } from '../../services/readiness.api';
 import { apiClient } from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
+import { dedupeSwrFetch, getSwrEntry, syncSwrCacheUser } from '../../lib/swrCache';
 import type {
   SportKey,
   WeeklyScheduleDTO,
   WeeklyScheduleDayPlan,
   WeeklyScheduleWorkoutItem,
   StrengthRoutineDTO,
+  DailyReadinessDTO,
+  DailyReadinessOverviewDTO,
 } from '@pacelog/shared';
+
+interface ScheduleCardCachePayload {
+  schedule: WeeklyScheduleDTO | null;
+  routines: StrengthRoutineDTO[];
+  todayReadiness: DailyReadinessDTO | null;
+  fatiguedRegions: Array<{ region: string; fatigueScore: number; recoveryPercent: number }>;
+}
+
+const SCHEDULE_CARD_CACHE_KEY = 'schedule:card';
+const SCHEDULE_STALE_MS = 30_000;
 
 interface WeeklyScheduleCardProps {
   recentSessions?: any[];
@@ -235,9 +249,16 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
 }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
   const { success, error: toastError } = useToast();
   const { settings, userSports } = useSettings();
   const { injuries } = useInjuries();
+
+  syncSwrCacheUser(user?.id ?? null);
+  const initialCache = getSwrEntry<ScheduleCardCachePayload>(
+    SCHEDULE_CARD_CACHE_KEY,
+    SCHEDULE_STALE_MS
+  );
 
   const todayWeekday = useMemo(() => toMondayBasedWeekday(new Date()), []);
   const paramDay = !compact ? parseWeekdayParam(searchParams.get('day')) : null;
@@ -249,14 +270,20 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
     }
   }, [compact, paramDay, selectedWeekday]);
 
-  const [schedule, setSchedule] = useState<WeeklyScheduleDTO | null>(null);
-  const [routines, setRoutines] = useState<StrengthRoutineDTO[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [schedule, setSchedule] = useState<WeeklyScheduleDTO | null>(
+    initialCache?.data.schedule ?? null
+  );
+  const [routines, setRoutines] = useState<StrengthRoutineDTO[]>(
+    initialCache?.data.routines ?? []
+  );
+  const [isLoading, setIsLoading] = useState(!initialCache);
   const [todayReadiness, setTodayReadiness] =
-    useState<Awaited<ReturnType<typeof readinessApi.getOverview>>['today']>(null);
+    useState<Awaited<ReturnType<typeof readinessApi.getOverview>>['today']>(
+      initialCache?.data.todayReadiness ?? null
+    );
   const [fatiguedRegions, setFatiguedRegions] = useState<
-    Array<{ region: string; fatigueScore: number; status: string }>
-  >([]);
+    Array<{ region: string; fatigueScore: number; recoveryPercent: number }>
+  >(initialCache?.data.fatiguedRegions ?? []);
   const [isSaving, setIsSaving] = useState(false);
 
   // Checkboxes manuais de conclusão por semana ISO
@@ -358,30 +385,81 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
   );
 
   useEffect(() => {
-    Promise.all([
-      scheduleApi.getSchedule().catch(() => null),
-      strengthApi.listRoutines().catch(() => []),
-      readinessApi.getOverview().catch(() => null),
-      apiClient<{ regions: Array<{ region: string; fatigueScore?: number; status: string }> }>(
-        '/api/progress/muscle-fatigue'
-      ).catch(() => null),
-    ])
-      .then(([schedData, routinesData, readinessData, fatigueData]) => {
-        if (schedData) setSchedule(schedData);
-        if (routinesData) setRoutines(routinesData);
-        if (readinessData) setTodayReadiness(readinessData.today);
-        setFatiguedRegions(
-          fatigueData?.regions
-            .filter((region) => region.status === 'fatigued')
-            .map((region) => ({
-              region: region.region,
-              fatigueScore: Number(region.fatigueScore ?? 75),
-              status: region.status,
-            })) ?? []
-        );
+    syncSwrCacheUser(user?.id ?? null);
+    const cached = getSwrEntry<ScheduleCardCachePayload>(
+      SCHEDULE_CARD_CACHE_KEY,
+      SCHEDULE_STALE_MS
+    );
+    if (cached) {
+      setSchedule(cached.data.schedule);
+      setRoutines(cached.data.routines);
+      setTodayReadiness(cached.data.todayReadiness);
+      setFatiguedRegions(cached.data.fatiguedRegions);
+      setIsLoading(false);
+      if (cached.isFresh) return;
+    }
+
+    let cancelled = false;
+    dedupeSwrFetch<ScheduleCardCachePayload>(SCHEDULE_CARD_CACHE_KEY, async () => {
+      const [schedData, routinesData, readinessData, fatigueData] = await Promise.all([
+        scheduleApi.getSchedule().catch(() => null),
+        strengthApi.listRoutines().catch(() => []),
+        dedupeSwrFetch<DailyReadinessOverviewDTO>('readiness:overview', () =>
+          readinessApi.getOverview()
+        ).catch(() => null),
+        apiClient<{
+          regions: Array<{
+            region: string;
+            fatigueScore?: number;
+            recoveryPercent?: number;
+            status: string;
+          }>;
+        }>('/api/progress/muscle-fatigue').catch(() => null),
+      ]);
+
+      const parsedFatigued =
+        fatigueData?.regions
+          .map((region) => {
+            const fatigueScore =
+              region.fatigueScore !== undefined
+                ? Number(region.fatigueScore)
+                : region.recoveryPercent !== undefined
+                  ? Math.max(0, 100 - Number(region.recoveryPercent))
+                  : region.status === 'fatigued'
+                    ? 75
+                    : region.status === 'recovering'
+                      ? 45
+                      : 0;
+            const recoveryPercent =
+              region.recoveryPercent !== undefined
+                ? Number(region.recoveryPercent)
+                : Math.max(0, Math.round(100 - fatigueScore));
+            return { region: region.region, fatigueScore, recoveryPercent };
+          })
+          .filter((region) => region.recoveryPercent < 75) ?? [];
+
+      return {
+        schedule: schedData ?? null,
+        routines: routinesData ?? [],
+        todayReadiness: readinessData?.today ?? null,
+        fatiguedRegions: parsedFatigued,
+      };
+    })
+      .then((fresh) => {
+        if (cancelled) return;
+        if (fresh.schedule) setSchedule(fresh.schedule);
+        setRoutines(fresh.routines);
+        setTodayReadiness(fresh.todayReadiness);
+        setFatiguedRegions(fresh.fatiguedRegions);
       })
-      .finally(() => setIsLoading(false));
-  }, []);
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const completedSportsByWeekday = useMemo(() => {
     const map = new Map<number, Set<string>>();
@@ -440,19 +518,27 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
         }
       }
 
-      // Fadiga aguda só faz sentido para hoje (daysAhead === 0) ou amanhã se estiver muito severa (>= 85).
-      // Em dias a 48h+ de distância (ex.: quinta-feira estando na terça), a fadiga aguda atual já terá recuperado.
-      if (daysAhead === 0 || daysAhead === 1) {
-        const relevantFatigued = fatiguedRegions.filter((item) =>
-          daysAhead === 0 ? true : item.fatigueScore >= 85
-        );
-        const fatiguedOverlap = impacted.filter((r) =>
-          relevantFatigued.some((f) => f.region === r)
-        );
-        if (fatiguedOverlap.length > 0) {
-          const formatted = fatiguedOverlap.slice(0, 2).map(formatRegionLabel).join(', ');
-          issues.push(`fadiga elevada em ${formatted}`);
-        }
+      // Projeta a recuperação muscular usando a mesma meia-vida de 24h do backend (`applyFatigueDecay`).
+      // O aviso só permanece enquanto a recuperação projetada para aquele dia for < 75% (sai ao atingir >= 75%).
+      const RECOVERY_CLEAR_THRESHOLD = 75;
+      const underRecovered = fatiguedRegions
+        .map((item) => {
+          const projectedFatigue = item.fatigueScore * Math.pow(0.5, daysAhead);
+          const projectedRecovery = Math.min(100, Math.max(0, Math.round(100 - projectedFatigue)));
+          return { region: item.region, projectedRecovery };
+        })
+        .filter(
+          (item) =>
+            item.projectedRecovery < RECOVERY_CLEAR_THRESHOLD && impacted.includes(item.region)
+        )
+        .sort((a, b) => a.projectedRecovery - b.projectedRecovery);
+
+      if (underRecovered.length > 0) {
+        const formatted = underRecovered
+          .slice(0, 2)
+          .map((item) => `${formatRegionLabel(item.region)} (${item.projectedRecovery}% rec.)`)
+          .join(', ');
+        issues.push(`fadiga elevada em ${formatted}`);
       }
 
       return issues;

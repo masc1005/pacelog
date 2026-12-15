@@ -111,6 +111,9 @@ export function invalidateFrontendRankingCache() {
   invalidateFrontendTalentTreeCache();
   invalidateSwrByPrefix('home:');
   invalidateSwrByPrefix('progress:');
+  invalidateSwrByPrefix('schedule:');
+  invalidateSwrByPrefix('goals:');
+  invalidateSwrByPrefix('readiness:');
   sharedState = {
     ...sharedState,
     fetchedAt: 0,

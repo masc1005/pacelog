@@ -20,7 +20,9 @@ import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { readinessApi } from '../../services/readiness.api';
 import { useToast } from '../../contexts/ToastContext';
 import { useSettings } from '../../hooks/useSettings';
-import type { DailyReadinessDTO } from '@pacelog/shared';
+import { useAuth } from '../../contexts/AuthContext';
+import { dedupeSwrFetch, getSwrEntry, syncSwrCacheUser } from '../../lib/swrCache';
+import type { DailyReadinessDTO, DailyReadinessOverviewDTO } from '@pacelog/shared';
 import { InjuryTrackerModal } from '../../features/injuries/components/InjuryTrackerModal';
 import { useInjuries } from '../../features/injuries/hooks/useInjuries';
 
@@ -427,19 +429,43 @@ interface DailyReadinessCardProps {
   compact?: boolean;
 }
 
+const READINESS_CACHE_KEY = 'readiness:overview';
+const READINESS_STALE_MS = 30_000;
+
 export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact = false }) => {
+  const { user } = useAuth();
   const { formatWeight, userSports } = useSettings();
   const { injuries } = useInjuries();
-  const [todayEntry, setTodayEntry] = useState<DailyReadinessDTO | null>(null);
-  const [history, setHistory] = useState<DailyReadinessDTO[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  syncSwrCacheUser(user?.id ?? null);
+  const initialCache = getSwrEntry<DailyReadinessOverviewDTO>(
+    READINESS_CACHE_KEY,
+    READINESS_STALE_MS
+  );
+
+  const [todayEntry, setTodayEntry] = useState<DailyReadinessDTO | null>(
+    initialCache?.data.today ?? null
+  );
+  const [history, setHistory] = useState<DailyReadinessDTO[]>(initialCache?.data.history ?? []);
+  const [isLoading, setIsLoading] = useState(!initialCache);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showInjuryModal, setShowInjuryModal] = useState(false);
 
   useEffect(() => {
-    readinessApi
-      .getOverview()
+    syncSwrCacheUser(user?.id ?? null);
+    const cached = getSwrEntry<DailyReadinessOverviewDTO>(READINESS_CACHE_KEY, READINESS_STALE_MS);
+    if (cached) {
+      setTodayEntry(cached.data.today ?? null);
+      setHistory(cached.data.history ?? []);
+      setIsLoading(false);
+      if (cached.isFresh) return;
+    }
+
+    let cancelled = false;
+    dedupeSwrFetch<DailyReadinessOverviewDTO>(READINESS_CACHE_KEY, () =>
+      readinessApi.getOverview()
+    )
       .then((res) => {
+        if (cancelled) return;
         if (res?.today) {
           setTodayEntry(res.today);
         }
@@ -448,8 +474,14 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
         }
       })
       .catch(() => {})
-      .finally(() => setIsLoading(false));
-  }, []);
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
