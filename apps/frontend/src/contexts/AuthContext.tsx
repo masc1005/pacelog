@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { authClient } from '../lib/authClient';
 import { dbPurgeUser } from '../pwa/services/indexedDb.service';
+import { clearAllSwrCache } from '../lib/swrCache';
 
 export const TOKEN_KEY = 'pacelog_auth_token';
 export const USER_CACHE_KEY = 'pacelog_user_cache';
@@ -201,6 +202,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Silencioso em caso de erro de rede durante logout offline
     } finally {
       clearUserCache();
+      clearAllSwrCache();
       setUser(null);
       setSession(null);
 

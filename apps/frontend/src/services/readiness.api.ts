@@ -1,4 +1,5 @@
 import { apiClient } from '../lib/api';
+import { invalidateSwrByPrefix } from '../lib/swrCache';
 import type {
   DailyReadinessDTO,
   DailyReadinessOverviewDTO,
@@ -14,9 +15,13 @@ export const readinessApi = {
   async saveReadiness(
     payload: UpsertDailyReadinessInput
   ): Promise<DailyReadinessDTO> {
-    return apiClient<DailyReadinessDTO>('/api/readiness', {
+    const saved = await apiClient<DailyReadinessDTO>('/api/readiness', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+    invalidateSwrByPrefix('readiness:');
+    invalidateSwrByPrefix('schedule:');
+    invalidateSwrByPrefix('progress:');
+    return saved;
   },
 };
