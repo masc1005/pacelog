@@ -112,6 +112,116 @@ const SPORT_MUSCLE_IMPACT: Partial<Record<SportKey, string[]>> = {
   fitdance: ['panturrilhas', 'quadriceps', 'joelhos', 'tornozelos', 'gluteos', 'posteriores', 'core', 'ombros'],
 };
 
+const REGION_LABELS_PT: Record<string, string> = {
+  peito: 'peito',
+  costas: 'costas',
+  ombros: 'ombros',
+  biceps: 'bíceps',
+  triceps: 'tríceps',
+  antebracos: 'antebraços',
+  quadriceps: 'quadríceps',
+  posteriores: 'posteriores',
+  gluteos: 'glúteos',
+  panturrilhas: 'panturrilhas',
+  abdomen: 'abdômen',
+  lombar: 'lombar',
+  joelhos: 'joelhos',
+  quadris: 'quadris',
+  tornozelos: 'tornozelos',
+  cotovelos: 'cotovelos',
+  punhos: 'punhos',
+};
+
+function formatRegionLabel(region: string): string {
+  const key = region.toLowerCase().trim();
+  return REGION_LABELS_PT[key] ?? region.replaceAll('_', ' ');
+}
+
+function normalizeTextToken(raw: string): string {
+  return raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+const STRENGTH_KEYWORD_REGIONS: Array<{ pattern: RegExp; regions: string[] }> = [
+  { pattern: /\b(back|costas|dorsal|dorsais|remada|puxada|pull|puxar)\b/, regions: ['costas', 'biceps', 'antebracos'] },
+  { pattern: /\b(chest|peito|peitoral|supino|push|empurrar)\b/, regions: ['peito', 'ombros', 'triceps'] },
+  { pattern: /\b(tricep|triceps)\b/, regions: ['triceps', 'cotovelos'] },
+  { pattern: /\b(bicep|biceps|rosca)\b/, regions: ['biceps', 'antebracos'] },
+  { pattern: /\b(ombro|ombros|shoulder|shoulders|deltoid|deltoide|deltoides)\b/, regions: ['ombros'] },
+  { pattern: /\b(perna|pernas|leg|legs|lower|inferior|inferiores|quad|quadriceps|agachamento)\b/, regions: ['quadriceps', 'posteriores', 'gluteos', 'panturrilhas', 'joelhos'] },
+  { pattern: /\b(posterior|posteriores|isquio|isquiotibiais|hamstring|hamstrings|stiff)\b/, regions: ['posteriores', 'gluteos', 'lombar'] },
+  { pattern: /\b(glute|gluteo|gluteos)\b/, regions: ['gluteos', 'quadris'] },
+  { pattern: /\b(panturrilha|panturrilhas|calf|calves)\b/, regions: ['panturrilhas', 'tornozelos'] },
+  { pattern: /\b(upper|superior|superiores)\b/, regions: ['peito', 'costas', 'ombros', 'biceps', 'triceps'] },
+  { pattern: /\b(core|abdom|abdomen|abs)\b/, regions: ['abdomen', 'lombar'] },
+  { pattern: /\b(lombar|lower\s+back)\b/, regions: ['lombar'] },
+  { pattern: /\b(braco|bracos|arms)\b/, regions: ['biceps', 'triceps', 'antebracos', 'cotovelos'] },
+];
+
+const MUSCLE_GROUP_TO_REGIONS: Record<string, string[]> = {
+  peito: ['peito', 'ombros'],
+  costas: ['costas', 'antebracos'],
+  ombros: ['ombros'],
+  biceps: ['biceps', 'antebracos'],
+  triceps: ['triceps', 'cotovelos'],
+  antebracos: ['antebracos', 'punhos'],
+  quadriceps: ['quadriceps', 'joelhos'],
+  posteriores: ['posteriores', 'lombar'],
+  gluteos: ['gluteos', 'quadris'],
+  panturrilhas: ['panturrilhas', 'tornozelos'],
+  abdomen: ['abdomen'],
+  lombar: ['lombar'],
+  corpo_inteiro: ['quadriceps', 'posteriores', 'gluteos', 'costas', 'peito', 'ombros', 'lombar'],
+};
+
+function resolveWorkoutImpactedRegions(
+  workout: WeeklyScheduleWorkoutItem,
+  routines: StrengthRoutineDTO[]
+): string[] {
+  if (workout.sportKey !== 'strength') {
+    return SPORT_MUSCLE_IMPACT[workout.sportKey] ?? [];
+  }
+
+  const matched = new Set<string>();
+
+  // 1. Tenta extrair os grupos musculares reais dos exercícios da ficha vinculada
+  const routine = workout.routineId
+    ? routines.find((r) => r.id === workout.routineId)
+    : undefined;
+  if (routine?.exercises?.length) {
+    for (const ex of routine.exercises) {
+      const groupKey = normalizeTextToken(ex.primaryMuscleGroup ?? '');
+      const mapped = MUSCLE_GROUP_TO_REGIONS[groupKey];
+      if (mapped) {
+        for (const r of mapped) matched.add(r);
+      } else if (groupKey) {
+        matched.add(groupKey);
+      }
+    }
+  }
+
+  // 2. Complementa/identifica pelo nome do treino ou da ficha (ex.: "Back + tríceps", "Leg Day")
+  const textToScan = normalizeTextToken(
+    `${workout.title ?? ''} ${workout.routineName ?? ''} ${routine?.name ?? ''}`
+  );
+  if (textToScan.trim()) {
+    for (const rule of STRENGTH_KEYWORD_REGIONS) {
+      if (rule.pattern.test(textToScan)) {
+        for (const r of rule.regions) matched.add(r);
+      }
+    }
+  }
+
+  if (matched.size > 0) {
+    return Array.from(matched);
+  }
+
+  // 3. Fallback genérico apenas quando o treino de força não especifica ficha nem grupo muscular
+  return SPORT_MUSCLE_IMPACT.strength ?? [];
+}
+
 function parseWeekdayParam(raw: string | null): number | null {
   if (raw === null || raw === '') return null;
   const parsed = Number(raw);
@@ -144,7 +254,9 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [todayReadiness, setTodayReadiness] =
     useState<Awaited<ReturnType<typeof readinessApi.getOverview>>['today']>(null);
-  const [fatiguedRegions, setFatiguedRegions] = useState<string[]>([]);
+  const [fatiguedRegions, setFatiguedRegions] = useState<
+    Array<{ region: string; fatigueScore: number; status: string }>
+  >([]);
   const [isSaving, setIsSaving] = useState(false);
 
   // Checkboxes manuais de conclusão por semana ISO
@@ -250,7 +362,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
       scheduleApi.getSchedule().catch(() => null),
       strengthApi.listRoutines().catch(() => []),
       readinessApi.getOverview().catch(() => null),
-      apiClient<{ regions: Array<{ region: string; status: string }> }>(
+      apiClient<{ regions: Array<{ region: string; fatigueScore?: number; status: string }> }>(
         '/api/progress/muscle-fatigue'
       ).catch(() => null),
     ])
@@ -261,7 +373,11 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
         setFatiguedRegions(
           fatigueData?.regions
             .filter((region) => region.status === 'fatigued')
-            .map((region) => region.region) ?? []
+            .map((region) => ({
+              region: region.region,
+              fatigueScore: Number(region.fatigueScore ?? 75),
+              status: region.status,
+            })) ?? []
         );
       })
       .finally(() => setIsLoading(false));
@@ -297,12 +413,18 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
   );
 
   const getWorkoutConflicts = useCallback(
-    (workout: WeeklyScheduleWorkoutItem): string[] => {
-      const impacted = SPORT_MUSCLE_IMPACT[workout.sportKey] ?? [];
+    (workout: WeeklyScheduleWorkoutItem, weekday: number): string[] => {
+      // Não exibe alerta em dias passados ou em treinos já concluídos
+      const daysAhead = weekday - todayWeekday;
+      if (daysAhead < 0 || isWorkoutCompleted(weekday, workout)) {
+        return [];
+      }
+
+      const impacted = resolveWorkoutImpactedRegions(workout, routines);
       const issues: string[] = [];
 
       for (const inj of activeInjuries) {
-        const cleanRegion = inj.region.toLowerCase();
+        const cleanRegion = normalizeTextToken(inj.region);
         const isFitDanceJumpSensitive =
           workout.sportKey === 'fitdance' &&
           inj.severity >= 5 &&
@@ -311,21 +433,31 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
           );
         if (isFitDanceJumpSensitive) {
           issues.push(
-            `dor em ${inj.region.replaceAll('_', ' ')} (${inj.severity}/10) — adapte saltos e agachamentos na aula`
+            `dor em ${formatRegionLabel(inj.region)} (${inj.severity}/10) — adapte saltos e agachamentos na aula`
           );
         } else if (impacted.length === 0 || impacted.some((r) => cleanRegion.includes(r))) {
-          issues.push(`dor em ${inj.region.replaceAll('_', ' ')} (${inj.severity}/10)`);
+          issues.push(`dor em ${formatRegionLabel(inj.region)} (${inj.severity}/10)`);
         }
       }
 
-      const fatiguedOverlap = impacted.filter((r) => fatiguedRegions.includes(r));
-      if (fatiguedOverlap.length > 0) {
-        issues.push(`fadiga elevada em ${fatiguedOverlap.slice(0, 2).join(', ')}`);
+      // Fadiga aguda só faz sentido para hoje (daysAhead === 0) ou amanhã se estiver muito severa (>= 85).
+      // Em dias a 48h+ de distância (ex.: quinta-feira estando na terça), a fadiga aguda atual já terá recuperado.
+      if (daysAhead === 0 || daysAhead === 1) {
+        const relevantFatigued = fatiguedRegions.filter((item) =>
+          daysAhead === 0 ? true : item.fatigueScore >= 85
+        );
+        const fatiguedOverlap = impacted.filter((r) =>
+          relevantFatigued.some((f) => f.region === r)
+        );
+        if (fatiguedOverlap.length > 0) {
+          const formatted = fatiguedOverlap.slice(0, 2).map(formatRegionLabel).join(', ');
+          issues.push(`fadiga elevada em ${formatted}`);
+        }
       }
 
       return issues;
     },
-    [activeInjuries, fatiguedRegions]
+    [activeInjuries, fatiguedRegions, routines, todayWeekday, isWorkoutCompleted]
   );
 
   const weekSummaryStats = useMemo(() => {
@@ -556,7 +688,9 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
     const primaryWorkout = todayWorkouts[0];
     const primaryMeta = primaryWorkout ? resolveSportMeta(primaryWorkout.sportKey) : null;
     const PrimaryIcon = primaryMeta ? primaryMeta.icon : Dumbbell;
-    const todayConflicts = primaryWorkout ? getWorkoutConflicts(primaryWorkout) : [];
+    const todayConflicts = primaryWorkout
+      ? getWorkoutConflicts(primaryWorkout, todayWeekday)
+      : [];
     const lowReadinessConflict =
       todayReadiness && todayReadiness.readinessScore <= 35
         ? `prontidão baixa (${todayReadiness.readinessScore}%)`
@@ -755,7 +889,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
   // VISÃO COMPLETA DA AGENDA (Aba 1 de Sessões e /schedule)
   // ==========================================
   const selectedDayConflicts = (currentDayPlan.workouts || []).flatMap((w) =>
-    getWorkoutConflicts(w)
+    getWorkoutConflicts(w, selectedWeekday)
   );
   const uniqueDayConflicts = Array.from(new Set(selectedDayConflicts));
 
@@ -950,7 +1084,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
                     const meta = resolveSportMeta(workout.sportKey);
                     const Icon = meta.icon;
                     const isDone = isWorkoutCompleted(selectedWeekday, workout);
-                    const workoutConflicts = getWorkoutConflicts(workout);
+                    const workoutConflicts = getWorkoutConflicts(workout, selectedWeekday);
 
                     return (
                       <div
