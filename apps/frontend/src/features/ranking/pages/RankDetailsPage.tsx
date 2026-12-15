@@ -420,6 +420,7 @@ export function RankDetailsPage() {
               currentLevelDefeatedBoss={details.currentLevelDefeatedBoss ?? null}
               pendingSpawnReason={details.pendingSpawnReason ?? null}
               isPromotionLocked={Boolean(details.summary.isPromotionLocked)}
+              routeId={details.convergence?.routeId ?? null}
             />
           )}
           <ConvergenceSection details={details} />
