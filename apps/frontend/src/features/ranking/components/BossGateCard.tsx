@@ -7,6 +7,7 @@ import {
   Swords,
   Trophy,
   Vault,
+  Zap,
 } from 'lucide-react';
 import {
   RANK_UNIVERSE_LABELS,
@@ -218,50 +219,104 @@ export const BossGateCard: React.FC<BossGateCardProps> = ({
         </span>
 
         <div className="flex flex-col gap-2">
-          {boss.conditions.map((cond) => (
-            <div
-              key={cond.id}
-              className={`rounded-xl p-3 border flex flex-col gap-1.5 ${
-                cond.completed
-                  ? 'bg-[#151E2C] border-[#C8FF47]/40'
-                  : 'bg-[#151E2C]/80 border-white/[0.06]'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2 min-w-0">
-                  <CheckCircle2
-                    className={`h-4 w-4 mt-0.5 shrink-0 ${
-                      cond.completed ? 'text-[#C8FF47]' : 'text-[#64748B]'
+          {boss.conditions.map((cond) => {
+            const hasPartialHit = Boolean(!cond.completed && cond.partialHitNote);
+            const criteriaBadges: string[] = [];
+            if (cond.minRpe !== undefined) {
+              criteriaBadges.push(`RPE ≥ ${cond.minRpe}`);
+            }
+            if (cond.minDistanceKm !== undefined) {
+              criteriaBadges.push(`Distância ≥ ${cond.minDistanceKm} km`);
+            }
+
+            return (
+              <div
+                key={cond.id}
+                className={`rounded-xl p-3 border flex flex-col gap-1.5 ${
+                  cond.completed
+                    ? 'bg-[#151E2C] border-[#C8FF47]/40'
+                    : hasPartialHit
+                      ? 'bg-[#151E2C]/90 border-[#F59E0B]/35'
+                      : 'bg-[#151E2C]/80 border-white/[0.06]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <CheckCircle2
+                      className={`h-4 w-4 mt-0.5 shrink-0 ${
+                        cond.completed
+                          ? 'text-[#C8FF47]'
+                          : hasPartialHit
+                            ? 'text-[#F59E0B]'
+                            : 'text-[#64748B]'
+                      }`}
+                    />
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <span className="font-sans text-xs font-semibold text-[#F1F5F9] leading-snug">
+                        {cond.label}
+                      </span>
+                      {criteriaBadges.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {criteriaBadges.map((badge) => (
+                            <span
+                              key={badge}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold border ${
+                                cond.completed
+                                  ? 'bg-[#C8FF47]/10 border-[#C8FF47]/30 text-[#C8FF47]'
+                                  : hasPartialHit
+                                    ? 'bg-[#F59E0B]/10 border-[#F59E0B]/30 text-[#F59E0B]'
+                                    : 'bg-[#0E1520] border-white/[0.08] text-[#CBD5E1]'
+                              }`}
+                            >
+                              Critério: {badge}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
+                      cond.completed
+                        ? 'text-[#C8FF47]'
+                        : hasPartialHit
+                          ? 'text-[#F59E0B]'
+                          : 'text-[#94A3B8]'
                     }`}
-                  />
-                  <span className="font-sans text-xs font-semibold text-[#F1F5F9] leading-snug">
-                    {cond.label}
+                  >
+                    {cond.mode === 'pace_under'
+                      ? cond.completed
+                        ? '100%'
+                        : `${cond.progressPercent}%`
+                      : `${cond.currentValue}/${cond.targetValue} ${cond.unit}`}
                   </span>
                 </div>
-                <span
-                  className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
-                    cond.completed ? 'text-[#C8FF47]' : 'text-[#94A3B8]'
-                  }`}
-                >
-                  {cond.mode === 'pace_under'
-                    ? cond.completed
-                      ? '100%'
-                      : `${cond.progressPercent}%`
-                    : `${cond.currentValue}/${cond.targetValue} ${cond.unit}`}
-                </span>
-              </div>
 
-              <div className="w-full h-1 rounded-full bg-[#070B11] overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all"
-                  style={{
-                    width: `${cond.progressPercent}%`,
-                    backgroundColor: cond.completed ? '#C8FF47' : '#FF6B4A',
-                  }}
-                />
+                <div className="w-full h-1 rounded-full bg-[#070B11] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${cond.progressPercent}%`,
+                      backgroundColor: cond.completed
+                        ? '#C8FF47'
+                        : hasPartialHit
+                          ? '#F59E0B'
+                          : '#FF6B4A',
+                    }}
+                  />
+                </div>
+
+                {hasPartialHit && (
+                  <div className="flex items-center gap-1.5 pt-0.5 text-[#F59E0B]">
+                    <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span className="font-mono text-[10px] font-semibold leading-snug">
+                      {cond.partialHitNote} — cumpra todos os critérios para finalizar o Guardião
+                    </span>
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

@@ -913,7 +913,7 @@ OS 4 SINAIS DO RANKING ATUAL DO ATLETA:
 REGRAS ESTRITAS:
 - Atividades sorteadas obrigatórias: ${JSON.stringify(drawnSlugs)} (${drawnNames.join(', ')}). NUNCA use outra modalidade.
 - Lesões/sensibilidades atuais: ${moderateInjuriesSummary || 'Nenhuma'}.${injuryNote ? ` Diretriz obrigatória de proteção: ${injuryNote}` : ''}
-- Use EXATAMENTE as condições abaixo mantendo "type", "sportSlug", "mode" e "unit", escolhendo "targetValue" estritamente dentro de [minAllowedTarget, maxAllowedTarget]:
+- Use EXATAMENTE as condições abaixo mantendo "type", "sportSlug", "mode" e "unit", escolhendo "targetValue" estritamente dentro de [minAllowedTarget, maxAllowedTarget], e mencione explicitamente no campo "label" qualquer requisito de "minRpe" (ex.: "RPE >= 7") ou "minDistanceKm" (ex.: "mín. 5 km") presente no menu:
 ${JSON.stringify(allowedMenuJson, null, 2)}
 
 Retorne APENAS JSON válido no formato:

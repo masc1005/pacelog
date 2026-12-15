@@ -70,6 +70,7 @@ const bossConditionSubSchema = new Schema<BossConditionDTO>(
     completed: { type: Boolean, required: true, default: false },
     minRpe: { type: Number },
     minDistanceKm: { type: Number },
+    partialHitNote: { type: String, default: null },
     unit: { type: String, required: true },
     mode: { type: String, required: true, enum: BOSS_CONDITION_MODES },
     minAllowedTarget: { type: Number, required: true },

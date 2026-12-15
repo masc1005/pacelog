@@ -216,7 +216,18 @@ export async function patchSessionController(
     const id = p(req.params.id);
     const input = req.body as PatchSessionInput;
     const session = await strengthSessionService.patchSession(userId, id, input);
-    res.status(200).json({ success: true, data: session.toJSON() });
+    const bossDefeatedEvent =
+      session.status === 'completed'
+        ? await rankingService.evaluateBossAfterWorkout(userId).catch(() => null)
+        : null;
+    res.status(200).json({
+      success: true,
+      data: {
+        ...session.toJSON(),
+        ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
+      },
+      ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
+    });
   } catch (error) {
     next(error);
   }

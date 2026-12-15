@@ -60,6 +60,21 @@ export const BossHomeStrip: React.FC<BossHomeStripProps> = ({
 
   const primaryCondition = boss.conditions[0];
   const sportsLabel = boss.drawnSportNames.join(' / ');
+  const primaryCriteriaParts: string[] = [];
+  if (primaryCondition?.minRpe !== undefined && !/rpe/i.test(primaryCondition.label)) {
+    primaryCriteriaParts.push(`RPE ≥ ${primaryCondition.minRpe}`);
+  }
+  if (
+    primaryCondition?.minDistanceKm !== undefined &&
+    !/km/i.test(primaryCondition.label)
+  ) {
+    primaryCriteriaParts.push(`≥ ${primaryCondition.minDistanceKm} km`);
+  }
+  const primaryConditionText = primaryCondition
+    ? primaryCriteriaParts.length > 0
+      ? `${primaryCondition.label} (${primaryCriteriaParts.join(' • ')})`
+      : primaryCondition.label
+    : '';
 
   // Modo Alerta Coral/Âmbar: XP bateu 100% e o Boss ainda está bloqueando a subida
   if (isPromotionLocked) {
@@ -107,7 +122,7 @@ export const BossHomeStrip: React.FC<BossHomeStripProps> = ({
         <div className="relative flex flex-wrap items-center justify-between gap-2 pt-0.5">
           {primaryCondition && (
             <span className="font-sans text-xs text-[#CBD5E1] line-clamp-1 flex-1 min-w-0">
-              {primaryCondition.label}
+              {primaryConditionText}
             </span>
           )}
           <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[10px] font-semibold text-[#F59E0B] bg-[#F59E0B]/10 border border-[#F59E0B]/30 px-2 py-0.5 rounded-full shrink-0">
@@ -133,7 +148,7 @@ export const BossHomeStrip: React.FC<BossHomeStripProps> = ({
         </div>
         {primaryCondition && (
           <p className="font-sans text-xs text-[#94A3B8] truncate">
-            “{primaryCondition.label}”
+            “{primaryConditionText}”
           </p>
         )}
       </div>

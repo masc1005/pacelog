@@ -24,6 +24,7 @@ export const BossConditionSchema = z.object({
   completed: z.boolean(),
   minRpe: z.number().min(1).max(10).optional(),
   minDistanceKm: z.number().positive().optional(),
+  partialHitNote: z.string().nullable().optional(),
   unit: z.string().min(1),
   mode: z.enum(BOSS_CONDITION_MODES),
   minAllowedTarget: z.number().positive(),
