@@ -10,6 +10,7 @@ import { invalidateFrontendRankingDetailsCache } from './useRankingDetails';
 import { invalidateFrontendTalentTreeCache } from './useTalentTree';
 import { getRankingTierByLevel } from '@pacelog/shared';
 import { emitBossDefeatedEvent, hasSeenBossVictory } from '../components/BossDefeatedModal';
+import { invalidateSwrByPrefix } from '../../../lib/swrCache';
 
 interface SharedRankingState {
   data: RankingSummary | null;
@@ -108,6 +109,8 @@ async function fetchRanking(forceRefresh = false): Promise<RankingSummary | null
 export function invalidateFrontendRankingCache() {
   invalidateFrontendRankingDetailsCache();
   invalidateFrontendTalentTreeCache();
+  invalidateSwrByPrefix('home:');
+  invalidateSwrByPrefix('progress:');
   sharedState = {
     ...sharedState,
     fetchedAt: 0,

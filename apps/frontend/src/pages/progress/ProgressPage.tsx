@@ -23,6 +23,8 @@ import type {
 } from '@pacelog/shared';
 import { SPORT_LABELS } from '../../lib/utils';
 import { useSettings } from '../../hooks/useSettings';
+import { useAuth } from '../../contexts/AuthContext';
+import { dedupeSwrFetch, getSwrEntry, syncSwrCacheUser } from '../../lib/swrCache';
 import { LoadSummaryCard } from '../../components/progress/LoadSummaryCard';
 import { SportDistributionCard } from '../../components/progress/SportDistributionCard';
 import { SportProgressSummary } from '../../components/progress/SportProgressSummary';
@@ -59,17 +61,43 @@ export const ProgressPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseTabParam(searchParams.get('tab'));
 
+  const { user } = useAuth();
   const { settings, userSports, formatWeight } = useSettings();
+  syncSwrCacheUser(user?.id ?? null);
+
+  interface ProgressGeneralCachePayload {
+    overview: ProgressOverviewDTO | null;
+    summary: ProgressSummaryDTO | null;
+    weightHistory: WeightHistory | null;
+    deloadNeed: { needed: boolean; reasons: string[] } | null;
+    sportProgressList: SportProgressV2[];
+  }
+
+  const PROGRESS_CACHE_KEY = 'progress:general';
+  const PROGRESS_STALE_MS = 30_000;
+  const initialCache = getSwrEntry<ProgressGeneralCachePayload>(
+    PROGRESS_CACHE_KEY,
+    PROGRESS_STALE_MS
+  );
+
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [isWeekLoading, setIsWeekLoading] = useState<boolean>(false);
   const [showPhysiqueModal, setShowPhysiqueModal] = useState(false);
 
-  const [data, setData] = useState<ProgressOverviewDTO | null>(null);
-  const [summary, setSummary] = useState<ProgressSummaryDTO | null>(null);
-  const [sportProgressList, setSportProgressList] = useState<SportProgressV2[]>([]);
-  const [weightHistory, setWeightHistory] = useState<WeightHistory | null>(null);
-  const [deloadNeed, setDeloadNeed] = useState<{ needed: boolean; reasons: string[] } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<ProgressOverviewDTO | null>(initialCache?.data.overview ?? null);
+  const [summary, setSummary] = useState<ProgressSummaryDTO | null>(
+    initialCache?.data.summary ?? null
+  );
+  const [sportProgressList, setSportProgressList] = useState<SportProgressV2[]>(
+    initialCache?.data.sportProgressList ?? []
+  );
+  const [weightHistory, setWeightHistory] = useState<WeightHistory | null>(
+    initialCache?.data.weightHistory ?? null
+  );
+  const [deloadNeed, setDeloadNeed] = useState<{ needed: boolean; reasons: string[] } | null>(
+    initialCache?.data.deloadNeed ?? null
+  );
+  const [loading, setLoading] = useState(!initialCache);
   const [error, setError] = useState<string | null>(null);
 
   const handleSelectTab = (tab: ProgressSubTab) => {
@@ -118,51 +146,91 @@ export const ProgressPage: React.FC = () => {
   };
 
   useEffect(() => {
+    // Evita disparar 10+ requests de telemetria quando o usuário abre direto a aba de Patamar / Ranking
+    if (activeTab !== 'general') return;
+
+    syncSwrCacheUser(user?.id ?? null);
+    const cached = getSwrEntry<ProgressGeneralCachePayload>(PROGRESS_CACHE_KEY, PROGRESS_STALE_MS);
+    if (cached) {
+      setData(cached.data.overview);
+      setSummary(cached.data.summary);
+      setWeightHistory(cached.data.weightHistory);
+      setDeloadNeed(cached.data.deloadNeed);
+      setSportProgressList(cached.data.sportProgressList);
+      setLoading(false);
+      if (cached.isFresh) return;
+    }
+
+    let cancelled = false;
     async function fetchData() {
       try {
-        const [overviewData, summaryData, compData, weightData, deloadData] = await Promise.all([
-          apiClient<ProgressOverviewDTO>('/api/progress/overview').catch(() => null),
-          apiClient<ProgressSummaryDTO>('/api/progress/summary?weekOffset=0').catch(() => null),
-          apiClient<ProgressComparisonDTO>('/api/progress/comparison?period=30').catch(() => null),
-          apiClient<WeightHistory>('/api/progress/weight-history').catch(() => null),
-          apiClient<{ needed: boolean; reasons: string[] }>('/api/progress/deload').catch(
-            () => null
-          ),
-        ]);
+        const fresh = await dedupeSwrFetch<ProgressGeneralCachePayload>(
+          PROGRESS_CACHE_KEY,
+          async () => {
+            const [overviewData, summaryData, compData, weightData, deloadData] =
+              await Promise.all([
+                apiClient<ProgressOverviewDTO>('/api/progress/overview').catch(() => null),
+                apiClient<ProgressSummaryDTO>('/api/progress/summary?weekOffset=0').catch(
+                  () => null
+                ),
+                apiClient<ProgressComparisonDTO>('/api/progress/comparison?period=30').catch(
+                  () => null
+                ),
+                apiClient<WeightHistory>('/api/progress/weight-history').catch(() => null),
+                apiClient<{ needed: boolean; reasons: string[] }>('/api/progress/deload').catch(
+                  () => null
+                ),
+              ]);
 
-        if (overviewData) setData(overviewData);
-        if (summaryData) setSummary(summaryData);
-        if (weightData) setWeightHistory(weightData);
-        if (deloadData) setDeloadNeed(deloadData);
+            const sportKeysSet = new Set<SportKey>();
+            summaryData?.distribution?.forEach((d) => sportKeysSet.add(d.sportKey));
+            overviewData?.sportsBreakdown?.forEach((s) => sportKeysSet.add(s.sportKey));
+            compData?.sports?.forEach((s) => sportKeysSet.add(s.sportKey));
 
-        const sportKeysSet = new Set<SportKey>();
-        summaryData?.distribution?.forEach((d) => sportKeysSet.add(d.sportKey));
-        overviewData?.sportsBreakdown?.forEach((s) => sportKeysSet.add(s.sportKey));
-        compData?.sports?.forEach((s) => sportKeysSet.add(s.sportKey));
+            let loadedSports: SportProgressV2[] = [];
+            if (sportKeysSet.size > 0) {
+              const results = await Promise.allSettled(
+                Array.from(sportKeysSet).map((key) =>
+                  apiClient<ProgressBySportDTO>(`/api/progress/by-sport/${key}`)
+                )
+              );
+              loadedSports = results
+                .filter(
+                  (r): r is PromiseFulfilledResult<ProgressBySportDTO> =>
+                    r.status === 'fulfilled' && Boolean(r.value)
+                )
+                .map((r) => r.value)
+                .sort((a, b) => b.sessionsCount - a.sessionsCount);
+            }
 
-        if (sportKeysSet.size > 0) {
-          const results = await Promise.allSettled(
-            Array.from(sportKeysSet).map((key) =>
-              apiClient<ProgressBySportDTO>(`/api/progress/by-sport/${key}`)
-            )
-          );
-          const loaded = results
-            .filter(
-              (r): r is PromiseFulfilledResult<ProgressBySportDTO> =>
-                r.status === 'fulfilled' && Boolean(r.value)
-            )
-            .map((r) => r.value)
-            .sort((a, b) => b.sessionsCount - a.sessionsCount);
-          setSportProgressList(loaded);
+            return {
+              overview: overviewData ?? null,
+              summary: summaryData ?? null,
+              weightHistory: weightData ?? null,
+              deloadNeed: deloadData ?? null,
+              sportProgressList: loadedSports,
+            };
+          }
+        );
+
+        if (!cancelled) {
+          if (fresh.overview) setData(fresh.overview);
+          if (fresh.summary) setSummary(fresh.summary);
+          if (fresh.weightHistory) setWeightHistory(fresh.weightHistory);
+          if (fresh.deloadNeed) setDeloadNeed(fresh.deloadNeed);
+          setSportProgressList(fresh.sportProgressList);
         }
       } catch (err: any) {
-        setError(err.message || 'Erro ao carregar telemetria');
+        if (!cancelled) setError(err.message || 'Erro ao carregar telemetria');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     fetchData();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, user?.id]);
 
   if (loading && activeTab === 'general') {
     return (

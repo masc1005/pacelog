@@ -17,6 +17,12 @@ import type {
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { HttpError } from '../../utils/httpError.js';
 import type { GoalDTO, GoalStatus, GoalMetricType, GoalDirection } from '@pacelog/shared';
+import {
+  buildGoalsCacheKey,
+  getOrSetJsonCache,
+  GOALS_CACHE_TTL_SECONDS,
+  invalidateUserGoalsCache,
+} from '../progress/progress.cache.js';
 
 export class GoalService {
   /**
@@ -82,6 +88,7 @@ export class GoalService {
       celebrationShown: false,
     });
 
+    await invalidateUserGoalsCache(userId);
     return this.enrichSingleGoal(userId, goal);
   }
 
@@ -89,6 +96,15 @@ export class GoalService {
    * Lista as metas do atleta calculando o progresso de forma otimizada (sem N+1 queries).
    */
   async listGoals(userId: string, query: ListGoalsQuery): Promise<GoalDTO[]> {
+    const cacheSuffix = [
+      query.status ?? 'all',
+      query.sportKey ?? 'all',
+      query.scope ?? 'all',
+      query.period ?? 'all',
+    ].join(':');
+    const cacheKey = buildGoalsCacheKey(userId, `list:${cacheSuffix}`);
+
+    return getOrSetJsonCache(cacheKey, GOALS_CACHE_TTL_SECONDS, async () => {
     const filter: Record<string, any> = {};
     if (query.status) {
       if (query.status === 'completed') {
@@ -121,6 +137,7 @@ export class GoalService {
       status: 'completed',
       startedAt: { $gte: earliestDate },
     })
+      .select('sportKey startedAt durationSeconds rpe sessionalLoad load metrics')
       .lean<SessionDataForGoal[]>()
       .exec();
 
@@ -146,6 +163,7 @@ export class GoalService {
       }
 
       return mapGoalToDTO(goal, progress);
+    });
     });
   }
 
@@ -186,6 +204,7 @@ export class GoalService {
     }
 
     await goal.save();
+    await invalidateUserGoalsCache(userId);
     return this.enrichSingleGoal(userId, goal);
   }
 
@@ -218,6 +237,7 @@ export class GoalService {
     if (!result) {
       throw new HttpError(404, 'GOAL_NOT_FOUND', { goalId });
     }
+    await invalidateUserGoalsCache(userId);
   }
 
   /**

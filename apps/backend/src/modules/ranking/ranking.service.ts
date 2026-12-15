@@ -44,6 +44,10 @@ import {
 import { bossGateService } from './boss-gate.service.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { cache } from '../../config/cache.js';
+import {
+  invalidateUserGoalsCache,
+  invalidateUserProgressCache,
+} from '../progress/progress.cache.js';
 import { HttpError } from '../../utils/httpError.js';
 import {
   calculateActiveStreak,
@@ -1577,7 +1581,13 @@ export async function invalidateUserRankingCache(userId: string): Promise<void> 
     const exactKey = buildUserRankingCacheKey(userId);
     const detailsKey = buildUserRankingDetailsCacheKey(userId);
     const treeKey = buildUserTalentTreeCacheKey(userId);
-    await Promise.all([cache.del(exactKey), cache.del(detailsKey), cache.del(treeKey)]);
+    await Promise.all([
+      cache.del(exactKey),
+      cache.del(detailsKey),
+      cache.del(treeKey),
+      invalidateUserProgressCache(userId),
+      invalidateUserGoalsCache(userId),
+    ]);
     const extraKeys = await cache.keys(`${exactKey}*`);
     if (extraKeys.length > 0) {
       await Promise.all(extraKeys.map((k) => cache.del(k)));
