@@ -184,6 +184,23 @@ export const editSetInputSchema = z.object({
 });
 export type EditSetInput = z.infer<typeof editSetInputSchema>;
 
+export const completedExerciseSetItemSchema = z.object({
+  id: z.string().uuid().optional(),
+  type: z.enum(STRENGTH_SET_TYPES).default('working'),
+  reps: z.number().int().min(1).max(200),
+  load: z.number().min(0).max(1000),
+  loadUnit: z.enum(LOAD_UNITS).default('kg'),
+  rpe: z.number().min(1).max(10).nullable().optional(),
+  notes: z.string().max(500).optional(),
+  completed: z.boolean().optional().default(true),
+});
+export type CompletedExerciseSetItemInput = z.infer<typeof completedExerciseSetItemSchema>;
+
+export const updateCompletedExerciseSetsSchema = z.object({
+  sets: z.array(completedExerciseSetItemSchema).min(1).max(30),
+});
+export type UpdateCompletedExerciseSetsInput = z.infer<typeof updateCompletedExerciseSetsSchema>;
+
 export const finishSessionInputSchema = z.object({
   operationId: z.string().uuid().optional(),
   rpe: z.number().int().min(1).max(10).optional(),

@@ -14,6 +14,7 @@ export interface TelemetryInsightCardProps {
   isRegenerating?: boolean;
   emptyMessage?: string;
   actionTitle?: string;
+  staleWarning?: string | null;
   onRegenerate?: () => void;
 }
 
@@ -26,6 +27,7 @@ export const TelemetryInsightCard: React.FC<TelemetryInsightCardProps> = ({
   isRegenerating = false,
   emptyMessage = 'Gere uma análise para visualizar os sinais e recomendações.',
   actionTitle = 'Próxima Sessão',
+  staleWarning,
   onRegenerate,
 }) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -101,6 +103,25 @@ export const TelemetryInsightCard: React.FC<TelemetryInsightCardProps> = ({
           {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
       </div>
+
+      {staleWarning && content && !isRegenerating && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 px-4 py-2 bg-[#F59E0B]/10 border-t border-[#F59E0B]/25 text-[#F59E0B]"
+        >
+          <span className="font-mono text-[11px] leading-snug">{staleWarning}</span>
+          {onRegenerate && (
+            <button
+              type="button"
+              onClick={onRegenerate}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 font-mono text-[10px] font-bold uppercase tracking-wider shrink-0 cursor-pointer"
+            >
+              <RotateCw className="h-3 w-3" />
+              <span>Atualizar</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {expanded && (
         <div className="flex flex-col gap-4 bg-[#151E2C] px-4 pb-4 pt-3">

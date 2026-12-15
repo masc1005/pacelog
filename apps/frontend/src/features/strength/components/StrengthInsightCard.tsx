@@ -6,6 +6,8 @@ import { TelemetryInsightCard } from '../../../components/ui/TelemetryInsightCar
 interface StrengthInsightCardProps {
   sessionId: string;
   compact?: boolean;
+  isDataStale?: boolean;
+  onRegenerated?: () => void;
 }
 
 type State =
@@ -14,7 +16,11 @@ type State =
   | { phase: 'done'; insight: AIInsightDTO }
   | { phase: 'error'; message: string };
 
-export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({ sessionId }) => {
+export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({
+  sessionId,
+  isDataStale = false,
+  onRegenerated,
+}) => {
   const [state, setState] = useState<State>({ phase: 'loading' });
 
   useEffect(() => {
@@ -51,6 +57,7 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({ sessio
     setState({ phase: 'generating' });
     try {
       setState({ phase: 'done', insight: await strengthApi.generateInsight(sessionId, true) });
+      onRegenerated?.();
     } catch {
       setState({ phase: 'error', message: 'Falha ao regenerar o insight.' });
     }
@@ -65,6 +72,11 @@ export const StrengthInsightCard: React.FC<StrengthInsightCardProps> = ({ sessio
       defaultExpanded
       isLoading={state.phase === 'loading' || state.phase === 'generating'}
       isRegenerating={state.phase === 'generating'}
+      staleWarning={
+        isDataStale
+          ? 'Dados alterados após esta análise — toque em ↻ para atualizar o laudo.'
+          : null
+      }
       onRegenerate={() => void handleRegenerate()}
       actionTitle="Próxima Sessão"
       emptyMessage={

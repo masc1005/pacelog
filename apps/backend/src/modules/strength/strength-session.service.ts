@@ -20,6 +20,7 @@ import type {
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
+  UpdateCompletedExerciseSetsInput,
   FinishSessionInput,
   PatchSessionInput,
   StrengthRoutineExerciseTemplate,
@@ -679,6 +680,77 @@ export class StrengthSessionService {
       await this.syncToMainSessions(saved, saved.rpe ?? input.rpe);
       await this.invalidateUserCache(userId);
     }
+
+    return saved;
+  }
+
+  /**
+   * Edita em lote as séries de um exercício em uma sessão JÁ CONCLUÍDA,
+   * recalculando todas as métricas agregadas (volume, séries, reps, 1RM, RPE médio),
+   * sincronizando com SessionModel e invalidando todos os caches dependentes.
+   */
+  async updateCompletedExerciseSets(
+    userId: string,
+    sessionId: string,
+    exerciseId: string,
+    input: UpdateCompletedExerciseSetsInput
+  ): Promise<IActiveStrengthSessionDocument> {
+    const session = await repo.findByIdOrFail(userId, sessionId);
+
+    if (session.status !== 'completed') {
+      throw new HttpError(409, 'STRENGTH_SESSION_NOT_COMPLETED', {
+        status: session.status,
+        message: 'A edição em lote pós-treino é permitida apenas em sessões concluídas.',
+      });
+    }
+
+    const exercise = session.exercises.find((e) => e.id === exerciseId);
+    if (!exercise) {
+      throw new StrengthExerciseNotFoundError(exerciseId);
+    }
+
+    const existingById = new Map(exercise.sets.map((s) => [s.id, s]));
+    const now = new Date();
+
+    exercise.sets = input.sets.map((item, idx) => {
+      const prev = item.id ? existingById.get(item.id) : undefined;
+      const isCompleted = item.completed !== false;
+      return {
+        id: prev?.id ?? item.id ?? randomUUID(),
+        setNumber: idx + 1,
+        status: isCompleted ? 'completed' : 'planned',
+        type: item.type ?? 'working',
+        reps: item.reps,
+        load: item.load,
+        loadUnit: item.loadUnit ?? 'kg',
+        durationSeconds: prev?.durationSeconds,
+        restSeconds: prev?.restSeconds,
+        rir: prev?.rir,
+        rpe: item.rpe != null ? item.rpe : undefined,
+        notes: item.notes ?? prev?.notes,
+        completedAt: isCompleted ? prev?.completedAt ?? session.finishedAt ?? now : undefined,
+      };
+    });
+
+    session.markModified('exercises');
+
+    const metrics = computeFinalMetrics(session, session.finishedAt ?? now);
+    session.totalSets = metrics.totalSets;
+    session.completedSets = metrics.completedSets;
+    session.totalReps = metrics.totalReps;
+    session.totalVolumeKg = metrics.totalVolumeKg;
+    session.estimatedOneRepMax = metrics.estimatedOneRepMax ?? undefined;
+
+    const avgRpe = this.calculateAverageRpe(session);
+    if (avgRpe != null) {
+      session.rpe = avgRpe;
+    }
+
+    session.lastActivityAt = now;
+    const saved = await session.save();
+
+    await this.syncToMainSessions(saved, saved.rpe);
+    await this.invalidateUserCache(userId);
 
     return saved;
   }

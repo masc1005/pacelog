@@ -12,6 +12,7 @@ import type {
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
+  UpdateCompletedExerciseSetsInput,
   FinishSessionInput,
   PatchSessionInput,
 } from '@pacelog/shared';
@@ -416,6 +417,35 @@ export async function editSetController(
       req.body as EditSetInput
     );
     res.status(200).json({ success: true, data: session.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateCompletedExerciseSetsController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const session = await strengthSessionService.updateCompletedExerciseSets(
+      userId,
+      p(req.params.id),
+      p(req.params.exerciseId),
+      req.body as UpdateCompletedExerciseSetsInput
+    );
+    const bossDefeatedEvent = await rankingService
+      .evaluateBossAfterWorkout(userId)
+      .catch(() => null);
+    res.status(200).json({
+      success: true,
+      data: {
+        ...session.toJSON(),
+        ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
+      },
+      ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
+    });
   } catch (error) {
     next(error);
   }
