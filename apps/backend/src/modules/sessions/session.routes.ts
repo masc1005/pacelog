@@ -51,6 +51,12 @@ sessionRoutes.put(
   updateSessionController
 );
 
+sessionRoutes.patch(
+  '/:id',
+  validate(updateSessionSchema),
+  updateSessionController
+);
+
 sessionRoutes.delete(
   '/:id',
   deleteSessionController

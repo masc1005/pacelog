@@ -3,11 +3,13 @@ import {
   calculateFitDanceIntensityIndex,
   calculateKcalPerMinute,
 } from '../fitdance/fitdance.metrics.js';
+import { RunningSplitsArraySchema } from '../running/running-splits.schemas.js';
 
 export interface BuildSessionMetricsInput {
   sportKey: string;
   metrics: Record<string, any>;
   durationMinutes: number;
+  durationSecondsOverride?: number;
   rpe: number;
 }
 
@@ -64,11 +66,14 @@ export function getDefaultSessionMetrics(sportKey: string): Record<string, any> 
 export function buildSessionMetrics(
   input: BuildSessionMetricsInput
 ): BuildSessionMetricsResult {
-  const { sportKey, durationMinutes, rpe } = input;
+  const { sportKey, durationMinutes, durationSecondsOverride, rpe } = input;
   const finalMetrics: Record<string, any> = { ...(input.metrics || {}) };
 
   const durMin = Number(durationMinutes || 0);
-  finalMetrics.durationSeconds = Math.round(durMin * 60);
+  finalMetrics.durationSeconds =
+    durationSecondsOverride && durationSecondsOverride > 0
+      ? Math.round(durationSecondsOverride)
+      : Math.round(durMin * 60);
 
   if (sportKey === 'running') {
     const dist = cleanPositiveNumber(finalMetrics.distanceKm);
@@ -79,6 +84,21 @@ export function buildSessionMetrics(
     if (finalMetrics.paceMin !== undefined || finalMetrics.paceSec !== undefined) {
       finalMetrics.paceSecondsPerKm =
         Number(finalMetrics.paceMin || 0) * 60 + Number(finalMetrics.paceSec || 0);
+    }
+    if (Array.isArray(finalMetrics.splits)) {
+      if (finalMetrics.splits.length === 0) {
+        finalMetrics.splits = [];
+      } else {
+        const parsedSplits = RunningSplitsArraySchema.safeParse(finalMetrics.splits);
+        if (!parsedSplits.success) {
+          const firstIssue = parsedSplits.error.issues[0];
+          return {
+            ok: false,
+            error: firstIssue?.message || 'Parciais de corrida inválidas.',
+          };
+        }
+        finalMetrics.splits = parsedSplits.data;
+      }
     }
   }
 

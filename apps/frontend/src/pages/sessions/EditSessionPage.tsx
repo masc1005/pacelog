@@ -23,11 +23,13 @@ import { useSyncQueue } from '../../pwa/hooks/useSyncQueue';
 import { CheckCircle, ChevronRight, ChevronLeft, ChevronDown, AlertTriangle, Watch } from 'lucide-react';
 import { GearPicker } from '../../components/gear/GearPicker';
 import { TechniqueSelector } from '../../components/sessions/TechniqueSelector';
+import { RunningSplitsEditor } from '../../components/sessions/RunningSplitsEditor';
 import { toLocalInputDateTime } from '../../lib/utils';
 import { RpeSelector } from '../../components/ui/RpeSelector';
 import { SPORT_META } from '../../config/sportMeta';
 import { emitBossDefeatedEvent } from '../../features/ranking/components/BossDefeatedModal';
 import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
+import { invalidateSwrByPrefix } from '../../lib/swrCache';
 
 const sportMeta = SPORT_META;
 
@@ -48,6 +50,7 @@ export const EditSessionPage: React.FC = () => {
   const [sportKey, setSportKey] = useState<SportKey>('running');
   const [startedAt, setStartedAt] = useState<string>('');
   const [durationMinutes, setDurationMinutes] = useState<number>(0);
+  const [exactDurationSeconds, setExactDurationSeconds] = useState<number | null>(null);
   const [rpe, setRpe] = useState<number>(5);
   const [notes, setNotes] = useState<string>('');
   const [shoeId, setShoeId] = useState<string | null>(null);
@@ -73,7 +76,8 @@ export const EditSessionPage: React.FC = () => {
         // Formatar startedAt para input datetime-local no fuso local (YYYY-MM-DDTHH:mm)
         setStartedAt(toLocalInputDateTime(data.startedAt));
         
-        setDurationMinutes(Math.round(data.durationSeconds / 60));
+        setDurationMinutes(Math.max(1, Math.round(data.durationSeconds / 60)));
+        setExactDurationSeconds(data.durationSeconds);
         setRpe(data.rpe);
         setNotes(data.notes || '');
         setShoeId((data as any).shoeId || null);
@@ -164,6 +168,7 @@ export const EditSessionPage: React.FC = () => {
         sportKey,
         metrics,
         durationMinutes,
+        durationSecondsOverride: exactDurationSeconds ?? undefined,
         rpe,
       });
 
@@ -174,13 +179,14 @@ export const EditSessionPage: React.FC = () => {
       }
 
       const finalMetrics = built.metrics;
+      const effectiveDurationSeconds = exactDurationSeconds ?? durationMinutes * 60;
 
       const payload = {
         sportKey,
         startedAt: new Date(startedAt).toISOString(),
-        durationSeconds: durationMinutes * 60,
+        durationSeconds: effectiveDurationSeconds,
         rpe,
-        sessionalLoad: rpe * durationMinutes,
+        sessionalLoad: Math.round((effectiveDurationSeconds / 60) * rpe),
         status: 'completed',
         metrics: finalMetrics,
         notes,
@@ -193,6 +199,8 @@ export const EditSessionPage: React.FC = () => {
           body: JSON.stringify(payload),
         });
         invalidateFrontendRankingCache();
+        invalidateSwrByPrefix('progress:');
+        invalidateSwrByPrefix('home:');
         if (updated?.bossDefeatedEvent) {
           emitBossDefeatedEvent(updated.bossDefeatedEvent);
         }
@@ -305,7 +313,10 @@ export const EditSessionPage: React.FC = () => {
                   type="number"
                   min={1}
                   value={durationMinutes}
-                  onChange={e => setDurationMinutes(Number(e.target.value))}
+                  onChange={e => {
+                    setDurationMinutes(Number(e.target.value));
+                    setExactDurationSeconds(null);
+                  }}
                 />
               </div>
             </div>
@@ -378,6 +389,30 @@ export const EditSessionPage: React.FC = () => {
                   onChange={gearId => setMetrics({...metrics, gearId, shoeId: gearId || undefined})}
                   label="Tênis Usado"
                   autoSelectDefault={false}
+                />
+
+                <RunningSplitsEditor
+                  splits={Array.isArray(metrics.splits) ? metrics.splits : []}
+                  onChange={(nextSplits) =>
+                    setMetrics((prev) => ({
+                      ...prev,
+                      splits: nextSplits,
+                    }))
+                  }
+                  sessionDistanceKm={Number(metrics.distanceKm) || 0}
+                  sessionDurationSeconds={exactDurationSeconds ?? durationMinutes * 60}
+                  onSyncTotals={(totals) => {
+                    setDurationMinutes(Math.max(1, Math.round(totals.durationSeconds / 60)));
+                    setExactDurationSeconds(totals.durationSeconds);
+                    setMetrics((prev) => ({
+                      ...prev,
+                      distanceKm: totals.distanceKm,
+                      distanceMeters: totals.distanceMeters,
+                      paceMin: totals.paceMin,
+                      paceSec: totals.paceSec,
+                      paceSecondsPerKm: totals.paceSecondsPerKm,
+                    }));
+                  }}
                 />
               </div>
             )}

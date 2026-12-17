@@ -3,9 +3,11 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { apiClient } from '../../lib/api';
+import { apiClient, ApiError } from '../../lib/api';
 import { useToast } from '../../contexts/ToastContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../hooks/useSettings';
+import { useSyncQueue } from '../../pwa/hooks/useSyncQueue';
 import {
   FITDANCE_CLASS_FORMAT_LABELS,
   FITDANCE_MASTERY_LABELS,
@@ -20,14 +22,24 @@ import { formatDuration } from '../../lib/utils';
 import { Pencil, Trash2, ArrowLeft, BookOpen } from 'lucide-react';
 import type { AIInsightDTO } from '@pacelog/shared';
 import { TelemetryInsightCard } from '../../components/ui/TelemetryInsightCard';
+import { RunningSplitsCard } from '../../components/sessions/RunningSplitsCard';
+import {
+  EditRunningSplitsSheet,
+  type SaveRunningSplitsPayload,
+} from '../../components/sessions/EditRunningSplitsSheet';
 import { SPORT_META } from '../../config/sportMeta';
+import { emitBossDefeatedEvent } from '../../features/ranking/components/BossDefeatedModal';
+import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
+import { invalidateSwrByPrefix } from '../../lib/swrCache';
 
 const sportMeta = SPORT_META;
 
 export const SessionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { success, error: toastError } = useToast();
+  const { success, error: toastError, addToast } = useToast();
+  const { user } = useAuth();
+  const { enqueue } = useSyncQueue();
   const { formatDistance, formatSpeed, formatWeight, formatTime } = useSettings();
   const [session, setSession] = useState<SessionDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,6 +48,10 @@ export const SessionDetailPage: React.FC = () => {
   
   const [insight, setInsight] = useState<AIInsightDTO | null>(null);
   const [isGeneratingInsight, setIsGeneratingInsight] = useState(false);
+  const [isInsightStale, setIsInsightStale] = useState(false);
+
+  const [isEditingSplits, setIsEditingSplits] = useState(false);
+  const [isSavingSplits, setIsSavingSplits] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -91,11 +107,102 @@ export const SessionDetailPage: React.FC = () => {
         console.info(`[Gemini AI] Session Insight generated — model executed: ${data.modelUsed ?? 'unknown'}`);
       }
       setInsight(data);
+      setIsInsightStale(false);
       success('Análise gerada com sucesso!');
     } catch {
       toastError('Erro ao gerar análise da IA.');
     } finally {
       setIsGeneratingInsight(false);
+    }
+  };
+
+  const handleSaveRunningSplits = async (payload: SaveRunningSplitsPayload) => {
+    if (!id || !session) return;
+    setIsSavingSplits(true);
+
+    const nextDurationSeconds =
+      payload.syncedTotals?.durationSeconds ?? session.durationSeconds;
+    const nextMetrics: Record<string, any> = {
+      ...(session.metrics || {}),
+      splits: payload.splits,
+      ...(payload.syncedTotals
+        ? {
+            distanceKm: payload.syncedTotals.distanceKm,
+            distanceMeters: payload.syncedTotals.distanceMeters,
+            durationSeconds: payload.syncedTotals.durationSeconds,
+            paceSecondsPerKm: payload.syncedTotals.paceSecondsPerKm,
+            paceMin: payload.syncedTotals.paceMin,
+            paceSec: payload.syncedTotals.paceSec,
+          }
+        : {}),
+    };
+
+    const updatePayload = {
+      durationSeconds: nextDurationSeconds,
+      metrics: nextMetrics,
+    };
+
+    try {
+      const updated = await apiClient<any>(`/api/sessions/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatePayload),
+      });
+      invalidateFrontendRankingCache();
+      invalidateSwrByPrefix('progress:');
+      invalidateSwrByPrefix('home:');
+      if (updated?.bossDefeatedEvent) {
+        emitBossDefeatedEvent(updated.bossDefeatedEvent);
+      }
+
+      setSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...updated,
+              durationSeconds: updated?.durationSeconds ?? nextDurationSeconds,
+              metrics: updated?.metrics ?? nextMetrics,
+            }
+          : prev
+      );
+      if (insight) {
+        setIsInsightStale(true);
+      }
+      setIsEditingSplits(false);
+      success('Parciais da corrida atualizadas!');
+    } catch (err: any) {
+      const isNetworkError = err instanceof ApiError && err.status === 0;
+      if (isNetworkError && user) {
+        await enqueue('update_session', updatePayload as Record<string, unknown>, {
+          clientUuid: session.clientUuid || id,
+          entityTable: 'sessions',
+          apiEndpoint: `/api/sessions/${id}`,
+          method: 'PUT',
+        });
+        const cleanedOptimisticMetrics = { ...nextMetrics };
+        if (payload.splits.length === 0) {
+          delete cleanedOptimisticMetrics.splits;
+        }
+        setSession((prev) =>
+          prev
+            ? {
+                ...prev,
+                durationSeconds: nextDurationSeconds,
+                sessionalLoad: Math.round((nextDurationSeconds / 60) * prev.rpe),
+                metrics: cleanedOptimisticMetrics,
+                updatedAt: new Date().toISOString(),
+              }
+            : prev
+        );
+        if (insight) {
+          setIsInsightStale(true);
+        }
+        setIsEditingSplits(false);
+        addToast('Parciais salvas offline. Serão sincronizadas quando a conexão voltar.', 'info');
+      } else {
+        toastError('Erro ao salvar parciais da corrida.');
+      }
+    } finally {
+      setIsSavingSplits(false);
     }
   };
 
@@ -198,6 +305,19 @@ export const SessionDetailPage: React.FC = () => {
         modelUsed={insight?.modelUsed}
         defaultExpanded
         isRegenerating={isGeneratingInsight}
+        staleWarning={
+          isInsightStale ||
+          Boolean(
+            insight &&
+              session.updatedAt &&
+              insight.updatedAt &&
+              new Date(session.updatedAt).getTime() -
+                new Date(insight.updatedAt).getTime() >
+                2000
+          )
+            ? 'Dados alterados após esta análise — toque em ↻ para atualizar o laudo.'
+            : null
+        }
         onRegenerate={() => void handleGenerateInsight(Boolean(insight))}
         actionTitle="Próxima Sessão"
         emptyMessage="Gere uma comparação técnica com a sessão anterior."
@@ -656,6 +776,29 @@ export const SessionDetailPage: React.FC = () => {
             })()}
           </div>
         </Card>
+      )}
+
+      {/* Parciais da Corrida (Telemetria Tática + Edição Rápida via AppBottomSheet) */}
+      {session.sportKey === 'running' && (
+        <>
+          <RunningSplitsCard
+            splits={session.metrics?.splits}
+            sessionDistanceMeters={
+              session.metrics?.distanceMeters ?? Math.round(runningDistKm * 1000)
+            }
+            sessionDurationSeconds={session.durationSeconds}
+            onEdit={() => setIsEditingSplits(true)}
+          />
+          <EditRunningSplitsSheet
+            isOpen={isEditingSplits}
+            initialSplits={session.metrics?.splits}
+            sessionDistanceKm={runningDistKm}
+            sessionDurationSeconds={session.durationSeconds}
+            isSaving={isSavingSplits}
+            onClose={() => setIsEditingSplits(false)}
+            onSave={handleSaveRunningSplits}
+          />
+        </>
       )}
 
       {/* Notes */}
