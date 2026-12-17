@@ -128,7 +128,7 @@ export const RunningSplitsCard: React.FC<RunningSplitsCardProps> = ({
   return (
     <section
       aria-label="Parciais da Corrida"
-      className="rounded-2xl border border-white/[0.06] bg-[#0E1520] p-5 flex flex-col gap-4"
+      className="rounded-2xl border border-white/[0.06] bg-[#0E1520] p-4 sm:p-5 flex flex-col gap-4 overflow-hidden"
     >
       {/* Cabeçalho */}
       <header className="flex items-center justify-between gap-3">
@@ -215,10 +215,10 @@ export const RunningSplitsCard: React.FC<RunningSplitsCardProps> = ({
       {/* Tabela com Barras Proporcionais de Pace */}
       <div className="flex flex-col gap-1.5">
         <div
-          className={`grid items-center gap-2.5 px-2 pb-1 border-b border-white/[0.06] font-mono text-[9px] uppercase tracking-wider text-[#64748B] ${
+          className={`grid items-center gap-2 sm:gap-2.5 px-2 pb-1 border-b border-white/[0.06] font-mono text-[9px] uppercase tracking-wider text-[#64748B] ${
             hasHeartRateColumn
-              ? 'grid-cols-[5.75rem_4.5rem_1fr_3.25rem]'
-              : 'grid-cols-[5.75rem_4.5rem_1fr]'
+              ? 'grid-cols-[minmax(3.5rem,auto)_4.25rem_minmax(3.5rem,1fr)_2.5rem]'
+              : 'grid-cols-[minmax(3.5rem,auto)_4.25rem_minmax(4rem,1fr)]'
           }`}
         >
           <span>KM</span>
@@ -273,10 +273,10 @@ export const RunningSplitsCard: React.FC<RunningSplitsCardProps> = ({
               className="rounded-lg px-2 py-1.5 hover:bg-[#151E2C]/60 transition-colors flex flex-col gap-1"
             >
               <div
-                className={`grid items-center gap-2.5 font-mono tabular-nums ${
+                className={`grid items-center gap-2 sm:gap-2.5 font-mono tabular-nums ${
                   hasHeartRateColumn
-                    ? 'grid-cols-[5.75rem_4.5rem_1fr_3.25rem]'
-                    : 'grid-cols-[5.75rem_4.5rem_1fr]'
+                    ? 'grid-cols-[minmax(3.5rem,auto)_4.25rem_minmax(3.5rem,1fr)_2.5rem]'
+                    : 'grid-cols-[minmax(3.5rem,auto)_4.25rem_minmax(4rem,1fr)]'
                 }`}
               >
                 {/* Coluna KM + micro-tags de distância fracionada/tiro */}

@@ -653,8 +653,8 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
               ))}
             </div>
 
-            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
-              <label className="flex flex-col gap-1">
+            <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+              <label className="flex flex-col gap-1 min-w-0">
                 <span className="font-mono text-[9px] uppercase text-[#94A3B8]">
                   Distância (m)
                 </span>
@@ -666,17 +666,17 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
                   onChange={(e) =>
                     setCustomDistanceText(e.target.value.replace(/\D/g, '').slice(0, 5))
                   }
-                  className="w-full rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2.5 py-1.5 font-mono text-xs tabular-nums text-[#F1F5F9] outline-none"
+                  className="w-full min-w-0 rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2.5 py-1.5 font-mono text-xs tabular-nums text-[#F1F5F9] outline-none"
                 />
               </label>
 
-              <label className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 min-w-0">
                 <span className="font-mono text-[9px] uppercase text-[#94A3B8]">Tipo</span>
                 <select
                   aria-label="Tipo da parcial personalizada"
                   value={customSplitType}
                   onChange={(e) => setCustomSplitType(e.target.value as RunningSplitType)}
-                  className="w-full rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2 py-1.5 font-mono text-xs text-[#F1F5F9] outline-none"
+                  className="w-full min-w-0 rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2 py-1.5 font-mono text-xs text-[#F1F5F9] outline-none"
                 >
                   <option value="normal">Normal (KM)</option>
                   <option value="interval">Tiro</option>
@@ -689,7 +689,7 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
               <button
                 type="button"
                 onClick={handleAddCustomSplit}
-                className="px-3 py-1.5 rounded-lg bg-[#C8FF47] text-[#070B11] font-mono text-xs font-bold cursor-pointer"
+                className="col-span-2 sm:col-span-1 px-3 py-2 sm:py-1.5 rounded-lg bg-[#C8FF47] text-[#070B11] font-mono text-xs font-bold cursor-pointer"
               >
                 Adicionar
               </button>
@@ -724,16 +724,16 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
             return (
               <div
                 key={row.uid}
-                className={`rounded-xl p-2.5 border flex flex-col gap-2 transition-colors ${
+                className={`rounded-xl p-2.5 border flex flex-col gap-2 min-w-0 overflow-hidden transition-colors ${
                   !isDistValid || !isDurValid
                     ? 'bg-[#151E2C]/90 border-[#FF6B4A]/45'
                     : 'bg-[#151E2C]/80 border-white/[0.06]'
                 }`}
               >
-                <div className="grid grid-cols-[auto_4.75rem_5.25rem_1fr_auto] gap-1.5 sm:gap-2 items-center">
-                  {/* Ordem + Tipo clicável */}
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-5 font-mono text-[11px] font-bold tabular-nums text-[#94A3B8]">
+                {/* Faixa 1: Índice + Tipo + Pace ao vivo à esquerda | Ações à direita (nunca estoura no iOS) */}
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-[11px] font-bold tabular-nums text-[#94A3B8] shrink-0">
                       #{index + 1}
                     </span>
                     <button
@@ -741,71 +741,38 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
                       onClick={() => handleCycleSplitType(row.uid)}
                       title="Toque para alternar tipo (KM → AQUEC → TIRO → RECUP → DESAQ)"
                       aria-label={`Tipo da parcial ${index + 1}: ${RUNNING_SPLIT_TYPE_SHORT_LABELS[row.splitType]}`}
-                      className={`px-1.5 py-0.5 rounded border font-mono text-[9px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${SPLIT_TYPE_BADGE_STYLES[row.splitType]}`}
+                      className={`px-1.5 py-0.5 rounded border font-mono text-[9px] font-bold uppercase tracking-wider shrink-0 cursor-pointer transition-colors ${SPLIT_TYPE_BADGE_STYLES[row.splitType]}`}
                     >
                       {RUNNING_SPLIT_TYPE_SHORT_LABELS[row.splitType]}
                     </button>
-                  </div>
-
-                  {/* Distância (m) */}
-                  <div className="relative flex items-center">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      aria-label={`Distância em metros da parcial ${index + 1}`}
-                      value={row.distanceText}
-                      onChange={(e) => handleDistanceChange(row.uid, e.target.value)}
-                      onBlur={() => handleDistanceBlur(row.uid)}
-                      className="w-full rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] pl-2 pr-5 py-1.5 font-mono text-xs tabular-nums text-[#F1F5F9] outline-none"
-                    />
-                    <span className="absolute right-1.5 pointer-events-none font-mono text-[9px] text-[#64748B]">
-                      m
-                    </span>
-                  </div>
-
-                  {/* Tempo com máscara inteligente mm:ss */}
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="5:00"
-                    aria-label={`Tempo da parcial ${index + 1}`}
-                    value={row.timeText}
-                    onChange={(e) => handleTimeChange(row.uid, e.target.value)}
-                    onBlur={() => handleTimeBlur(row.uid)}
-                    className="w-full rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2 py-1.5 font-mono text-xs font-bold tabular-nums text-center text-[#F1F5F9] outline-none"
-                  />
-
-                  {/* Pace derivado ao vivo */}
-                  <div className="flex flex-col min-w-0 pl-1">
                     <span className="font-mono text-xs font-bold tabular-nums text-[#5CA9E6] truncate">
                       {rowPace > 0 ? formatSplitPace(rowPace) : '--:--/km'}
                     </span>
                     {isDistValid && distNum < 300 && (
-                      <span className="font-mono text-[9px] text-[#94A3B8] truncate">
-                        curta (&lt;300m)
+                      <span className="font-mono text-[9px] text-[#64748B] shrink-0">
+                        &lt;300m
                       </span>
                     )}
                   </div>
 
-                  {/* Ações: +FC/Elev, Subir/Descer, Excluir */}
-                  <div className="flex items-center gap-0.5">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => handleToggleExtras(row.uid)}
                       aria-expanded={row.showExtras}
                       title="Adicionar FC, altimetria ou nota"
-                      className={`px-1.5 py-1 rounded font-mono text-[9px] font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1 px-1.5 py-1 rounded font-mono text-[9px] font-semibold transition-colors cursor-pointer ${
                         row.showExtras || hasExtraData
                           ? 'bg-[#5CA9E6]/15 text-[#5CA9E6]'
                           : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#0E1520]'
                       }`}
                     >
-                      <span className="hidden sm:inline">+FC/Elev</span>
-                      <Heart className="h-3 w-3 sm:hidden" />
+                      <Heart className="h-3 w-3 shrink-0" />
+                      <span>FC/Elev</span>
                     </button>
 
                     {rows.length > 1 && (
-                      <div className="hidden sm:flex items-center">
+                      <div className="flex items-center">
                         <button
                           type="button"
                           disabled={index === 0}
@@ -838,10 +805,41 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
                   </div>
                 </div>
 
+                {/* Faixa 2: Distância (m) e Tempo (mm:ss) em 2 colunas amplas compatíveis com fonte 16px do iOS */}
+                <div className="grid grid-cols-2 gap-2 min-w-0">
+                  <div className="relative flex items-center min-w-0">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label={`Distância em metros da parcial ${index + 1}`}
+                      value={row.distanceText}
+                      onChange={(e) => handleDistanceChange(row.uid, e.target.value)}
+                      onBlur={() => handleDistanceBlur(row.uid)}
+                      className="w-full min-w-0 rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] pl-2.5 pr-6 py-1.5 font-mono text-xs tabular-nums text-[#F1F5F9] outline-none"
+                    />
+                    <span className="absolute right-2 pointer-events-none font-mono text-[10px] text-[#64748B]">
+                      m
+                    </span>
+                  </div>
+
+                  <div className="relative flex items-center min-w-0">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="5:00"
+                      aria-label={`Tempo da parcial ${index + 1}`}
+                      value={row.timeText}
+                      onChange={(e) => handleTimeChange(row.uid, e.target.value)}
+                      onBlur={() => handleTimeBlur(row.uid)}
+                      className="w-full min-w-0 rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2.5 py-1.5 font-mono text-xs font-bold tabular-nums text-center text-[#F1F5F9] outline-none"
+                    />
+                  </div>
+                </div>
+
                 {/* Campos extras discretos: FC, Altimetria e Nota */}
                 {row.showExtras && (
-                  <div className="grid grid-cols-2 sm:grid-cols-[6.5rem_7.5rem_1fr] gap-2 pt-1.5 border-t border-white/[0.06]">
-                    <label className="flex flex-col gap-0.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-[6.5rem_8rem_1fr] gap-2 pt-1.5 border-t border-white/[0.06] min-w-0">
+                    <label className="flex flex-col gap-0.5 min-w-0">
                       <span className="font-mono text-[9px] uppercase text-[#94A3B8]">
                         FC (60–230)
                       </span>
@@ -852,21 +850,21 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
                         aria-label={`FC média da parcial ${index + 1}`}
                         value={row.hrText}
                         onChange={(e) => handleExtraChange(row.uid, 'hrText', e.target.value)}
-                        className="w-full rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2 py-1 font-mono text-xs tabular-nums text-[#F1F5F9] outline-none"
+                        className="w-full min-w-0 rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2 py-1 font-mono text-xs tabular-nums text-[#F1F5F9] outline-none"
                       />
                     </label>
 
-                    <div className="flex flex-col gap-0.5">
+                    <div className="flex flex-col gap-0.5 min-w-0">
                       <span className="font-mono text-[9px] uppercase text-[#94A3B8]">
                         Elev (m)
                       </span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 min-w-0">
                         <button
                           type="button"
                           onClick={() => handleToggleElevSign(row.uid)}
                           title="Alternar subida (+) ou descida (-)"
                           aria-label={`Alternar sinal de altimetria da parcial ${index + 1}`}
-                          className="px-1.5 py-1 rounded bg-[#0E1520] border border-white/[0.08] font-mono text-[10px] font-bold text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
+                          className="px-1.5 py-1 rounded bg-[#0E1520] border border-white/[0.08] font-mono text-[10px] font-bold text-[#94A3B8] hover:text-[#F1F5F9] shrink-0 cursor-pointer"
                         >
                           ±
                         </button>
@@ -879,12 +877,12 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
                           onChange={(e) =>
                             handleExtraChange(row.uid, 'elevText', e.target.value)
                           }
-                          className="w-full rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2 py-1 font-mono text-xs tabular-nums text-[#F1F5F9] outline-none"
+                          className="w-full min-w-0 flex-1 rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2 py-1 font-mono text-xs tabular-nums text-[#F1F5F9] outline-none"
                         />
                       </div>
                     </div>
 
-                    <label className="flex flex-col gap-0.5 col-span-2 sm:col-span-1">
+                    <label className="flex flex-col gap-0.5 col-span-2 sm:col-span-1 min-w-0">
                       <span className="font-mono text-[9px] uppercase text-[#94A3B8]">
                         Nota curta (até 80 chars)
                       </span>
@@ -897,7 +895,7 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
                         onChange={(e) =>
                           handleExtraChange(row.uid, 'notesText', e.target.value)
                         }
-                        className="w-full rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2.5 py-1 font-sans text-xs text-[#F1F5F9] outline-none"
+                        className="w-full min-w-0 rounded-lg bg-[#0E1520] border border-white/[0.08] focus:border-[#C8FF47] px-2.5 py-1 font-sans text-xs text-[#F1F5F9] outline-none"
                       />
                     </label>
                   </div>
@@ -1012,7 +1010,7 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
       </button>
 
       {expanded && (
-        <div className="p-4 pt-3 border-t border-white/[0.06]">{editorBody}</div>
+        <div className="p-3 sm:p-4 pt-3 border-t border-white/[0.06]">{editorBody}</div>
       )}
     </div>
   );
