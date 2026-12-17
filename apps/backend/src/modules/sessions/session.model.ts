@@ -4,6 +4,7 @@ import {
   SESSION_STATUSES,
   type SportKey,
   type SessionStatus,
+  type RunningSplit,
 } from '@pacelog/shared';
 
 export interface ISessionLoad {
@@ -24,7 +25,9 @@ export interface ISessionDocument extends Document {
   sessionalLoad: number;   // LEGADO — mantido para retrocompatibilidade. Mesmo valor de load.srpe.
   load?: ISessionLoad;     // OFICIAL — campo estruturado. Use este em novos endpoints.
   status: SessionStatus;
-  metrics: Record<string, any>;
+  metrics: Record<string, any> & {
+    splits?: RunningSplit[];
+  };
   notes?: string;
   createdAt: Date;
   updatedAt: Date;

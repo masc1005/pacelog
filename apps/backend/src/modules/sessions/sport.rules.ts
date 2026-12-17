@@ -2,6 +2,7 @@ import {
   calculateKcalPerMinute,
   calculateAvgMinutesPerSong,
   calculateFitDanceIntensityIndex,
+  normalizeRunningSplits,
   type SportKey,
   type RunningMetrics,
   type LegacyStrengthMetrics,
@@ -55,18 +56,28 @@ export function enrichRunningMetrics(metrics: RunningMetrics, durationSeconds?: 
   const duration = durationSeconds || metrics.durationSeconds || 0;
   const distanceMeters =
     metrics.distanceMeters && metrics.distanceMeters > 0
-      ? Number(metrics.distanceMeters)
+      ? Math.round(Number(metrics.distanceMeters))
       : (metrics as any).distanceKm
         ? Math.round(Number((metrics as any).distanceKm) * 1000)
         : 0;
 
   const paceSecondsPerKm =
     metrics.paceSecondsPerKm && metrics.paceSecondsPerKm > 0
-      ? metrics.paceSecondsPerKm
+      ? Math.round(Number(metrics.paceSecondsPerKm))
       : calculateRunningPace(distanceMeters, duration);
 
+  const restMetrics = { ...metrics };
+  if (Array.isArray(metrics.splits)) {
+    const normalizedSplits = normalizeRunningSplits(metrics.splits);
+    if (normalizedSplits.length > 0) {
+      restMetrics.splits = normalizedSplits;
+    } else {
+      delete restMetrics.splits;
+    }
+  }
+
   return {
-    ...metrics,
+    ...restMetrics,
     distanceMeters,
     durationSeconds: duration || metrics.durationSeconds,
     paceSecondsPerKm,

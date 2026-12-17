@@ -17,11 +17,15 @@ import { progressService } from '../progress/progress.service.js';
 import { gearService } from '../gear/gear.service.js';
 import { calculateActiveStreak } from '../progress/streak.service.js';
 import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
-import { getGearImpact } from '@pacelog/shared';
+import { getGearImpact, RunningSplitsArraySchema } from '@pacelog/shared';
 import type { SessionSummaryDTO, SportKey, SportSummaryStats } from '@pacelog/shared';
 import { UserSportModel } from '../settings/userSport.model.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
 import { cache } from '../../config/cache.js';
+import {
+  invalidateUserProgressCache,
+  invalidateUserGoalsCache,
+} from '../progress/progress.cache.js';
 import type { ISessionDocument } from './session.model.js';
 
 export class SessionService {
@@ -166,10 +170,21 @@ export class SessionService {
   }
 
   private async invalidateUserCache(userId: string): Promise<void> {
-    await invalidateUserRankingCache(userId);
+    await Promise.all([
+      invalidateUserRankingCache(userId),
+      invalidateUserProgressCache(userId),
+      invalidateUserGoalsCache(userId),
+    ]);
     try {
-      const keys = await cache.keys(`*${userId}*`);
-      await Promise.all(keys.map((k) => cache.del(k)));
+      const patterns = [
+        `*${userId}*`,
+        `user:${userId}:progress*`,
+        `user:${userId}:insights*`,
+        `user:${userId}:ranking*`,
+      ];
+      const keyGroups = await Promise.all(patterns.map((pattern) => cache.keys(pattern)));
+      const uniqueKeys = Array.from(new Set(keyGroups.flat()));
+      await Promise.all(uniqueKeys.map((k) => cache.del(k)));
     } catch {
       // Silencioso se o cache não estiver disponível
     }
@@ -274,19 +289,34 @@ export class SessionService {
       }
     }
 
+    // Valida parciais de corrida (splits) quando enviadas em atualização de sessão
+    if (
+      existingSession.sportKey === 'running' &&
+      input.metrics &&
+      'splits' in input.metrics &&
+      input.metrics.splits !== undefined &&
+      input.metrics.splits !== null
+    ) {
+      const parsedSplits = RunningSplitsArraySchema.safeParse(input.metrics.splits);
+      if (!parsedSplits.success) {
+        throw new HttpError(400, 'VALIDATION_ERROR', parsedSplits.error.flatten());
+      }
+    }
+
     if (input.startedAt) existingSession.startedAt = input.startedAt;
     if (input.endedAt !== undefined) existingSession.endedAt = input.endedAt;
     if (input.durationSeconds) existingSession.durationSeconds = input.durationSeconds;
     if (input.rpe) existingSession.rpe = input.rpe;
     if (input.notes !== undefined) existingSession.notes = input.notes;
 
-    if (input.metrics || existingSession.sportKey === 'fitdance') {
+    if (input.metrics || existingSession.sportKey === 'fitdance' || existingSession.sportKey === 'running') {
       existingSession.metrics = enrichSportMetrics(
         existingSession.sportKey,
         { ...existingSession.metrics, ...(input.metrics ?? {}) },
         existingSession.durationSeconds,
         existingSession.rpe
       );
+      existingSession.markModified('metrics');
     }
 
     // Recalcular carga via helper unificado

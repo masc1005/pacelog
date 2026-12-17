@@ -73,6 +73,12 @@ import { FitDanceMetrics } from './fitdance/fitdance.types.js';
 // Tênis / Shoes Tracker
 export * from './gear/index.js';
 
+// Parciais de Corrida (Running Splits Telemetry)
+export * from './running/running-splits.types.js';
+export * from './running/running-splits.schemas.js';
+export * from './running/running-splits.metrics.js';
+import type { RunningSplit } from './running/running-splits.types.js';
+
 export const SPORT_KEYS = [
   'running',
   'football',
@@ -100,6 +106,7 @@ export interface BaseEntity {
 // MÉTRICAS ESPECIALIZADAS POR MODALIDADE
 // ==========================================
 
+/** @deprecated Use RunningSplit from running/running-splits.types instead */
 export interface SplitMarker {
   km: number;
   splitTimeSeconds: number;
@@ -118,7 +125,7 @@ export interface RunningMetrics {
   avgHeartRate?: number;
   maxHeartRate?: number;
   cadenceAvg?: number;
-  splits?: SplitMarker[];
+  splits?: RunningSplit[];
   /** @deprecated Use gearId. Mantido para sessões antigas. */
   shoeId?: string;
   /** Equipamento vinculado (tênis). null = nenhum. */
