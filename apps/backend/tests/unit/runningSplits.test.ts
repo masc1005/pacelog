@@ -382,5 +382,86 @@ describe('Parciais de Corrida por Sessão (Running Splits Telemetry)', () => {
       expect(parsed.highlights[0].detail).toContain('Negative Split');
       expect(calculateSplitPaceSecondsPerKm(1000, 288)).toBe(288);
     });
+
+    it('envia runningSplitsTelemetry formatado em mm:ss/km, terço final, drift de FC e regras de revisão ao prompt do Gemini', async () => {
+      const service = new InsightService();
+      let capturedPrompt = '';
+      Object.assign(service, {
+        ai: {
+          models: {
+            generateContent: async (args: any) => {
+              capturedPrompt = String(args.contents);
+              return {
+                text: JSON.stringify({
+                  headline: 'Saída forte e perda no terço final',
+                  verdictTag: 'tecnica',
+                  executiveSummary:
+                    'A corrida iniciou a 4:32/km nos dois primeiros kms e desacelerou para 5:30/km no terço final (+43s/km na 2ª metade).',
+                  highlights: [
+                    {
+                      label: 'Estratégia de ritmo',
+                      status: 'down',
+                      detail:
+                        'Positive Split (4:35/km → 5:18/km), com subida de +22m no Km 4 e oscilação ±24s/km.',
+                    },
+                    {
+                      label: 'Duração',
+                      status: 'stable',
+                      detail: '25 min nesta sessão.',
+                    },
+                  ],
+                  physiologyAndRecovery: [
+                    'Drift cardíaco de +16 bpm entre o Km 1 e o Km 5 com RPE 8/10.',
+                    'Sem lesões ativas registradas.',
+                  ],
+                  actions: [
+                    'Inicie os primeiros 2 km entre 4:55/km e 5:00/km para fechar o terço final abaixo de 4:50/km.',
+                    'Mantenha esforço constante nas subidas em vez de forçar o pace.',
+                  ],
+                }),
+              };
+            },
+          },
+        },
+      });
+
+      const generateSessionInsight = (service as any).generateSessionInsightFromGemini.bind(
+        service
+      );
+
+      const sessionWithFadeAndHill = {
+        sportKey: 'running',
+        startedAt: new Date('2026-12-16T07:00:00Z'),
+        durationSeconds: 1490,
+        rpe: 8,
+        sessionalLoad: 199,
+        metrics: {
+          distanceMeters: 5000,
+          paceSecondsPerKm: 298,
+          splits: [
+            { order: 1, distanceMeters: 1000, durationSeconds: 270, paceSecondsPerKm: 270, avgHeartRate: 162 },
+            { order: 2, distanceMeters: 1000, durationSeconds: 275, paceSecondsPerKm: 275, avgHeartRate: 168 },
+            { order: 3, distanceMeters: 1000, durationSeconds: 295, paceSecondsPerKm: 295, avgHeartRate: 173 },
+            { order: 4, distanceMeters: 1000, durationSeconds: 320, paceSecondsPerKm: 320, avgHeartRate: 176, elevationGainM: 22, notes: 'Subida longa' },
+            { order: 5, distanceMeters: 1000, durationSeconds: 330, paceSecondsPerKm: 330, avgHeartRate: 178 },
+          ],
+        },
+      };
+
+      const res = await generateSessionInsight(sessionWithFadeAndHill, null, {
+        fatigueMap: { regions: [] },
+        activeInjuries: [],
+        upcomingWorkouts: [],
+      });
+
+      expect(capturedPrompt).toContain('REVISÃO OBRIGATÓRIA DE PARCIAIS DA CORRIDA');
+      expect(capturedPrompt).toContain('"splitStrategy":"positive_split"');
+      expect(capturedPrompt).toContain('"initialTwoThirdsPace":"4:40/km"');
+      expect(capturedPrompt).toContain('"finalThirdPace":"5:25/km"');
+      expect(capturedPrompt).toContain('"heartRateDriftBpm":16');
+      expect(capturedPrompt).toContain('"elevationGainM":22');
+      expect(capturedPrompt).toContain('"pace":"4:30/km"');
+      expect(JSON.parse(res.content).headline).toBe('Saída forte e perda no terço final');
+    });
   });
 });
