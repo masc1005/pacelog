@@ -184,6 +184,13 @@ function getSessionMetricForCondition(
   };
 }
 
+function toPlainObject<T>(value: T): T {
+  if (value && typeof (value as any).toObject === 'function') {
+    return (value as any).toObject({ depopulate: true, virtuals: false }) as T;
+  }
+  return value;
+}
+
 /**
  * Avaliador puro de dano no HP do Boss com base nas sessões concluídas após `spawnedAt`.
  * Sessões da modalidade correta que não cumprem critérios secundários (ex.: `minRpe` ou `minDistanceKm`)
@@ -216,7 +223,8 @@ export function evaluateBossConditionsAgainstSessions(params: {
 
   const decisiveIds = new Set<string>();
 
-  const evaluatedConditions: BossConditionDTO[] = conditions.map((cond) => {
+  const evaluatedConditions: BossConditionDTO[] = conditions.map((rawCond) => {
+    const cond = toPlainObject(rawCond);
     const candidatePool =
       cond.mode === 'accumulated' || cond.mode === 'sessions_count'
         ? windowedSessions
@@ -526,24 +534,31 @@ function toStoredActiveBoss(generated: GeneratedBossSpec, spawnedAt: Date): ISto
   };
 }
 
-function normalizeDefeatedSummary(b: DefeatedBossSummaryDTO): DefeatedBossSummaryDTO {
+export function normalizeDefeatedSummary(
+  raw: DefeatedBossSummaryDTO
+): DefeatedBossSummaryDTO {
+  const b = toPlainObject(raw);
   const sourceTier = getRankingTierByLevel(Math.max(1, b.lockedLevel));
   return {
     ...b,
+    drawnSports: [...(b.drawnSports ?? [])],
+    drawnSportNames: [...(b.drawnSportNames ?? [])],
+    decisiveSessionIds: [...(b.decisiveSessionIds ?? [])],
     sourceTierLevel: b.sourceTierLevel ?? b.lockedLevel,
     sourceTierTitle: b.sourceTierTitle ?? sourceTier.title,
     sourceUniverse: b.sourceUniverse ?? b.universe ?? sourceTier.universe,
   };
 }
 
-function toActiveBossDTO(params: {
+export function toActiveBossDTO(params: {
   stored: IStoredActiveBoss;
   bankedXp: number;
   activeSportKeys: readonly string[];
   injuries: readonly BossInjuryContextItem[];
   lastRerolledAt: Date | null;
 }): ActiveBossGateDTO {
-  const { stored, bankedXp, activeSportKeys, injuries, lastRerolledAt } = params;
+  const { bankedXp, activeSportKeys, injuries, lastRerolledAt } = params;
+  const stored = toPlainObject(params.stored);
   const rerollInfo = resolveRerollEligibility({
     drawnSports: stored.drawnSports,
     activeSportKeys,
@@ -551,6 +566,13 @@ function toActiveBossDTO(params: {
     lastRerolledAt,
   });
   const sourceTier = getRankingTierByLevel(Math.max(1, stored.lockedLevel));
+  const spawnedAtDate =
+    stored.spawnedAt instanceof Date ? stored.spawnedAt : new Date(stored.spawnedAt);
+  const expiresAtDate = stored.expiresAt
+    ? stored.expiresAt instanceof Date
+      ? stored.expiresAt
+      : new Date(stored.expiresAt)
+    : null;
 
   return {
     id: stored.id,
@@ -569,20 +591,20 @@ function toActiveBossDTO(params: {
     isEraMilestone: stored.isEraMilestone,
     bossName: stored.bossName,
     bossTitle: stored.bossTitle,
-    drawnSports: stored.drawnSports,
-    drawnSportNames: stored.drawnSportNames,
+    drawnSports: [...(stored.drawnSports ?? [])],
+    drawnSportNames: [...(stored.drawnSportNames ?? [])],
     lore: stored.lore,
     tacticalTip: stored.tacticalTip,
     hpRemainingPercent: stored.hpRemainingPercent,
     bankedXp,
     gateMinPoints: stored.gateMinPoints,
     windowDays: stored.windowDays,
-    spawnedAt: stored.spawnedAt.toISOString(),
-    expiresAt: stored.expiresAt ? stored.expiresAt.toISOString() : null,
+    spawnedAt: spawnedAtDate.toISOString(),
+    expiresAt: expiresAtDate ? expiresAtDate.toISOString() : null,
     canReroll: rerollInfo.canReroll,
     rerollReason: rerollInfo.rerollReason,
     nextRerollAvailableAt: rerollInfo.nextRerollAvailableAt,
-    conditions: stored.conditions,
+    conditions: (stored.conditions ?? []).map((c) => toPlainObject(c)),
   };
 }
 
@@ -842,7 +864,10 @@ export class BossGateService {
           defeatedAt: defeatedAtIso,
         };
 
-        doc.defeatedBosses = [summaryItem, ...(doc.defeatedBosses ?? [])];
+        doc.defeatedBosses = [
+          summaryItem,
+          ...(doc.defeatedBosses ?? []).map((b) => toPlainObject(b)),
+        ];
         doc.lastDrawnSports = defeatedBoss.drawnSports;
         doc.activeBoss = null;
         if (hasReachedXpGate) {

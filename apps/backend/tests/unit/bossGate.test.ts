@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GoogleGenAI } from '@google/genai';
 import {
+  ActiveBossGateSchema,
+  DefeatedBossSummarySchema,
   RANKING_TIERS,
   SINGLE_SESSION_OVERLOAD_CAP,
   getRankingTierByLevel,
   resolveBossDifficultyProfile,
   type BossConditionDTO,
 } from '@pacelog/shared';
+import { BossGateProgressModel } from '../../src/modules/ranking/boss-gate.model.js';
 import {
   BossAISpawnUnavailableError,
   buildModerateInjuryTacticalNote,
@@ -19,7 +22,9 @@ import {
 } from '../../src/modules/ranking/boss-gate.generator.js';
 import {
   evaluateBossConditionsAgainstSessions,
+  normalizeDefeatedSummary,
   resolveRerollEligibility,
+  toActiveBossDTO,
 } from '../../src/modules/ranking/boss-gate.service.js';
 
 const NOW = new Date('2026-12-08T18:00:00.000Z');
@@ -439,5 +444,115 @@ describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano n
     });
     expect(injuryFreeRes.canReroll).toBe(true);
     expect(injuryFreeRes.rerollReason).toBe('injury_conflict');
+  });
+
+  it('serializa subdocumentos Mongoose reais de defeatedBosses e activeBoss sem perder campos no spread (regressão Nv. 10 -> 11)', () => {
+    const doc = new BossGateProgressModel({
+      userId: '6af139df2816e827d3368f86',
+      highestUnlockedLevel: 11,
+      defeatedBosses: [
+        {
+          id: 'boss-lvl10-11',
+          sourceTierLevel: 10,
+          sourceTierTitle: 'Caçador Mizunoto',
+          sourceUniverse: 'demon_slayer',
+          lockedLevel: 10,
+          targetLevel: 11,
+          targetTierTitle: 'Aspirante do Santuário',
+          universe: 'saint_seiya',
+          bossName: 'Guardião da Seleção Final',
+          bossTitle: 'Sentinela da Era 1',
+          difficultyTier: 'dificil',
+          difficultyBadge: 'Guardião de Era',
+          isEraMilestone: true,
+          drawnSports: ['running'],
+          drawnSportNames: ['Corrida'],
+          defeatedAt: NOW.toISOString(),
+          decisiveSessionIds: ['sess-1'],
+          unlockedBankedXp: 120,
+        },
+      ],
+      activeBoss: {
+        id: 'boss-lvl11-12',
+        sourceTierLevel: 11,
+        sourceTierTitle: 'Aspirante do Santuário',
+        sourceUniverse: 'saint_seiya',
+        lockedLevel: 11,
+        targetLevel: 12,
+        targetTierTitle: 'Guerreiro de Escudos',
+        universe: 'vikings',
+        accentColor: '#10B981',
+        era: 2,
+        difficultyTier: 'moderado',
+        difficultyBadge: 'Duelo de Patamar',
+        isEraMilestone: false,
+        bossName: 'Cavaleiro Negro do Pátio',
+        bossTitle: 'Prova da Forja',
+        drawnSports: ['running'],
+        drawnSportNames: ['Corrida'],
+        lore: 'Prova de consistência na transição para a Era 2.',
+        tacticalTip: 'Mantenha cadência firme e ritmo progressivo.',
+        hpRemainingPercent: 100,
+        gateMinPoints: 2780,
+        windowDays: 7,
+        spawnedAt: new Date(NOW.getTime() - MS_PER_DAY),
+        expiresAt: null,
+        conditions: [
+          {
+            id: 'cond-run-1',
+            type: 'RUNNING_DISTANCE_KM',
+            sportSlug: 'running',
+            sportName: 'Corrida',
+            label: 'Correr 5 km em uma sessão',
+            targetValue: 5,
+            currentValue: 0,
+            progressPercent: 0,
+            completed: false,
+            unit: 'km',
+            mode: 'single_session',
+            minAllowedTarget: 3,
+            maxAllowedTarget: 15,
+          },
+        ],
+      },
+    });
+
+    const normalizedDefeated = doc.defeatedBosses.map(normalizeDefeatedSummary);
+    expect(() => DefeatedBossSummarySchema.parse(normalizedDefeated[0])).not.toThrow();
+    expect(normalizedDefeated[0]).toMatchObject({
+      id: 'boss-lvl10-11',
+      lockedLevel: 10,
+      targetLevel: 11,
+      bossName: 'Guardião da Seleção Final',
+      unlockedBankedXp: 120,
+    });
+
+    const evaluated = evaluateBossConditionsAgainstSessions({
+      conditions: doc.activeBoss!.conditions,
+      windowDays: doc.activeBoss!.windowDays,
+      spawnedAt: doc.activeBoss!.spawnedAt,
+      referenceDate: NOW,
+      sessions: [
+        {
+          id: 'sess-run-2',
+          sportKey: 'running',
+          startedAt: new Date(NOW.getTime() - 60_000),
+          durationSeconds: 1800,
+          rpe: 7,
+          metrics: { distanceMeters: 5200 },
+        },
+      ],
+    });
+    expect(evaluated.isDefeated).toBe(true);
+    expect(evaluated.conditions[0].id).toBe('cond-run-1');
+
+    const activeDto = toActiveBossDTO({
+      stored: doc.activeBoss!,
+      bankedXp: 0,
+      activeSportKeys: ['running'],
+      injuries: [],
+      lastRerolledAt: null,
+    });
+    expect(() => ActiveBossGateSchema.parse(activeDto)).not.toThrow();
   });
 });
