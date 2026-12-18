@@ -138,7 +138,7 @@ function evaluateCatalogNode(
   };
 }
 
-export { buildUserTalentTreeCacheKey } from '../../config/userDomainCache.js';
+export { buildUserTalentTreeCacheKey } from '../../utils/userDomainCache.js';
 
 export function computeTalentTreeWithAudit(
   input: ComputeTalentTreeInput

@@ -1,5 +1,5 @@
-import { cache } from './cache.js';
-import { logger } from '../utils/logger.js';
+import { cache } from '../config/cache.js';
+import { logger } from './logger.js';
 import {
   invalidateUserGoalsCache,
   invalidateUserProgressCache,

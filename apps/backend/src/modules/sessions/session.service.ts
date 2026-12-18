@@ -17,7 +17,7 @@ import { notificationService } from '../notifications/notification.service.js';
 import { progressService } from '../progress/progress.service.js';
 import { gearService } from '../gear/gear.service.js';
 import { calculateActiveStreak } from '../progress/streak.service.js';
-import { invalidateUserDomainCaches } from '../../config/userDomainCache.js';
+import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
 import { getGearImpact, RunningSplitsArraySchema } from '@pacelog/shared';
 import type { SessionSummaryDTO, SportKey, SportSummaryStats } from '@pacelog/shared';
 import { UserSportModel } from '../settings/userSport.model.js';

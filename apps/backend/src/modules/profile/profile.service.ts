@@ -16,7 +16,7 @@ import { ExerciseModel } from '../strength/exercise.model.js';
 import { InjuryModel } from '../injuries/injury.model.js';
 import { injuryService } from '../injuries/injury.service.js';
 import { rankingService } from '../ranking/ranking.service.js';
-import { invalidateUserDomainCaches } from '../../config/userDomainCache.js';
+import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { HttpError } from '../../utils/httpError.js';
 import type { RankingSummary, SportKey, TalentTreeDTO } from '@pacelog/shared';

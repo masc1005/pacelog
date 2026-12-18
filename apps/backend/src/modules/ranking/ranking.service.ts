@@ -48,7 +48,7 @@ import {
   buildUserRankingCacheKey,
   buildUserRankingDetailsCacheKey,
   invalidateUserRankingOnlyCache,
-} from '../../config/userDomainCache.js';
+} from '../../utils/userDomainCache.js';
 import { HttpError } from '../../utils/httpError.js';
 import {
   calculateActiveStreak,

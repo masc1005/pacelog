@@ -136,12 +136,12 @@ function invalidateCachesForSyncedEntity(entityTable: string): void {
     case 'strength_sessions':
     case 'strength':
     case 'settings':
+    case 'injuries':
       invalidateFrontendRankingCache();
       invalidateSwrByPrefix('progress:');
       invalidateSwrByPrefix('home:');
       break;
     case 'goals':
-    case 'injuries':
     case 'readiness':
       invalidateSwrByPrefix('progress:');
       invalidateSwrByPrefix('home:');

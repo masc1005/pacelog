@@ -5,7 +5,7 @@ import { strengthSessionRepository } from './strength-session.repository.js';
 import { computeFinalMetrics } from './strength-session.metrics.js';
 import { HttpError } from '../../utils/httpError.js';
 import { logger } from '../../utils/logger.js';
-import { invalidateUserDomainCaches } from '../../config/userDomainCache.js';
+import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
 import {
   StrengthSessionNotActiveError,
   StrengthExerciseNotFoundError,

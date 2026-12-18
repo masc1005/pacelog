@@ -236,4 +236,69 @@ describe('IndexedDB Service — resiliência a conexão morta no iOS Safari', ()
     expect(res2).toEqual([]);
     expect(openCalls).toBe(2);
   });
+
+  it('ignora onclose tardio de uma conexão antiga sem invalidar o handle da nova conexão', async () => {
+    let openCalls = 0;
+    let shouldFailNext = false;
+    const openedDbs: Array<{ id: number; onclose: (() => void) | null }> = [];
+
+    const createDb = (id: number) => {
+      const db: any = {
+        id,
+        onclose: null,
+        onversionchange: null,
+        close: vi.fn(),
+        objectStoreNames: { contains: () => true },
+        transaction: vi.fn(() => {
+          if (shouldFailNext) {
+            shouldFailNext = false;
+            throw makeInvalidStateError();
+          }
+          const tx: any = { oncomplete: null, onerror: null, onabort: null, error: null };
+          tx.objectStore = () => ({
+            index: () => ({
+              getAll: () => {
+                const req: any = { onsuccess: null, onerror: null, result: [] };
+                queueMicrotask(() => req.onsuccess?.());
+                return req;
+              },
+            }),
+          });
+          return tx;
+        }),
+      };
+      openedDbs.push(db);
+      return db;
+    };
+
+    vi.stubGlobal('IDBKeyRange', { only: (v: unknown) => v });
+    vi.stubGlobal('indexedDB', {
+      open: vi.fn(() => {
+        openCalls += 1;
+        const id = openCalls;
+        const req: any = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null, result: null };
+        queueMicrotask(() => {
+          req.result = createDb(id);
+          req.onsuccess?.();
+        });
+        return req;
+      }),
+    });
+
+    // Abre conexão #1
+    await dbGetQueueItemsByUser('user-stale-close');
+    expect(openCalls).toBe(1);
+
+    // Força InvalidStateError para reabrir conexão #2
+    shouldFailNext = true;
+    await dbGetQueueItemsByUser('user-stale-close');
+    expect(openCalls).toBe(2);
+
+    // Evento tardio onclose da conexão antiga (#1) NÃO pode zerar dbPromise da conexão nova (#2)
+    openedDbs[0].onclose?.();
+
+    // Próxima leitura reutiliza conexão #2 sem chamar indexedDB.open uma 3ª vez
+    await dbGetQueueItemsByUser('user-stale-close');
+    expect(openCalls).toBe(2);
+  });
 });

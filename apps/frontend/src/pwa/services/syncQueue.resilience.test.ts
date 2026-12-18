@@ -2,6 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { SyncQueueItem } from '../pwa.types';
 
 const inMemoryQueue = new Map<string, SyncQueueItem>();
+const invalidateFrontendRankingCacheSpy = vi.fn();
+
+vi.mock('../../features/ranking/hooks/useRankingSummary', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../features/ranking/hooks/useRankingSummary')>();
+  return {
+    ...actual,
+    invalidateFrontendRankingCache: () => {
+      invalidateFrontendRankingCacheSpy();
+      return actual.invalidateFrontendRankingCache();
+    },
+  };
+});
 
 vi.mock('./indexedDb.service', () => ({
   dbPutQueueItem: vi.fn(async (item: SyncQueueItem) => {
@@ -23,6 +35,7 @@ describe('SyncQueue Service — FIFO estrito, 401 vs 403, 409 conflict, lastErro
   beforeEach(() => {
     inMemoryQueue.clear();
     clearAllSwrCache();
+    invalidateFrontendRankingCacheSpy.mockClear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -291,7 +304,7 @@ describe('SyncQueue Service — FIFO estrito, 401 vs 403, 409 conflict, lastErro
     expect(skippedRes).toEqual({ synced: 0, failed: 0, skipped: 0, conflicts: [] });
   });
 
-  it('invalida prefixos SWR para strength_sessions, goals, injuries, settings, readiness e schedule', async () => {
+  it('invalida prefixos SWR e ranking para strength_sessions, goals, injuries, settings, readiness e schedule', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }))
@@ -299,19 +312,21 @@ describe('SyncQueue Service — FIFO estrito, 401 vs 403, 409 conflict, lastErro
 
     const cases: Array<{
       entityTable: string;
+      expectRankingInvalidated: boolean;
       expectProgressCleared: boolean;
       expectHomeCleared: boolean;
     }> = [
-      { entityTable: 'strength_sessions', expectProgressCleared: true, expectHomeCleared: true },
-      { entityTable: 'goals', expectProgressCleared: true, expectHomeCleared: true },
-      { entityTable: 'injuries', expectProgressCleared: true, expectHomeCleared: true },
-      { entityTable: 'settings', expectProgressCleared: true, expectHomeCleared: true },
-      { entityTable: 'readiness', expectProgressCleared: true, expectHomeCleared: true },
-      { entityTable: 'schedule', expectProgressCleared: false, expectHomeCleared: true },
+      { entityTable: 'strength_sessions', expectRankingInvalidated: true, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'goals', expectRankingInvalidated: false, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'injuries', expectRankingInvalidated: true, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'settings', expectRankingInvalidated: true, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'readiness', expectRankingInvalidated: false, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'schedule', expectRankingInvalidated: false, expectProgressCleared: false, expectHomeCleared: true },
     ];
 
     for (const [idx, c] of cases.entries()) {
       clearAllSwrCache();
+      invalidateFrontendRankingCacheSpy.mockClear();
       setSwrEntry('progress:overview', { ok: true });
       setSwrEntry('home:dashboard', { ok: true });
       setSwrEntry('other:entry', { keep: true });
@@ -326,6 +341,9 @@ describe('SyncQueue Service — FIFO estrito, 401 vs 403, 409 conflict, lastErro
 
       const res = await processQueue(`u-swr-${idx}`);
       expect(res.synced).toBe(1);
+      expect(invalidateFrontendRankingCacheSpy).toHaveBeenCalledTimes(
+        c.expectRankingInvalidated ? 1 : 0
+      );
       expect(getSwrEntry('home:dashboard') === null).toBe(c.expectHomeCleared);
       expect(getSwrEntry('progress:overview') === null).toBe(c.expectProgressCleared);
       expect(getSwrEntry('other:entry')).not.toBeNull();

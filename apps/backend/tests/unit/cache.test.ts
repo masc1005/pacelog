@@ -17,7 +17,7 @@ import {
   buildUserRankingDetailsCacheKey,
   buildUserTalentTreeCacheKey,
   invalidateUserDomainCaches,
-} from '../../src/config/userDomainCache.js';
+} from '../../src/utils/userDomainCache.js';
 import { invalidateUserRankingCache } from '../../src/modules/ranking/ranking.service.js';
 import { isTestErrorRouteEnabled } from '../../src/app.js';
 

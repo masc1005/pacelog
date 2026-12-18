@@ -21,7 +21,8 @@ function isInvalidStateError(err: unknown): boolean {
 function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
 
-  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+  let currentPromise: Promise<IDBDatabase>;
+  currentPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = (event) => {
@@ -41,25 +42,34 @@ function openDb(): Promise<IDBDatabase> {
     request.onsuccess = () => {
       const db = request.result;
       db.onclose = () => {
-        dbPromise = null;
+        if (dbPromise === currentPromise) {
+          dbPromise = null;
+        }
       };
       db.onversionchange = () => {
         db.close();
-        dbPromise = null;
+        if (dbPromise === currentPromise) {
+          dbPromise = null;
+        }
       };
       resolve(db);
     };
     request.onerror = () => {
-      dbPromise = null;
+      if (dbPromise === currentPromise) {
+        dbPromise = null;
+      }
       reject(request.error);
     };
     request.onblocked = () => {
-      dbPromise = null;
+      if (dbPromise === currentPromise) {
+        dbPromise = null;
+      }
       reject(new Error('IndexedDB blocked — feche outras abas do PACELOG e tente novamente.'));
     };
   });
 
-  return dbPromise;
+  dbPromise = currentPromise;
+  return currentPromise;
 }
 
 async function withDbRetry<T>(operation: (db: IDBDatabase) => Promise<T>): Promise<T> {

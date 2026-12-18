@@ -3,7 +3,7 @@ import { UserSportModel, type IUserSport } from './userSport.model.js';
 import { OFFICIAL_SPORTS } from '../sports/sport.seed.js';
 import { randomUUID } from 'crypto';
 import { HttpError } from '../../utils/httpError.js';
-import { invalidateUserDomainCaches } from '../../config/userDomainCache.js';
+import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
 import {
   resolveSportDomain,
   type AthleticDomainId,
