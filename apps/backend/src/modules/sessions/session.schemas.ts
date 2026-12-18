@@ -1,9 +1,15 @@
 import { z } from 'zod';
-import { SPORT_KEYS } from '@pacelog/shared';
+import {
+  SPORT_KEYS,
+  RunningSplitSchema,
+  RunningSplitsArraySchema,
+} from '@pacelog/shared';
 
 // ==========================================
 // SCHEMAS DE MÉTRICAS POR ESPORTE
 // ==========================================
+
+export const runningSplitSchema = RunningSplitSchema;
 
 export const splitMarkerSchema = z.object({
   km: z.number().positive(),
@@ -15,12 +21,18 @@ export const splitMarkerSchema = z.object({
 export const runningMetricsSchema = z.object({
   distanceMeters: z.number().positive('Distância deve ser maior que 0 metros'),
   durationSeconds: z.number().positive('Duração deve ser maior que 0 segundos'),
+  distanceKm: z.number().positive().optional(),
   paceSecondsPerKm: z.number().positive().optional(),
+  paceMin: z.number().int().nonnegative().optional(),
+  paceSec: z.number().int().min(0).max(59).optional(),
   elevationGainMeters: z.number().nonnegative().optional(),
   avgHeartRate: z.number().int().min(30).max(250).optional(),
+  averageHeartRate: z.number().int().min(30).max(250).optional(),
   maxHeartRate: z.number().int().min(30).max(250).optional(),
   cadenceAvg: z.number().int().positive().optional(),
-  splits: z.array(splitMarkerSchema).optional(),
+  surface: z.enum(['road', 'track', 'trail', 'treadmill', 'mixed', 'other']).optional(),
+  runningType: z.enum(['base', 'interval', 'long', 'recovery', 'race', 'other']).optional(),
+  splits: RunningSplitsArraySchema.optional(),
   shoeId: z.string().nullable().optional(),
   gearId: z.string().nullable().optional(),
   notes: z.string().max(500).optional(),
