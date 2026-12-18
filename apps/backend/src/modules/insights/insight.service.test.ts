@@ -1,12 +1,17 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 
 import {
+  computeStrengthExerciseMetrics,
+  getLocalDayStartUtc,
+  getUpcomingWorkouts,
   getValidGeminiModel,
   InsightService,
   PRIMARY_GEMINI_MODEL,
   aiProgressInsightSchema,
   insightService,
 } from './insight.service.js';
+import { InsightModel } from './insight.model.js';
+import { UserSettingsModel } from '../settings/settings.model.js';
 import {
   formatAiModelLabel,
   getAiModelMetadata,
@@ -357,5 +362,174 @@ describe('Strength Session Muscle Group Matching', () => {
     const result = insightService.getMuscleGroupsFromSession(session);
     expect(result.groups).toEqual(expect.arrayContaining(['peito', 'triceps']));
     expect(result.label).toContain('Superiores / Empurrar');
+  });
+});
+
+describe('InsightService — fuso horário, concorrência, fallback e séries em lb', () => {
+  it('mantém o dia local correto às 22h BRT (01h UTC seguinte) no cache diário e em getUpcomingWorkouts', () => {
+    // 2026-12-18T01:00:00.000Z = Quinta-feira 2026-12-17 22:00 em America/Sao_Paulo (UTC-3)
+    const lateBrt = new Date('2026-12-18T01:00:00.000Z');
+    const dayStartUtc = getLocalDayStartUtc('America/Sao_Paulo', lateBrt);
+    expect(dayStartUtc.toISOString()).toBe('2026-12-17T03:00:00.000Z');
+
+    // Quinta-feira = weekday 3 (0=seg..6=dom); Sexta = weekday 4
+    const schedule = {
+      days: [
+        { weekday: 3, isRestDay: false, workouts: [{ sportKey: 'running', title: 'Corrida de Quinta' }] },
+        { weekday: 4, isRestDay: false, workouts: [{ sportKey: 'boxing', title: 'Boxe de Sexta' }] },
+      ],
+    };
+    const upcoming = getUpcomingWorkouts(schedule, 2, 'America/Sao_Paulo', lateBrt);
+    expect(upcoming[0]).toMatchObject({ daysUntil: 0, title: 'Corrida de Quinta' });
+    expect(upcoming[1]).toMatchObject({ daysUntil: 1, title: 'Boxe de Sexta' });
+  });
+
+  it('force=true em getDailyInsight apaga apenas registros do dia local atual preservando histórico de dias anteriores', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-18T01:00:00.000Z')); // 22:00 BRT de 17/12
+
+    vi.spyOn(UserSettingsModel, 'findOne').mockReturnValue({
+      select: () => ({ lean: async () => ({ timezone: 'America/Sao_Paulo' }) }),
+    } as any);
+    const deleteManySpy = vi.spyOn(InsightModel, 'deleteMany').mockResolvedValue({ deletedCount: 1 } as any);
+    vi.spyOn(InsightModel, 'findOne').mockReturnValue({
+      sort: async () => null,
+    } as any);
+    vi.spyOn(InsightModel, 'create').mockImplementation(async (doc: any) => ({
+      _id: 'ins-1',
+      ...doc,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }) as any);
+
+    const service = new InsightService();
+    vi.spyOn(service as any, 'generateDailyCoachInsight').mockResolvedValue({
+      content: JSON.stringify({ ok: true }),
+      modelUsed: undefined,
+    });
+
+    try {
+      await service.getDailyInsight('u-tz', true);
+      expect(deleteManySpy).toHaveBeenCalledTimes(1);
+      const filter = deleteManySpy.mock.calls[0][0] as any;
+      expect(filter.type).toBe('daily_coach');
+      expect(filter.createdAt?.$gte).toBeInstanceOf(Date);
+      expect(filter.createdAt.$gte.toISOString()).toBe('2026-12-17T03:00:00.000Z');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('deduplica chamadas concorrentes ao mesmo insight disparando apenas 1 chamada ao Gemini', async () => {
+    vi.spyOn(UserSettingsModel, 'findOne').mockReturnValue({
+      select: () => ({ lean: async () => ({ timezone: 'America/Sao_Paulo' }) }),
+    } as any);
+    vi.spyOn(InsightModel, 'findOne').mockReturnValue({
+      sort: async () => null,
+    } as any);
+    vi.spyOn(InsightModel, 'create').mockImplementation(async (doc: any) => ({
+      _id: 'ins-concurrent',
+      ...doc,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }) as any);
+
+    const service = new InsightService();
+    const generateSpy = vi.spyOn(service as any, 'generateDailyCoachInsight').mockImplementation(
+      async () => {
+        await new Promise((r) => setTimeout(r, 20));
+        return { content: '{"ok":true}', modelUsed: 'gemini-3.8-flash' };
+      }
+    );
+
+    const [a, b] = await Promise.all([
+      service.getDailyInsight('u-conc', false),
+      service.getDailyInsight('u-conc', false),
+    ]);
+
+    expect(generateSpy).toHaveBeenCalledTimes(1);
+    expect(a.id).toBe('ins-concurrent');
+    expect(b.id).toBe('ins-concurrent');
+  });
+
+  it('fallback de strength com 0 exercícios passa no telemetryInsightSchema', async () => {
+    const service = new InsightService();
+    Object.assign(service, { ai: null });
+    const generate = (service as any).generateStrengthInsightFromGemini.bind(service);
+
+    const result = await generate(
+      {
+        startedAt: new Date('2026-12-17T10:00:00.000Z'),
+        durationSeconds: 1800,
+        totalVolumeKg: 0,
+        rpe: 6,
+        exercises: [],
+      },
+      null,
+      {
+        exerciseHistory: [],
+        activeInjuries: [],
+        fatigueMap: { regions: [] },
+        upcomingStrengthWorkouts: [],
+      }
+    );
+
+    const parsed = telemetryInsightSchema.parse(JSON.parse(result.content));
+    expect(parsed.highlights.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('resposta malformada do Gemini caindo em fallback determinístico não salva modelUsed do Gemini', async () => {
+    const service = new InsightService();
+    Object.assign(service, {
+      ai: {
+        models: {
+          generateContent: vi.fn().mockResolvedValue({
+            text: 'texto livre invalido sem json',
+            modelVersion: 'gemini-3.8-flash',
+          }),
+        },
+      },
+    });
+
+    const fallback = telemetryInsightSchema.parse({
+      headline: 'Resumo determinístico',
+      verdictTag: 'manutencao',
+      executiveSummary: 'Resumo estável baseado apenas em dados reais.',
+      highlights: [
+        { label: 'Volume', status: 'stable', detail: '300 AU.' },
+        { label: 'Duração', status: 'stable', detail: '45 min.' },
+      ],
+      physiologyAndRecovery: ['Sem sinal de sobrecarga.', 'Recuperação regular.'],
+      actions: ['Mantenha consistência.', 'Registre o RPE.'],
+    });
+
+    const result = await (service as any).generateStructuredInsight(
+      'prompt de teste',
+      fallback,
+      'Malformed test'
+    );
+
+    expect(result.modelUsed).toBeUndefined();
+    expect(telemetryInsightSchema.parse(JSON.parse(result.content)).headline).toBe(
+      'Resumo determinístico'
+    );
+  });
+
+  it('contabiliza corretamente séries em lb em computeStrengthExerciseMetrics', () => {
+    const lbExercise = {
+      sets: [
+        { status: 'completed', type: 'warmup', load: 45, loadUnit: 'lb', reps: 10 },
+        { status: 'completed', type: 'working', load: 135, loadUnit: 'lb', reps: 8 },
+        { status: 'completed', type: 'working', load: 155, loadUnit: 'lb', reps: 6 },
+      ],
+    };
+
+    const metrics = computeStrengthExerciseMetrics(lbExercise);
+    expect(metrics.unit).toBe('lb');
+    expect(metrics.volume).toBe(135 * 8 + 155 * 6); // 2010 lb
+    expect(metrics.bestLoad).toBe(155);
+    expect(metrics.volumeKg).toBeCloseTo(2010 * 0.45359237, 0);
+    expect(metrics.totalReps).toBe(14);
+    expect(metrics.completedSets).toHaveLength(2);
   });
 });

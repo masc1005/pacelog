@@ -1,15 +1,22 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   buildSevenDayActivityContext,
+  mapInjuryRegionToBlockedMuscleGroups,
+  parseAiJsonResponse,
   selectExercisesBalanced,
   StrengthAIService,
   type CatalogExerciseItem,
 } from '../../src/modules/strength/strength-ai.service.js';
+import { INJURY_REGIONS } from '@pacelog/shared';
 import { ExerciseModel } from '../../src/modules/strength/exercise.model.js';
 import { ActiveStrengthSessionModel } from '../../src/modules/strength/strength-session.model.js';
+import { StrengthRoutineModel } from '../../src/modules/strength/strength-routine.model.js';
 import { SessionModel } from '../../src/modules/sessions/session.model.js';
 import { DailyReadinessModel } from '../../src/modules/readiness/readiness.model.js';
 import { UserSettingsModel } from '../../src/modules/settings/settings.model.js';
+import { UserSportModel } from '../../src/modules/settings/userSport.model.js';
+import { WeeklyScheduleModel } from '../../src/modules/schedule/schedule.model.js';
+import { InjuryModel } from '../../src/modules/injuries/injury.model.js';
 import { progressService } from '../../src/modules/progress/progress.service.js';
 
 const NOW = new Date('2026-11-19T12:00:00.000Z');
@@ -412,6 +419,247 @@ describe('StrengthAI 7-Day Multi-Sport Activity Analysis', () => {
         'supino_reto_barra',
         'triceps_corda_polia',
       ]);
+    });
+
+    it('mapeia todos os slugs reais de InjuryRegion para grupos musculares do catálogo', () => {
+      for (const region of INJURY_REGIONS) {
+        const mapped = mapInjuryRegionToBlockedMuscleGroups(region);
+        expect(mapped.length).toBeGreaterThan(0);
+      }
+
+      expect(mapInjuryRegionToBlockedMuscleGroups('ombro')).toEqual(['ombros']);
+      expect(mapInjuryRegionToBlockedMuscleGroups('joelho')).toEqual(
+        expect.arrayContaining(['quadriceps', 'posteriores', 'gluteos'])
+      );
+      expect(mapInjuryRegionToBlockedMuscleGroups('posterior_de_coxa')).toEqual(['posteriores']);
+      expect(mapInjuryRegionToBlockedMuscleGroups('peitoral')).toEqual(['peito']);
+      expect(mapInjuryRegionToBlockedMuscleGroups('costas_dorsal')).toEqual(['costas']);
+      expect(mapInjuryRegionToBlockedMuscleGroups('panturrilha')).toEqual(['panturrilhas']);
+      expect(mapInjuryRegionToBlockedMuscleGroups('cotovelo')).toEqual(
+        expect.arrayContaining(['triceps', 'biceps'])
+      );
+      expect(mapInjuryRegionToBlockedMuscleGroups('trapezio')).toEqual(
+        expect.arrayContaining(['costas', 'ombros'])
+      );
+    });
+
+    it('não bloqueia catálogo para lesão leve (severity < 5 e soreness_doms), mas bloqueia para severity >= 5 ou categoria crítica', async () => {
+      const mockCommon = (injuries: any[]) => {
+        vi.spyOn(ExerciseModel, 'find').mockReturnValue({
+          lean: vi.fn().mockResolvedValue(SAMPLE_CATALOG),
+        } as any);
+        vi.spyOn(ActiveStrengthSessionModel, 'find').mockReturnValue({
+          sort: vi.fn().mockReturnValue({
+            limit: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue([]) }),
+          }),
+        } as any);
+        vi.spyOn(SessionModel, 'find').mockReturnValue({
+          sort: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue([]) }),
+        } as any);
+        vi.spyOn(DailyReadinessModel, 'findOne').mockReturnValue({
+          sort: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue(null) }),
+        } as any);
+        vi.spyOn(UserSettingsModel, 'findOne').mockReturnValue({
+          select: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue({ timezone: 'America/Sao_Paulo' }) }),
+        } as any);
+        vi.spyOn(progressService, 'getMuscleFatigueMap').mockResolvedValue({
+          generatedAt: new Date().toISOString(),
+          regions: [],
+        });
+        vi.spyOn(InjuryModel, 'find').mockReturnValue({
+          sort: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue(injuries) }),
+        } as any);
+      };
+
+      const service = new StrengthAIService();
+      (service as any).ai = null;
+
+      // Caso 1: dor muscular leve (severity 3, soreness_doms) no peitoral -> peito continua liberado
+      mockCommon([
+        { region: 'peitoral', side: 'bilateral', severity: 3, category: 'soreness_doms', status: 'active' },
+      ]);
+      const mildRes = await service.generateWorkout('u-inj', {
+        muscleGroups: ['peito'],
+        durationMinutes: 45,
+      });
+      expect(mildRes.exercises.some((e) => e.primaryMuscleGroup === 'peito')).toBe(true);
+
+      // Caso 2: lesão de alta prioridade (severity 6 no peitoral) -> peito bloqueado, sem retornar exercises: []
+      vi.restoreAllMocks();
+      mockCommon([
+        { region: 'peitoral', side: 'right', severity: 6, category: 'soreness_doms', status: 'active' },
+      ]);
+      const severeRes = await service.generateWorkout('u-inj', {
+        muscleGroups: ['peito'],
+        durationMinutes: 45,
+      });
+      expect(severeRes.exercises.length).toBeGreaterThan(0);
+      expect(severeRes.exercises.every((e) => e.primaryMuscleGroup !== 'peito')).toBe(true);
+
+      // Caso 3: categoria crítica (tendon_overload mesmo com severity 3 no ombro) -> bloqueia ombros (primário e secundário)
+      vi.restoreAllMocks();
+      mockCommon([
+        { region: 'ombro', side: 'left', severity: 3, category: 'tendon_overload', status: 'active' },
+      ]);
+      const tendonRes = await service.generateWorkout('u-inj', {
+        muscleGroups: ['ombros'],
+        durationMinutes: 45,
+      });
+      expect(tendonRes.exercises.length).toBeGreaterThan(0);
+      expect(tendonRes.exercises.every((e) => e.primaryMuscleGroup !== 'ombros')).toBe(true);
+    });
+
+    it('lança HttpError 422 NO_SAFE_EXERCISES_AVAILABLE quando o catálogo inteiro fica bloqueado por regiões protegidas', async () => {
+      vi.spyOn(ExerciseModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          {
+            key: 'supino_reto_barra',
+            name: 'Supino Reto',
+            primaryMuscleGroup: 'peito',
+            secondaryMuscleGroups: ['ombros'],
+            equipment: 'barra',
+            type: 'compound',
+          },
+        ]),
+      } as any);
+      vi.spyOn(ActiveStrengthSessionModel, 'find').mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          limit: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue([]) }),
+        }),
+      } as any);
+      vi.spyOn(SessionModel, 'find').mockReturnValue({
+        sort: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue([]) }),
+      } as any);
+      vi.spyOn(DailyReadinessModel, 'findOne').mockReturnValue({
+        sort: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue(null) }),
+      } as any);
+      vi.spyOn(UserSettingsModel, 'findOne').mockReturnValue({
+        select: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue(null) }),
+      } as any);
+      vi.spyOn(progressService, 'getMuscleFatigueMap').mockResolvedValue({
+        generatedAt: new Date().toISOString(),
+        regions: [],
+      });
+      vi.spyOn(InjuryModel, 'find').mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          lean: vi.fn().mockResolvedValue([
+            { region: 'peitoral', side: 'bilateral', severity: 7, category: 'strain_or_pull', status: 'active' },
+          ]),
+        }),
+      } as any);
+
+      const service = new StrengthAIService();
+      (service as any).ai = null;
+
+      await expect(
+        service.generateWorkout('u-empty', { muscleGroups: ['peito'] })
+      ).rejects.toMatchObject({
+        status: 422,
+        code: 'NO_SAFE_EXERCISES_AVAILABLE',
+      });
+    });
+
+    it('generatePhysiqueCorrectionPlan protege lesões graves e em adapt_existing não sobrescreve rotina incompatível por índice', async () => {
+      vi.spyOn(ExerciseModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue(SAMPLE_CATALOG),
+      } as any);
+      vi.spyOn(ActiveStrengthSessionModel, 'find').mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          limit: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue([]) }),
+        }),
+      } as any);
+      vi.spyOn(UserSportModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue([]),
+      } as any);
+      vi.spyOn(WeeklyScheduleModel, 'findOne').mockReturnValue({
+        lean: vi.fn().mockResolvedValue(null),
+      } as any);
+      // Lesão grave no joelho (bloqueia quadriceps/posteriores/gluteos)
+      vi.spyOn(InjuryModel, 'find').mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          lean: vi.fn().mockResolvedValue([
+            { region: 'joelho', side: 'right', severity: 8, category: 'joint_discomfort', status: 'active' },
+          ]),
+        }),
+      } as any);
+
+      // Rotina existente #0 é de PERNAS (incompatível com a ficha gerada de costas/bíceps)
+      vi.spyOn(StrengthRoutineModel, 'find').mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          limit: vi.fn().mockReturnValue({
+            lean: vi.fn().mockResolvedValue([
+              {
+                _id: 'routine-legs-1',
+                name: 'Treino de Pernas',
+                exercises: [{ exerciseKey: 'agachamento_livre', primaryMuscleGroup: 'quadriceps' }],
+              },
+            ]),
+          }),
+        }),
+      } as any);
+
+      const updateSpy = vi.spyOn(StrengthRoutineModel, 'findOneAndUpdate').mockResolvedValue(null as any);
+      const createSpy = vi.spyOn(StrengthRoutineModel, 'create').mockImplementation(async (payload: any) => ({
+        _id: 'created-routine-1',
+        ...payload,
+      }) as any);
+
+      const service = new StrengthAIService();
+      (service as any).ai = null; // usa plano determinístico
+
+      const res = await service.generatePhysiqueCorrectionPlan(
+        'u-phys',
+        {
+          goal: 'hypertrophy',
+          result: {
+            overallScore: 78,
+            symmetryScore: 80,
+            summary: 'Foco em costas e quadríceps',
+            recommendedSplit: 'Pull / Legs',
+            strongPoints: [],
+            weakPoints: [
+              {
+                muscleGroup: 'quadriceps',
+                subRegion: 'vasto lateral',
+                priority: 'high',
+                targetWeeklySets: 10,
+                technicalReason: 'Desenvolvimento',
+                recommendedExerciseNames: ['Agachamento'],
+                detectedInPoses: ['front'],
+              },
+              {
+                muscleGroup: 'costas',
+                subRegion: 'dorsal',
+                priority: 'high',
+                targetWeeklySets: 12,
+                technicalReason: 'Largura',
+                recommendedExerciseNames: ['Puxada'],
+                detectedInPoses: ['back'],
+              },
+            ],
+            recommendations: [],
+          } as any,
+        },
+        { mode: 'adapt_existing', availableStrengthDays: 2 }
+      );
+
+      expect(res.routines.length).toBeGreaterThan(0);
+      // Nenhum exercício de quadriceps/posteriores/gluteos foi prescrito (joelho protegido)
+      for (const routine of res.routines) {
+        for (const ex of routine.exercises) {
+          expect(['quadriceps', 'posteriores', 'gluteos']).not.toContain(ex.primaryMuscleGroup);
+        }
+      }
+      // Não sobrescreveu routine-legs-1 (sobreposição = 0); criou uma nova ficha
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(createSpy).toHaveBeenCalledTimes(res.routines.length);
+    });
+
+    it('faz parse de JSON do Gemini envolto em cercas ```json ... ```', () => {
+      const fenced = '```json\n{"name":"Push A","exercises":[{"exerciseKey":"supino_reto_barra"}]}\n```';
+      const parsed = parseAiJsonResponse(fenced) as any;
+      expect(parsed.name).toBe('Push A');
+      expect(parsed.exercises[0].exerciseKey).toBe('supino_reto_barra');
     });
   });
 });
