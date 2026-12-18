@@ -406,9 +406,18 @@ export function evaluateBossConditionsAgainstSessions(params: {
       ? `Hit parcial (${progressPercent}%): faltou ${partialMissingSample ?? 'critério mínimo'}`
       : null;
 
+    let displayValue = Number(effectiveSum.toFixed(2));
+    if (hasPartialContribution && effectiveSum >= cond.targetValue) {
+      const proportionalCap = Number(((cond.targetValue * progressPercent) / 100).toFixed(2));
+      displayValue = Math.min(displayValue, proportionalCap);
+      if (displayValue >= cond.targetValue) {
+        displayValue = Number(Math.max(0, cond.targetValue - 0.01).toFixed(2));
+      }
+    }
+
     return {
       ...cond,
-      currentValue: Number(effectiveSum.toFixed(2)),
+      currentValue: displayValue,
       progressPercent,
       completed: false,
       partialHitNote,
@@ -636,8 +645,43 @@ function computeTierXpProgress(totalPoints: number, tier: RankingTier, nextTier:
   return { pointsToNextTier, progressPercent };
 }
 
+function areBossConditionsEqual(
+  prev: readonly BossConditionDTO[],
+  next: readonly BossConditionDTO[]
+): boolean {
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i += 1) {
+    const a = prev[i];
+    const b = next[i];
+    if (
+      a.id !== b.id ||
+      a.currentValue !== b.currentValue ||
+      a.progressPercent !== b.progressPercent ||
+      a.completed !== b.completed ||
+      (a.partialHitNote ?? null) !== (b.partialHitNote ?? null)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export class BossGateService {
   private readonly reconcileQueueByUser = new Map<string, Promise<unknown>>();
+
+  private async withUserLock<T>(userId: string, task: () => Promise<T>): Promise<T> {
+    const prev = this.reconcileQueueByUser.get(userId) ?? Promise.resolve();
+    const next = prev.catch(() => undefined).then(() => task());
+
+    this.reconcileQueueByUser.set(userId, next);
+    try {
+      return await next;
+    } finally {
+      if (this.reconcileQueueByUser.get(userId) === next) {
+        this.reconcileQueueByUser.delete(userId);
+      }
+    }
+  }
 
   private async getOrCreateProgressDoc(
     userId: string,
@@ -714,20 +758,7 @@ export class BossGateService {
     sessions: readonly BossCalibrationSessionItem[];
     rankingContext?: BossRankingContextInput;
   }): Promise<ReconciledBossRankingView> {
-    const { userId } = params;
-    const prev = this.reconcileQueueByUser.get(userId) ?? Promise.resolve();
-    const next = prev
-      .catch(() => undefined)
-      .then(() => this.executeReconcileForUser(params));
-
-    this.reconcileQueueByUser.set(userId, next);
-    try {
-      return await next;
-    } finally {
-      if (this.reconcileQueueByUser.get(userId) === next) {
-        this.reconcileQueueByUser.delete(userId);
-      }
-    }
+    return this.withUserLock(params.userId, () => this.executeReconcileForUser(params));
   }
 
   private async executeReconcileForUser(params: {
@@ -805,19 +836,28 @@ export class BossGateService {
 
     // 1. Se existe um Boss ATIVO para o nível atual, avalia dano causado pelas sessões pós-spawn
     if (doc.activeBoss) {
+      const previousHp = doc.activeBoss.hpRemainingPercent;
+      const previousConditions = (doc.activeBoss.conditions ?? []).map((c) => toPlainObject(c));
+
       const evaluation = evaluateBossConditionsAgainstSessions({
-        conditions: doc.activeBoss.conditions,
+        conditions: previousConditions,
         windowDays: doc.activeBoss.windowDays,
         spawnedAt: doc.activeBoss.spawnedAt,
         sessions,
       });
 
-      doc.activeBoss.conditions = evaluation.conditions;
-      doc.activeBoss.hpRemainingPercent = evaluation.hpRemainingPercent;
-      dirty = true;
+      const hasProgressChanged =
+        previousHp !== evaluation.hpRemainingPercent ||
+        !areBossConditionsEqual(previousConditions, evaluation.conditions);
+
+      if (hasProgressChanged || evaluation.isDefeated) {
+        doc.activeBoss.conditions = evaluation.conditions;
+        doc.activeBoss.hpRemainingPercent = evaluation.hpRemainingPercent;
+        dirty = true;
+      }
 
       if (evaluation.isDefeated) {
-        const defeatedBoss = doc.activeBoss;
+        const defeatedBoss = toPlainObject(doc.activeBoss);
         const prevTier = getRankingTierByLevel(Math.max(1, defeatedBoss.lockedLevel));
         const nextUnlockedTier = getRankingTierByLevel(Math.max(2, defeatedBoss.targetLevel));
         const hasReachedXpGate = totalOverallPoints >= defeatedBoss.gateMinPoints;
@@ -1000,6 +1040,16 @@ export class BossGateService {
     sessions: readonly BossCalibrationSessionItem[];
     rankingContext?: BossRankingContextInput;
   }): Promise<void> {
+    return this.withUserLock(params.userId, () => this.executeSpawnPendingBoss(params));
+  }
+
+  private async executeSpawnPendingBoss(params: {
+    userId: string;
+    earnedTier: RankingTier;
+    userSports: readonly ActiveSportCandidate[];
+    sessions: readonly BossCalibrationSessionItem[];
+    rankingContext?: BossRankingContextInput;
+  }): Promise<void> {
     const { userId, earnedTier, userSports, sessions, rankingContext } = params;
     const doc = await this.getOrCreateProgressDoc(userId, earnedTier.level);
 
@@ -1054,6 +1104,15 @@ export class BossGateService {
    * - Caso contrário, permitido 1x a cada 7 dias.
    */
   async rerollActiveBoss(params: {
+    userId: string;
+    userSports: readonly ActiveSportCandidate[];
+    sessions: readonly BossCalibrationSessionItem[];
+    rankingContext?: BossRankingContextInput;
+  }): Promise<void> {
+    return this.withUserLock(params.userId, () => this.executeRerollActiveBoss(params));
+  }
+
+  private async executeRerollActiveBoss(params: {
     userId: string;
     userSports: readonly ActiveSportCandidate[];
     sessions: readonly BossCalibrationSessionItem[];
