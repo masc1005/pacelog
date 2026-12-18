@@ -26,7 +26,7 @@ import { injuryRoutes } from './modules/injuries/injury.routes.js';
 import { rankingRoutes } from './modules/ranking/ranking.routes.js';
 
 export const app = express();
-app.set('trust proxy', 1);
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 const helmetMiddleware = typeof helmet === 'function' ? helmet : (helmet as any).default;
 
@@ -144,8 +144,12 @@ app.get('/api/health', healthHandler);
 app.get('/ping', (_req, res) => res.status(200).send('pong'));
 app.get('/api/ping', (_req, res) => res.status(200).send('pong'));
 
-// Endpoint de teste de captura de exceção para validação de observabilidade (Sentry) — restrito a ambientes não-produção
-if (env.NODE_ENV !== 'production') {
+// Endpoint de teste de captura de exceção para validação de observabilidade (Sentry) — restrito a development/test ou flag explícita
+if (
+  env.NODE_ENV === 'development' ||
+  env.NODE_ENV === 'test' ||
+  env.ENABLE_TEST_ERROR_ROUTE === 'true'
+) {
   app.get('/api/test-error', (req) => {
     if (req.query.type === 'operational') {
       throw new HttpError(400, 'TEST_OPERATIONAL_ERROR', { field: 'test', reason: 'invalid' });

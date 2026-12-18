@@ -1582,16 +1582,10 @@ export async function invalidateUserRankingCache(userId: string): Promise<void> 
     const detailsKey = buildUserRankingDetailsCacheKey(userId);
     const treeKey = buildUserTalentTreeCacheKey(userId);
     await Promise.all([
-      cache.del(exactKey),
-      cache.del(detailsKey),
-      cache.del(treeKey),
+      cache.delMany([exactKey, detailsKey, treeKey]),
       invalidateUserProgressCache(userId),
       invalidateUserGoalsCache(userId),
     ]);
-    const extraKeys = await cache.keys(`${exactKey}*`);
-    if (extraKeys.length > 0) {
-      await Promise.all(extraKeys.map((k) => cache.del(k)));
-    }
   } catch {
     // Silencioso caso o cache esteja indisponível
   }

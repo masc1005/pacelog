@@ -22,7 +22,6 @@ import { getGearImpact } from '@pacelog/shared';
 import type { SessionSummaryDTO, SportKey, SportSummaryStats } from '@pacelog/shared';
 import { UserSportModel } from '../settings/userSport.model.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
-import { cache } from '../../config/cache.js';
 import type { ISessionDocument } from './session.model.js';
 
 export class SessionService {
@@ -186,13 +185,8 @@ export class SessionService {
   }
 
   private async invalidateUserCache(userId: string): Promise<void> {
+    // Invalidação determinística O(1) de ranking, progress e goals sem varrer KEYS no Redis
     await invalidateUserRankingCache(userId);
-    try {
-      const keys = await cache.keys(`*${userId}*`);
-      await Promise.all(keys.map((k) => cache.del(k)));
-    } catch {
-      // Silencioso se o cache não estiver disponível
-    }
   }
 
   private async dispatchAlerts(userId: string) {

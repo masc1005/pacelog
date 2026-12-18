@@ -9,6 +9,8 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
     PORT: z.coerce.number().default(3333),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
+    ENABLE_TEST_ERROR_ROUTE: z.enum(['true', 'false']).optional(),
     MONGODB_URI: z.string().default(DEV_DEFAULT_MONGO_URI),
     APP_ORIGIN: z.string().default('http://localhost:5173'),
     ALLOWED_ORIGINS: z.string().optional(),
