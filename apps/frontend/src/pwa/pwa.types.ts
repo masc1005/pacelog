@@ -13,7 +13,7 @@ export type SyncOperationType =
   | 'update_injury'
   | 'delete_injury';
 
-export type SyncStatus = 'pending' | 'syncing' | 'failed' | 'synced';
+export type SyncStatus = 'pending' | 'syncing' | 'conflict' | 'failed' | 'synced';
 
 export interface SyncQueueItem {
   /** Identificador único da operação na fila */

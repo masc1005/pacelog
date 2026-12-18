@@ -134,6 +134,9 @@ sessionSchema.index({ userId: 1, startedAt: -1 });
 // 3. Índice composto para filtros por modalidade + ordenação cronológica
 sessionSchema.index({ userId: 1, sportKey: 1, startedAt: -1 });
 
+// 4. Índice composto para cálculo de streak por status + data (covered scan de startedAt)
+sessionSchema.index({ userId: 1, status: 1, startedAt: -1 });
+
 export const SessionModel = mongoose.model<ISessionDocument>(
   'Session',
   sessionSchema

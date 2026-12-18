@@ -21,11 +21,13 @@ import {
   type BossInjuryContextItem,
 } from '../../src/modules/ranking/boss-gate.generator.js';
 import {
+  BossGateService,
   evaluateBossConditionsAgainstSessions,
   normalizeDefeatedSummary,
   resolveRerollEligibility,
   toActiveBossDTO,
 } from '../../src/modules/ranking/boss-gate.service.js';
+import { InjuryModel } from '../../src/modules/injuries/injury.model.js';
 
 const NOW = new Date('2026-12-08T18:00:00.000Z');
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -554,5 +556,219 @@ describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano n
       lastRerolledAt: null,
     });
     expect(() => ActiveBossGateSchema.parse(activeDto)).not.toThrow();
+  });
+
+  it('limita currentValue abaixo de targetValue quando hits parciais acumulados excedem a meta sem completar o critério', () => {
+    const spawnedAt = new Date(NOW.getTime() - 3 * MS_PER_DAY);
+    const conditions: BossConditionDTO[] = [
+      {
+        id: 'c_accum_partial',
+        type: 'BOXING_ROUNDS_ACCUMULATED',
+        sportSlug: 'boxing',
+        sportName: 'Boxe',
+        label: 'Acumular 20 rounds de Boxe (RPE >= 8)',
+        targetValue: 20,
+        minAllowedTarget: 16,
+        maxAllowedTarget: 24,
+        currentValue: 0,
+        minRpe: 8,
+        unit: 'rounds',
+        mode: 'accumulated',
+        progressPercent: 0,
+        completed: false,
+      },
+    ];
+
+    // 10 rounds válidos + 20 rounds com RPE 6/8 (parcial = 15) => soma efetiva 25 >= 20, mas fullSum = 10 < 20
+    const evaluated = evaluateBossConditionsAgainstSessions({
+      conditions,
+      windowDays: 7,
+      spawnedAt,
+      referenceDate: NOW,
+      sessions: [
+        {
+          id: 'bx-full',
+          sportKey: 'boxing',
+          startedAt: new Date(spawnedAt.getTime() + 60_000),
+          durationSeconds: 2400,
+          rpe: 8,
+          metrics: { roundsCount: 10 },
+        },
+        {
+          id: 'bx-partial-1',
+          sportKey: 'boxing',
+          startedAt: new Date(spawnedAt.getTime() + 120_000),
+          durationSeconds: 3600,
+          rpe: 6,
+          metrics: { roundsCount: 20 },
+        },
+      ],
+    });
+
+    expect(evaluated.isDefeated).toBe(false);
+    expect(evaluated.conditions[0].completed).toBe(false);
+    expect(evaluated.conditions[0].progressPercent).toBeLessThanOrEqual(95);
+    expect(evaluated.conditions[0].currentValue).toBeLessThan(20);
+    expect(evaluated.conditions[0].partialHitNote).toContain('Hit parcial');
+  });
+
+  it('não chama doc.save() em reconcileForUser quando o progresso do Boss ativo não sofreu alteração', async () => {
+    const service = new BossGateService();
+    const userId = '507f1f77bcf86cd799439011';
+    const spawnedAt = new Date(NOW.getTime() - MS_PER_DAY);
+
+    const doc = new BossGateProgressModel({
+      userId,
+      ladderVersion: 50,
+      highestUnlockedLevel: 11,
+      defeatedBosses: [],
+      activeBoss: {
+        id: 'boss-no-write',
+        sourceTierLevel: 11,
+        sourceTierTitle: 'Aspirante do Santuário',
+        sourceUniverse: 'saint_seiya',
+        lockedLevel: 11,
+        targetLevel: 12,
+        targetTierTitle: 'Guerreiro de Escudos',
+        universe: 'vikings',
+        accentColor: '#10B981',
+        era: 2,
+        difficultyTier: 'moderado',
+        difficultyBadge: 'Duelo de Patamar',
+        isEraMilestone: false,
+        bossName: 'Guardião Imutável',
+        bossTitle: 'Prova Estável',
+        drawnSports: ['running'],
+        drawnSportNames: ['Corrida'],
+        lore: 'Lore de estabilidade.',
+        tacticalTip: 'Mantenha o ritmo.',
+        hpRemainingPercent: 100,
+        gateMinPoints: 2780,
+        windowDays: 7,
+        spawnedAt,
+        expiresAt: null,
+        conditions: [
+          {
+            id: 'cond-run-stable',
+            type: 'RUNNING_DISTANCE_KM',
+            sportSlug: 'running',
+            sportName: 'Corrida',
+            label: 'Correr 5 km em uma sessão',
+            targetValue: 5,
+            currentValue: 0,
+            progressPercent: 0,
+            completed: false,
+            unit: 'km',
+            mode: 'single_session',
+            minAllowedTarget: 3,
+            maxAllowedTarget: 15,
+            partialHitNote: null,
+          },
+        ],
+      },
+    });
+
+    const saveSpy = vi.spyOn(doc, 'save').mockResolvedValue(doc);
+    const findOneSpy = vi.spyOn(BossGateProgressModel, 'findOne').mockResolvedValue(doc as any);
+    const injuryFindSpy = vi.spyOn(InjuryModel, 'find').mockReturnValue({
+      select: () => ({
+        lean: () => Promise.resolve([]),
+      }),
+    } as any);
+
+    try {
+      const result = await service.reconcileForUser({
+        userId,
+        totalOverallPoints: 2400,
+        earnedTier: getRankingTierByLevel(11),
+        earnedNextTier: getRankingTierByLevel(12),
+        earnedPointsToNextTier: 380,
+        earnedProgressPercent: 60,
+        userSports: [{ sportKey: 'running', displayName: 'Corrida', isActive: true }],
+        sessions: [],
+      });
+
+      expect(result.bossStatus).toBe('ACTIVE');
+      expect(result.activeBoss?.hpRemainingPercent).toBe(100);
+      expect(saveSpy).not.toHaveBeenCalled();
+    } finally {
+      saveSpy.mockRestore();
+      findOneSpy.mockRestore();
+      injuryFindSpy.mockRestore();
+    }
+  });
+
+  it('serializa reconcileForUser e rerollActiveBoss concorrentes para o mesmo userId', async () => {
+    const service = new BossGateService();
+    const userId = '507f1f77bcf86cd799439022';
+    const order: string[] = [];
+
+    let releaseReconcile!: () => void;
+    const reconcileGate = new Promise<void>((resolve) => {
+      releaseReconcile = resolve;
+    });
+
+    const reconcileExecSpy = vi
+      .spyOn(service as any, 'executeReconcileForUser')
+      .mockImplementation(async () => {
+        order.push('reconcile:start');
+        await reconcileGate;
+        order.push('reconcile:end');
+        return {
+          effectiveTier: getRankingTierByLevel(1),
+          effectiveNextTier: getRankingTierByLevel(2),
+          effectivePointsToNextTier: 100,
+          effectiveProgressPercent: 50,
+          isPromotionLocked: false,
+          bossStatus: 'ACTIVE',
+          gateStatus: 'IN_PROGRESS',
+          bankedXp: 0,
+          activeBoss: null,
+          currentLevelDefeatedBoss: null,
+          pendingSpawnReason: null,
+          defeatedBosses: [],
+          recentDefeatedBoss: null,
+          bossDefeatedEvent: null,
+        };
+      });
+
+    const rerollExecSpy = vi
+      .spyOn(service as any, 'executeRerollActiveBoss')
+      .mockImplementation(async () => {
+        order.push('reroll:start');
+        order.push('reroll:end');
+      });
+
+    try {
+      const pReconcile = service.reconcileForUser({
+        userId,
+        totalOverallPoints: 100,
+        earnedTier: getRankingTierByLevel(1),
+        earnedNextTier: getRankingTierByLevel(2),
+        earnedPointsToNextTier: 100,
+        earnedProgressPercent: 50,
+        userSports: [{ sportKey: 'running', displayName: 'Corrida', isActive: true }],
+        sessions: [],
+      });
+
+      const pReroll = service.rerollActiveBoss({
+        userId,
+        userSports: [{ sportKey: 'running', displayName: 'Corrida', isActive: true }],
+        sessions: [],
+      });
+
+      // Aguarda microtasks para confirmar que reroll ainda não iniciou enquanto reconcile segura o lock
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(order).toEqual(['reconcile:start']);
+
+      releaseReconcile();
+      await Promise.all([pReconcile, pReroll]);
+
+      expect(order).toEqual(['reconcile:start', 'reconcile:end', 'reroll:start', 'reroll:end']);
+    } finally {
+      reconcileExecSpy.mockRestore();
+      rerollExecSpy.mockRestore();
+    }
   });
 });

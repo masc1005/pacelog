@@ -3,8 +3,8 @@ import { ActiveStrengthSessionModel } from './strength-session.model.js';
 import { StrengthRoutineModel, type IStrengthRoutineDocument } from './strength-routine.model.js';
 import { strengthSessionRepository } from './strength-session.repository.js';
 import { computeFinalMetrics } from './strength-session.metrics.js';
-import { cache } from '../../config/cache.js';
 import { HttpError } from '../../utils/httpError.js';
+import { logger } from '../../utils/logger.js';
 import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
 import {
   StrengthSessionNotActiveError,
@@ -861,12 +861,11 @@ export class StrengthSessionService {
   }
 
   private async invalidateUserCache(userId: string): Promise<void> {
-    await invalidateUserRankingCache(userId);
     try {
-      const keys = await cache.keys(`*${userId}*`);
-      await Promise.all(keys.map((k) => cache.del(k)));
+      // Invalidação determinística O(1) de ranking, progress e goals sem varrer KEYS no Redis
+      await invalidateUserRankingCache(userId);
     } catch (err) {
-      console.warn('[StrengthSessionService] Erro ao invalidar cache do usuário:', err);
+      logger.warn('[StrengthSessionService] Erro ao invalidar cache do usuário:', (err as Error)?.message);
     }
   }
 }

@@ -12,6 +12,7 @@ import {
   dbGetQueueItem,
 } from './indexedDb.service';
 import { API_BASE_URL } from '../../lib/api';
+import { invalidateSwrByPrefix } from '../../lib/swrCache';
 import { emitBossDefeatedEvent } from '../../features/ranking/components/BossDefeatedModal';
 import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
 
@@ -113,154 +114,222 @@ export type ProcessResult = {
   conflicts: SyncQueueItem[];
 };
 
+function extractReadableHttpError(data: any, status: number): string {
+  if (typeof data?.error?.message === 'string' && data.error.message.trim()) {
+    return data.error.message.trim();
+  }
+  if (typeof data?.message === 'string' && data.message.trim()) {
+    return data.message.trim();
+  }
+  if (typeof data?.error === 'string' && data.error.trim()) {
+    return data.error.trim();
+  }
+  if (typeof data?.error?.code === 'string' && data.error.code.trim()) {
+    return data.error.code.trim();
+  }
+  return `HTTP ${status}`;
+}
+
+async function executeProcessQueue(
+  userId: string,
+  onConflict?: (item: SyncQueueItem, remoteUpdatedAt: string, remoteData: Record<string, unknown>) => void
+): Promise<ProcessResult> {
+  const result: ProcessResult = { synced: 0, failed: 0, skipped: 0, conflicts: [] };
+
+  const allItems = await dbGetQueueItemsByUser(userId);
+  const pending = allItems.filter((i) => i.status === 'pending' || i.status === 'syncing');
+
+  // Agrupar por entityTable+clientUuid para garantir ordem intra-entidade
+  const groups = new Map<string, SyncQueueItem[]>();
+  for (const item of pending) {
+    const key = `${item.entityTable}::${item.clientUuid}`;
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+
+  // Processar cada grupo sequencialmente
+  let authPaused = false;
+  for (const [, group] of groups) {
+    if (authPaused) break;
+
+    for (const item of group) {
+      const latestItem = await dbGetQueueItem(item.id);
+      if (
+        !latestItem ||
+        latestItem.status === 'synced' ||
+        latestItem.status === 'failed' ||
+        latestItem.status === 'conflict'
+      ) {
+        result.skipped++;
+        continue;
+      }
+
+      // Respeitar janela de backoff antes de reenviar
+      if (latestItem.nextRetryAt && Date.now() < new Date(latestItem.nextRetryAt).getTime()) {
+        result.skipped++;
+        continue;
+      }
+
+      // Marcar como syncing
+      await dbPutQueueItem({ ...latestItem, status: 'syncing' });
+
+      try {
+        const url = resolveEndpointUrl(latestItem.apiEndpoint);
+        const response = await fetch(url, {
+          method: latestItem.method,
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: latestItem.method === 'DELETE' ? undefined : JSON.stringify(latestItem.payload),
+        });
+
+        if (response.ok || response.status === 204) {
+          if (response.status !== 204) {
+            const payloadData = await response.json().catch(() => null);
+            const defeatedEvent =
+              payloadData?.bossDefeatedEvent ?? payloadData?.data?.bossDefeatedEvent;
+            if (defeatedEvent) {
+              emitBossDefeatedEvent(defeatedEvent);
+            }
+          }
+          if (latestItem.entityTable === 'sessions' || latestItem.entityTable === 'strength') {
+            invalidateFrontendRankingCache();
+            invalidateSwrByPrefix('progress:');
+            invalidateSwrByPrefix('home:');
+          }
+          // Sucesso — remover da fila
+          await dbDeleteQueueItem(latestItem.id);
+          result.synced++;
+        } else if (response.status === 401) {
+          // Sessão expirada offline — preservar item como pending para sincronizar após re-login
+          await dbPutQueueItem({
+            ...latestItem,
+            status: 'pending',
+            lastError: 'AUTH_REQUIRED',
+            lastAttemptAt: new Date().toISOString(),
+          });
+          result.skipped++;
+          authPaused = true;
+          break;
+        } else if (response.status === 409) {
+          // Conflito — marcar como conflict para impedir loop infinito até resolução do usuário
+          const data = await response.json().catch(() => ({}));
+          const remoteUpdatedAt = data?.data?.updatedAt ?? data?.updatedAt ?? new Date().toISOString();
+          const remoteData = data?.data ?? data ?? {};
+          const conflictItem: SyncQueueItem = {
+            ...latestItem,
+            status: 'conflict',
+            lastError: 'CONFLICT',
+            lastAttemptAt: new Date().toISOString(),
+          };
+          result.conflicts.push(conflictItem);
+          await dbPutQueueItem(conflictItem);
+          onConflict?.(conflictItem, remoteUpdatedAt, remoteData);
+          // Aborta o restante do grupo para preservar FIFO estrito
+          break;
+        } else if (response.status >= 400 && response.status < 500) {
+          // Falha de validação/permissão (400, 403, 404, 422, etc.) — não retentar automaticamente
+          const data = await response.json().catch(() => ({}));
+          await dbPutQueueItem({
+            ...latestItem,
+            status: 'failed',
+            lastError: extractReadableHttpError(data, response.status),
+            lastAttemptAt: new Date().toISOString(),
+            attempts: (latestItem.attempts ?? 0) + 1,
+          });
+          result.failed++;
+          // Aborta o restante do grupo para preservar FIFO estrito (sem travar outros grupos)
+          break;
+        } else {
+          // Falha de servidor (5xx) — retentar com backoff
+          throw new Error(`HTTP ${response.status}`);
+        }
+      } catch (err) {
+        const newAttempts = (latestItem.attempts ?? 0) + 1;
+        const lastError = err instanceof Error ? err.message : String(err);
+
+        if (newAttempts >= MAX_AUTO_RETRIES) {
+          // Excedeu tentativas — marcar como failed
+          await dbPutQueueItem({
+            ...latestItem,
+            status: 'failed',
+            attempts: newAttempts,
+            lastError,
+            lastAttemptAt: new Date().toISOString(),
+            nextRetryAt: undefined,
+          });
+          result.failed++;
+          break;
+        } else {
+          // Devolver para pending com backoff exponencial real via nextRetryAt
+          const delay = backoffDelay(newAttempts);
+          const now = Date.now();
+          await dbPutQueueItem({
+            ...latestItem,
+            status: 'pending',
+            attempts: newAttempts,
+            lastError,
+            lastAttemptAt: new Date(now).toISOString(),
+            nextRetryAt: new Date(now + delay).toISOString(),
+          });
+          result.skipped++;
+          // Encerra o grupo atual para preservar ordem FIFO até a janela de backoff expirar
+          break;
+        }
+      }
+    }
+  }
+
+  return result;
+}
+
 /**
  * Processa todos os itens pendentes da fila para um usuário.
- * Respeita FIFO por (entityTable, clientUuid).
+ * Respeita FIFO por (entityTable, clientUuid) e coordena entre abas via Web Locks API.
  * Retorna um resumo dos resultados.
  */
 export async function processQueue(
   userId: string,
   onConflict?: (item: SyncQueueItem, remoteUpdatedAt: string, remoteData: Record<string, unknown>) => void
 ): Promise<ProcessResult> {
-  if (isProcessingLocked) {
-    return { synced: 0, failed: 0, skipped: 0, conflicts: [] };
-  }
+  const emptyResult: ProcessResult = { synced: 0, failed: 0, skipped: 0, conflicts: [] };
 
-  isProcessingLocked = true;
-  const result: ProcessResult = { synced: 0, failed: 0, skipped: 0, conflicts: [] };
-
-  try {
-    const allItems = await dbGetQueueItemsByUser(userId);
-    const pending = allItems.filter((i) => i.status === 'pending' || i.status === 'syncing');
-
-    // Agrupar por entityTable+clientUuid para garantir ordem intra-entidade
-    const groups = new Map<string, SyncQueueItem[]>();
-    for (const item of pending) {
-      const key = `${item.entityTable}::${item.clientUuid}`;
-      const group = groups.get(key) ?? [];
-      group.push(item);
-      groups.set(key, group);
+  const runWithLocalLock = async (): Promise<ProcessResult> => {
+    if (isProcessingLocked) {
+      return emptyResult;
     }
 
-    // Processar cada grupo sequencialmente
-    let authPaused = false;
-    for (const [, group] of groups) {
-      if (authPaused) break;
+    isProcessingLocked = true;
+    try {
+      return await executeProcessQueue(userId, onConflict);
+    } finally {
+      isProcessingLocked = false;
+      notifyQueueUpdated();
+    }
+  };
 
-      for (const item of group) {
-        const latestItem = await dbGetQueueItem(item.id);
-        if (!latestItem || latestItem.status === 'synced' || latestItem.status === 'failed') {
-          result.skipped++;
-          continue;
+  const navLocks =
+    typeof navigator !== 'undefined' &&
+    navigator?.locks &&
+    typeof navigator.locks.request === 'function'
+      ? navigator.locks
+      : null;
+
+  if (navLocks) {
+    const lockResult = await navLocks.request(
+      'pacelog_sync_queue',
+      { ifAvailable: true },
+      async (lock) => {
+        if (!lock) {
+          return emptyResult;
         }
-
-        // Respeitar janela de backoff antes de reenviar
-        if (latestItem.nextRetryAt && Date.now() < new Date(latestItem.nextRetryAt).getTime()) {
-          result.skipped++;
-          continue;
-        }
-
-        // Marcar como syncing
-        await dbPutQueueItem({ ...latestItem, status: 'syncing' });
-
-        try {
-          const url = resolveEndpointUrl(latestItem.apiEndpoint);
-          const response = await fetch(url, {
-            method: latestItem.method,
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: latestItem.method === 'DELETE' ? undefined : JSON.stringify(latestItem.payload),
-          });
-
-          if (response.ok || response.status === 204) {
-            if (response.status !== 204) {
-              const payloadData = await response.json().catch(() => null);
-              const defeatedEvent =
-                payloadData?.bossDefeatedEvent ?? payloadData?.data?.bossDefeatedEvent;
-              if (defeatedEvent) {
-                emitBossDefeatedEvent(defeatedEvent);
-              }
-            }
-            if (latestItem.entityTable === 'sessions' || latestItem.entityTable === 'strength') {
-              invalidateFrontendRankingCache();
-            }
-            // Sucesso — remover da fila
-            await dbDeleteQueueItem(latestItem.id);
-            result.synced++;
-          } else if (response.status === 401 || response.status === 403) {
-            // Sessão expirada offline — preservar item como pending para sincronizar após re-login
-            await dbPutQueueItem({
-              ...latestItem,
-              status: 'pending',
-              lastError: 'AUTH_REQUIRED',
-              lastAttemptAt: new Date().toISOString(),
-            });
-            result.skipped++;
-            authPaused = true;
-            break;
-          } else if (response.status === 409) {
-            // Conflito — detectar e notificar
-            const data = await response.json().catch(() => ({}));
-            const remoteUpdatedAt = data?.data?.updatedAt ?? data?.updatedAt ?? new Date().toISOString();
-            const remoteData = data?.data ?? data ?? {};
-            result.conflicts.push(latestItem);
-            await dbPutQueueItem({ ...latestItem, status: 'pending', lastError: 'CONFLICT' });
-            onConflict?.(latestItem, remoteUpdatedAt, remoteData);
-          } else if (response.status >= 400 && response.status < 500) {
-            // Falha de validação/negócio — não retentar automaticamente
-            const data = await response.json().catch(() => ({}));
-            await dbPutQueueItem({
-              ...latestItem,
-              status: 'failed',
-              lastError: data?.error ?? `HTTP ${response.status}`,
-              lastAttemptAt: new Date().toISOString(),
-              attempts: (latestItem.attempts ?? 0) + 1,
-            });
-            result.failed++;
-          } else {
-            // Falha de servidor (5xx) — retentar com backoff
-            throw new Error(`HTTP ${response.status}`);
-          }
-        } catch (err) {
-          const newAttempts = (latestItem.attempts ?? 0) + 1;
-          const lastError = err instanceof Error ? err.message : String(err);
-
-          if (newAttempts >= MAX_AUTO_RETRIES) {
-            // Excedeu tentativas — marcar como failed
-            await dbPutQueueItem({
-              ...latestItem,
-              status: 'failed',
-              attempts: newAttempts,
-              lastError,
-              lastAttemptAt: new Date().toISOString(),
-              nextRetryAt: undefined,
-            });
-            result.failed++;
-          } else {
-            // Devolver para pending com backoff exponencial real via nextRetryAt
-            const delay = backoffDelay(newAttempts);
-            const now = Date.now();
-            await dbPutQueueItem({
-              ...latestItem,
-              status: 'pending',
-              attempts: newAttempts,
-              lastError,
-              lastAttemptAt: new Date(now).toISOString(),
-              nextRetryAt: new Date(now + delay).toISOString(),
-            });
-            result.skipped++;
-            // Encerra o grupo atual para preservar ordem FIFO até a janela de backoff expirar
-            break;
-          }
-        }
+        return runWithLocalLock();
       }
-    }
-  } finally {
-    isProcessingLocked = false;
-    notifyQueueUpdated();
+    );
+    return lockResult ?? emptyResult;
   }
 
-  return result;
+  return runWithLocalLock();
 }
 
 /** Remove item permanentemente da fila (dismiss de falhas pelo usuário) */

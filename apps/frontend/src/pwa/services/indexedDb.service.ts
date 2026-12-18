@@ -13,6 +13,11 @@ const STORE_SYNC_QUEUE = 'sync_queue';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
+function isInvalidStateError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  return (err as { name?: string }).name === 'InvalidStateError';
+}
+
 function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
 
@@ -33,7 +38,17 @@ function openDb(): Promise<IDBDatabase> {
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
     request.onerror = () => {
       dbPromise = null;
       reject(request.error);
@@ -47,12 +62,31 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
+async function withDbRetry<T>(operation: (db: IDBDatabase) => Promise<T>): Promise<T> {
+  try {
+    const db = await openDb();
+    return await operation(db);
+  } catch (err) {
+    if (!isInvalidStateError(err)) {
+      throw err;
+    }
+    dbPromise = null;
+    const reopenedDb = await openDb();
+    return operation(reopenedDb);
+  }
+}
+
+/** Utilitário interno para testes resetarem o handle em cache do IndexedDB. */
+export function _resetIndexedDbConnectionForTests(): void {
+  dbPromise = null;
+}
+
 function runTransaction<T>(
   storeName: string,
   mode: IDBTransactionMode,
   fn: (store: IDBObjectStore) => IDBRequest<T>
 ): Promise<T> {
-  return openDb().then(
+  return withDbRetry(
     (db) =>
       new Promise<T>((resolve, reject) => {
         const tx = db.transaction(storeName, mode);
@@ -92,7 +126,7 @@ export async function dbDeleteQueueItem(id: string): Promise<void> {
 
 /** Lista todos os itens da fila para um usuário específico, ordenados por createdAt */
 export function dbGetQueueItemsByUser(userId: string): Promise<SyncQueueItem[]> {
-  return openDb().then(
+  return withDbRetry(
     (db) =>
       new Promise<SyncQueueItem[]>((resolve, reject) => {
         const tx = db.transaction(STORE_SYNC_QUEUE, 'readonly');
@@ -106,6 +140,7 @@ export function dbGetQueueItemsByUser(userId: string): Promise<SyncQueueItem[]> 
           resolve(items);
         };
         request.onerror = () => reject(request.error);
+        tx.onerror = () => reject(tx.error);
       })
   );
 }
@@ -115,7 +150,7 @@ export function dbGetQueueItemsByUser(userId: string): Promise<SyncQueueItem[]> 
  * Chamado no logout para evitar vazamento de dados entre atletas.
  */
 export function dbPurgeUser(userId: string): Promise<void> {
-  return openDb().then(
+  return withDbRetry(
     (db) =>
       new Promise<void>((resolve, reject) => {
         const tx = db.transaction(STORE_SYNC_QUEUE, 'readwrite');
@@ -130,6 +165,7 @@ export function dbPurgeUser(userId: string): Promise<void> {
             cursor.continue();
           }
         };
+        cursorRequest.onerror = () => reject(cursorRequest.error);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       })
