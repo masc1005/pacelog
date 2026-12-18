@@ -3,7 +3,7 @@ import { UserSportModel, type IUserSport } from './userSport.model.js';
 import { OFFICIAL_SPORTS } from '../sports/sport.seed.js';
 import { randomUUID } from 'crypto';
 import { HttpError } from '../../utils/httpError.js';
-import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
+import { invalidateUserDomainCaches } from '../../config/userDomainCache.js';
 import {
   resolveSportDomain,
   type AthleticDomainId,
@@ -57,7 +57,7 @@ export class SettingsService {
       input.weekStart !== undefined ||
       input.streakGraceDays !== undefined
     ) {
-      await invalidateUserRankingCache(userId);
+      await invalidateUserDomainCaches(userId);
     }
 
     return this.mapSettingsToDTO(settings);
@@ -140,7 +140,7 @@ export class SettingsService {
       }));
 
       await UserSportModel.insertMany(initialSports);
-      await invalidateUserRankingCache(userId);
+      await invalidateUserDomainCaches(userId);
       userSports = await UserSportModel.find({ userId }).sort({ isCustom: 1, createdAt: 1 });
     } else {
       const existingKeys = new Set(userSports.map((s) => s.sportKey));
@@ -207,7 +207,7 @@ export class SettingsService {
       metricsConfig: defaultMetrics,
     });
 
-    await invalidateUserRankingCache(userId);
+    await invalidateUserDomainCaches(userId);
 
     return this.mapSportToDTO(newSport);
   }
@@ -242,7 +242,7 @@ export class SettingsService {
     }
 
     if (input.isActive !== undefined || input.domain !== undefined) {
-      await invalidateUserRankingCache(userId);
+      await invalidateUserDomainCaches(userId);
     }
 
     return this.mapSportToDTO(updated);

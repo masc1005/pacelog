@@ -17,16 +17,11 @@ import { notificationService } from '../notifications/notification.service.js';
 import { progressService } from '../progress/progress.service.js';
 import { gearService } from '../gear/gear.service.js';
 import { calculateActiveStreak } from '../progress/streak.service.js';
-import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
+import { invalidateUserDomainCaches } from '../../config/userDomainCache.js';
 import { getGearImpact, RunningSplitsArraySchema } from '@pacelog/shared';
 import type { SessionSummaryDTO, SportKey, SportSummaryStats } from '@pacelog/shared';
 import { UserSportModel } from '../settings/userSport.model.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
-import { cache } from '../../config/cache.js';
-import {
-  invalidateUserProgressCache,
-  invalidateUserGoalsCache,
-} from '../progress/progress.cache.js';
 import type { ISessionDocument } from './session.model.js';
 
 export class SessionService {
@@ -190,24 +185,8 @@ export class SessionService {
   }
 
   private async invalidateUserCache(userId: string): Promise<void> {
-    await Promise.all([
-      invalidateUserRankingCache(userId),
-      invalidateUserProgressCache(userId),
-      invalidateUserGoalsCache(userId),
-    ]);
-    try {
-      const patterns = [
-        `*${userId}*`,
-        `user:${userId}:progress*`,
-        `user:${userId}:insights*`,
-        `user:${userId}:ranking*`,
-      ];
-      const keyGroups = await Promise.all(patterns.map((pattern) => cache.keys(pattern)));
-      const uniqueKeys = Array.from(new Set(keyGroups.flat()));
-      await Promise.all(uniqueKeys.map((k) => cache.del(k)));
-    } catch {
-      // Silencioso se o cache não estiver disponível
-    }
+    // Invalidação determinística O(1) de ranking, progress e goals sem varrer KEYS no Redis
+    await invalidateUserDomainCaches(userId);
   }
 
   private async dispatchAlerts(userId: string) {

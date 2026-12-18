@@ -130,6 +130,30 @@ function extractReadableHttpError(data: any, status: number): string {
   return `HTTP ${status}`;
 }
 
+function invalidateCachesForSyncedEntity(entityTable: string): void {
+  switch (entityTable) {
+    case 'sessions':
+    case 'strength_sessions':
+    case 'strength':
+    case 'settings':
+      invalidateFrontendRankingCache();
+      invalidateSwrByPrefix('progress:');
+      invalidateSwrByPrefix('home:');
+      break;
+    case 'goals':
+    case 'injuries':
+    case 'readiness':
+      invalidateSwrByPrefix('progress:');
+      invalidateSwrByPrefix('home:');
+      break;
+    case 'schedule':
+      invalidateSwrByPrefix('home:');
+      break;
+    default:
+      break;
+  }
+}
+
 async function executeProcessQueue(
   userId: string,
   onConflict?: (item: SyncQueueItem, remoteUpdatedAt: string, remoteData: Record<string, unknown>) => void
@@ -137,11 +161,12 @@ async function executeProcessQueue(
   const result: ProcessResult = { synced: 0, failed: 0, skipped: 0, conflicts: [] };
 
   const allItems = await dbGetQueueItemsByUser(userId);
-  const pending = allItems.filter((i) => i.status === 'pending' || i.status === 'syncing');
 
-  // Agrupar por entityTable+clientUuid para garantir ordem intra-entidade
+  // Agrupar todos os itens (já ordenados por createdAt) por entityTable+clientUuid
+  // ANTES de filtrar por status, para que um item anterior em failed/conflict bloqueie
+  // o restante do grupo também em execuções subsequentes da fila.
   const groups = new Map<string, SyncQueueItem[]>();
-  for (const item of pending) {
+  for (const item of allItems) {
     const key = `${item.entityTable}::${item.clientUuid}`;
     const group = groups.get(key) ?? [];
     group.push(item);
@@ -155,20 +180,24 @@ async function executeProcessQueue(
 
     for (const item of group) {
       const latestItem = await dbGetQueueItem(item.id);
-      if (
-        !latestItem ||
-        latestItem.status === 'synced' ||
-        latestItem.status === 'failed' ||
-        latestItem.status === 'conflict'
-      ) {
-        result.skipped++;
+      if (!latestItem || latestItem.status === 'synced') {
         continue;
       }
 
-      // Respeitar janela de backoff antes de reenviar
+      if (latestItem.status === 'failed' || latestItem.status === 'conflict') {
+        result.skipped++;
+        // Bloqueia operações posteriores do mesmo (entityTable, clientUuid) até resolução/descarte
+        break;
+      }
+
+      if (latestItem.status !== 'pending' && latestItem.status !== 'syncing') {
+        continue;
+      }
+
+      // Respeitar janela de backoff antes de reenviar (break para preservar FIFO estrito)
       if (latestItem.nextRetryAt && Date.now() < new Date(latestItem.nextRetryAt).getTime()) {
         result.skipped++;
-        continue;
+        break;
       }
 
       // Marcar como syncing
@@ -192,11 +221,7 @@ async function executeProcessQueue(
               emitBossDefeatedEvent(defeatedEvent);
             }
           }
-          if (latestItem.entityTable === 'sessions' || latestItem.entityTable === 'strength') {
-            invalidateFrontendRankingCache();
-            invalidateSwrByPrefix('progress:');
-            invalidateSwrByPrefix('home:');
-          }
+          invalidateCachesForSyncedEntity(latestItem.entityTable);
           // Sucesso — remover da fila
           await dbDeleteQueueItem(latestItem.id);
           result.synced++;

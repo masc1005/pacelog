@@ -15,8 +15,11 @@ import {
 import {
   buildUserRankingCacheKey,
   buildUserRankingDetailsCacheKey,
-  invalidateUserRankingCache,
-} from '../../src/modules/ranking/ranking.service.js';
+  buildUserTalentTreeCacheKey,
+  invalidateUserDomainCaches,
+} from '../../src/config/userDomainCache.js';
+import { invalidateUserRankingCache } from '../../src/modules/ranking/ranking.service.js';
+import { isTestErrorRouteEnabled } from '../../src/app.js';
 
 describe('Cache Service — InMemoryCache, UpstashCache e invalidação O(1) sem KEYS', () => {
   afterEach(() => {
@@ -75,9 +78,31 @@ describe('Cache Service — InMemoryCache, UpstashCache e invalidação O(1) sem
     expect(mockClient.eval).toHaveBeenCalledTimes(1);
     const [script, keys, args] = (mockClient.eval as any).mock.calls[0];
     expect(String(script)).toContain("redis.call('INCR', KEYS[1])");
+    expect(String(script)).toContain("redis.call('TTL', KEYS[1]) == -1");
     expect(String(script)).toContain("redis.call('EXPIRE', KEYS[1]");
     expect(keys).toEqual(['rl:ai:user-1:100']);
     expect(args).toEqual([60]);
+  });
+
+  it('mantém /api/test-error sempre desabilitada em produção mesmo com ENABLE_TEST_ERROR_ROUTE=true', () => {
+    expect(
+      isTestErrorRouteEnabled({ NODE_ENV: 'production', ENABLE_TEST_ERROR_ROUTE: 'true' })
+    ).toBe(false);
+    expect(
+      isTestErrorRouteEnabled({ NODE_ENV: 'production', ENABLE_TEST_ERROR_ROUTE: undefined })
+    ).toBe(false);
+    expect(
+      isTestErrorRouteEnabled({ NODE_ENV: 'staging', ENABLE_TEST_ERROR_ROUTE: undefined })
+    ).toBe(false);
+    expect(
+      isTestErrorRouteEnabled({ NODE_ENV: 'staging', ENABLE_TEST_ERROR_ROUTE: 'true' })
+    ).toBe(true);
+    expect(
+      isTestErrorRouteEnabled({ NODE_ENV: 'development', ENABLE_TEST_ERROR_ROUTE: undefined })
+    ).toBe(true);
+    expect(
+      isTestErrorRouteEnabled({ NODE_ENV: 'test', ENABLE_TEST_ERROR_ROUTE: undefined })
+    ).toBe(true);
   });
 
   it('invalidação de progress, goals e ranking funciona em O(1) sem chamar cache.keys()', async () => {
@@ -119,9 +144,26 @@ describe('Cache Service — InMemoryCache, UpstashCache e invalidação O(1) sem
 
     await cache.set(buildUserRankingCacheKey(userId), '{"ok":true}', { ex: 300 });
     await cache.set(buildUserRankingDetailsCacheKey(userId), '{"ok":true}', { ex: 300 });
+    await cache.set(buildUserTalentTreeCacheKey(userId), '{"ok":true}', { ex: 300 });
     await invalidateUserRankingCache(userId);
     expect(await cache.get(buildUserRankingCacheKey(userId))).toBeNull();
     expect(await cache.get(buildUserRankingDetailsCacheKey(userId))).toBeNull();
+    expect(await cache.get(buildUserTalentTreeCacheKey(userId))).toBeNull();
+
+    // Invalidação multi-domínio (usada por session/strength/profile/settings) limpa ranking + progress + goals em O(1)
+    await cache.set(buildUserRankingCacheKey(userId), '{"ok":true}', { ex: 300 });
+    await invalidateUserDomainCaches(userId);
+    expect(await cache.get(buildUserRankingCacheKey(userId))).toBeNull();
+    const p4 = await getOrSetJsonCache(progKey, 300, async () => {
+      progressLoads += 1;
+      return { v: progressLoads };
+    });
+    const g3 = await getOrSetJsonCache(goalKey, 180, async () => {
+      goalLoads += 1;
+      return { g: goalLoads };
+    });
+    expect(p4.v).toBe(3);
+    expect(g3.g).toBe(3);
 
     // Nenhuma chamada bloqueante a KEYS foi executada
     expect(keysSpy).not.toHaveBeenCalled();

@@ -15,10 +15,8 @@ import { ActiveStrengthSessionModel } from '../strength/strength-session.model.j
 import { ExerciseModel } from '../strength/exercise.model.js';
 import { InjuryModel } from '../injuries/injury.model.js';
 import { injuryService } from '../injuries/injury.service.js';
-import {
-  invalidateUserRankingCache,
-  rankingService,
-} from '../ranking/ranking.service.js';
+import { rankingService } from '../ranking/ranking.service.js';
+import { invalidateUserDomainCaches } from '../../config/userDomainCache.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { HttpError } from '../../utils/httpError.js';
 import type { RankingSummary, SportKey, TalentTreeDTO } from '@pacelog/shared';
@@ -61,7 +59,7 @@ export async function updateProfile(
     payload.convergenceFocusDomains !== undefined ||
     payload.equippedSynergyTitleId !== undefined
   ) {
-    await invalidateUserRankingCache(userId);
+    await invalidateUserDomainCaches(userId);
   }
 
   return profile;
@@ -99,7 +97,7 @@ export async function updateActiveSports(
   );
 
   await syncUserSportActivity(userId, payload.activeSports);
-  await invalidateUserRankingCache(userId);
+  await invalidateUserDomainCaches(userId);
 
   return profile;
 }
@@ -187,7 +185,7 @@ export async function completeOnboarding(
   }
 
   // 5. Invalida caches e retorna o Ranking/Convergência e Árvore recém-forjados
-  await invalidateUserRankingCache(userId);
+  await invalidateUserDomainCaches(userId);
   const [ranking, talentTree] = await Promise.all([
     rankingService.getUserRanking(userId, { bypassCache: true }),
     rankingService.getTalentTree(userId, { bypassCache: true }),

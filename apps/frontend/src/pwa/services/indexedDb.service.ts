@@ -63,14 +63,17 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 async function withDbRetry<T>(operation: (db: IDBDatabase) => Promise<T>): Promise<T> {
+  const attemptPromise = openDb();
   try {
-    const db = await openDb();
+    const db = await attemptPromise;
     return await operation(db);
   } catch (err) {
     if (!isInvalidStateError(err)) {
       throw err;
     }
-    dbPromise = null;
+    if (dbPromise === attemptPromise) {
+      dbPromise = null;
+    }
     const reopenedDb = await openDb();
     return operation(reopenedDb);
   }
@@ -95,6 +98,7 @@ function runTransaction<T>(
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
         tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
       })
   );
 }
@@ -141,6 +145,7 @@ export function dbGetQueueItemsByUser(userId: string): Promise<SyncQueueItem[]> 
         };
         request.onerror = () => reject(request.error);
         tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
       })
   );
 }
@@ -168,6 +173,7 @@ export function dbPurgeUser(userId: string): Promise<void> {
         cursorRequest.onerror = () => reject(cursorRequest.error);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
       })
   );
 }

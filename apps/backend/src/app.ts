@@ -144,12 +144,20 @@ app.get('/api/health', healthHandler);
 app.get('/ping', (_req, res) => res.status(200).send('pong'));
 app.get('/api/ping', (_req, res) => res.status(200).send('pong'));
 
-// Endpoint de teste de captura de exceção para validação de observabilidade (Sentry) — restrito a development/test ou flag explícita
-if (
-  env.NODE_ENV === 'development' ||
-  env.NODE_ENV === 'test' ||
-  env.ENABLE_TEST_ERROR_ROUTE === 'true'
-) {
+export function isTestErrorRouteEnabled(config: {
+  NODE_ENV: string;
+  ENABLE_TEST_ERROR_ROUTE?: string;
+}): boolean {
+  return (
+    config.NODE_ENV !== 'production' &&
+    (config.NODE_ENV === 'development' ||
+      config.NODE_ENV === 'test' ||
+      config.ENABLE_TEST_ERROR_ROUTE === 'true')
+  );
+}
+
+// Endpoint de teste de captura de exceção para validação de observabilidade (Sentry) — nunca habilitado em produção
+if (isTestErrorRouteEnabled(env)) {
   app.get('/api/test-error', (req) => {
     if (req.query.type === 'operational') {
       throw new HttpError(400, 'TEST_OPERATIONAL_ERROR', { field: 'test', reason: 'invalid' });
