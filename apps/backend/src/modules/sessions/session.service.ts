@@ -12,6 +12,7 @@ import type {
 } from './session.schemas.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { HttpError } from '../../utils/httpError.js';
+import { logger } from '../../utils/logger.js';
 import { notificationService } from '../notifications/notification.service.js';
 import { progressService } from '../progress/progress.service.js';
 import { gearService } from '../gear/gear.service.js';
@@ -97,16 +98,35 @@ export class SessionService {
       const filter = scopedFilter(userId, { clientUuid: input.clientUuid });
       // new:false devolve o estado ANTERIOR de forma atômica (null se foi inserção),
       // o que torna a contabilização de equipamento idempotente em retries offline.
-      const preImage = await SessionModel.findOneAndUpdate(
-        filter,
-        { $set: sessionPayload },
-        {
-          new: false,
-          upsert: true,
-          setDefaultsOnInsert: true,
-          runValidators: true,
+      let preImage: any;
+      try {
+        preImage = await SessionModel.findOneAndUpdate(
+          filter,
+          { $set: sessionPayload },
+          {
+            new: false,
+            upsert: true,
+            setDefaultsOnInsert: true,
+            runValidators: true,
+          }
+        ).lean();
+      } catch (err: any) {
+        // Race condition de dois upserts simultâneos com o mesmo (userId, clientUuid):
+        // tenta uma única atualização sobre o documento já inserido pela requisição vencedora.
+        if (err?.code === 11000) {
+          preImage = await SessionModel.findOneAndUpdate(
+            filter,
+            { $set: sessionPayload },
+            {
+              new: false,
+              upsert: false,
+              runValidators: true,
+            }
+          ).lean();
+        } else {
+          throw err;
         }
-      ).lean();
+      }
 
       const session = await SessionModel.findOne(filter);
       if (!session) {
@@ -161,7 +181,7 @@ export class SessionService {
     try {
       await gearService.applyUsageDelta(userId, prev, next);
     } catch (err) {
-      console.error('[SessionService] Failed to apply gear usage:', err);
+      logger.error('[SessionService] Failed to apply gear usage:', err);
     }
   }
 
@@ -181,7 +201,7 @@ export class SessionService {
       const overview = await progressService.getOverview(userId);
       await notificationService.checkAndDispatchAcwrAlerts(userId, overview.acwr);
     } catch (error) {
-      console.error('[SessionService] Error dispatching alerts:', error);
+      logger.error('[SessionService] Error dispatching alerts:', error);
     }
   }
 
@@ -317,11 +337,12 @@ export class SessionService {
   }
 
   /**
-   * Exclui uma sessão garantindo isolamento multi-tenant.
+   * Exclui uma sessão atomicamente garantindo isolamento multi-tenant
+   * e evitando duplo decremento de equipamento sob requisições concorrentes.
    */
   async deleteSession(userId: string, sessionId: string): Promise<void> {
     const filter = scopedFilter(userId, { _id: sessionId });
-    const session = await SessionModel.findOne(filter);
+    const session = await SessionModel.findOneAndDelete(filter);
 
     if (!session) {
       throw new HttpError(404, 'SESSION_NOT_FOUND', { sessionId });
@@ -336,20 +357,19 @@ export class SessionService {
     if (session.sportKey === 'strength') {
       try {
         const { ActiveStrengthSessionModel } = await import('../strength/strength-session.model.js');
-        await ActiveStrengthSessionModel.deleteOne({ _id: sessionId, userId });
+        await ActiveStrengthSessionModel.deleteOne(scopedFilter(userId, { _id: sessionId }));
       } catch (err) {
-        console.error('[SessionService] Failed to delete active strength session:', err);
+        logger.error('[SessionService] Failed to delete active strength session:', err);
       }
     }
 
     try {
       const { InsightModel } = await import('../insights/insight.model.js');
-      await InsightModel.deleteMany({ sessionId, userId });
+      await InsightModel.deleteMany(scopedFilter(userId, { sessionId }));
     } catch {
       // Silencioso se não houver insights
     }
 
-    await SessionModel.deleteOne(filter);
     await this.invalidateUserCache(userId);
   }
 
@@ -412,17 +432,16 @@ export class SessionService {
     const averageRpe =
       totalSessions > 0 ? Math.round((totalRpeSum / totalSessions) * 10) / 10 : 0;
 
-    // Streak de dias consecutivos ativos (respeitando o fuso horário e streakGraceDays do atleta)
-    const [recentSessions, userSettings] = await Promise.all([
-      SessionModel.find({ userId, status: 'completed' })
+    // Streak de dias consecutivos ativos (sem truncamento em 60 sessões; usa índice { userId, status, startedAt })
+    const [completedSessions, userSettings] = await Promise.all([
+      SessionModel.find(scopedFilter(userId, { status: 'completed' }))
         .sort({ startedAt: -1 })
-        .limit(60)
-        .select('startedAt')
+        .select('startedAt -_id')
         .lean(),
-      UserSettingsModel.findOne({ userId }).select('timezone streakGraceDays').lean(),
+      UserSettingsModel.findOne(scopedFilter(userId)).select('timezone streakGraceDays').lean(),
     ]);
     const streakDays = calculateActiveStreak(
-      recentSessions.map((s) => s.startedAt),
+      completedSessions.map((s) => s.startedAt),
       new Date(),
       userSettings?.timezone,
       userSettings?.streakGraceDays ?? 0
