@@ -1,11 +1,17 @@
 import type { Request, Response, NextFunction } from 'express';
 import { strengthSessionService } from './strength-session.service.js';
+import { strengthRoutineService } from './strength-routine.service.js';
 import { rankingService } from '../ranking/ranking.service.js';
 import { strengthAIService } from './strength-ai.service.js';
 import { insightService } from '../insights/insight.service.js';
 import type {
   StartStrengthSessionInput,
   CreateStrengthRoutineInput,
+  CreateRoutinePlanInput,
+  UpdateRoutinePlanInput,
+  LinkRoutineToScheduleInput,
+  CreateStrengthTemplateInput,
+  UpdateStrengthTemplateInput,
   GenerateStrengthWorkoutInput,
   ApplyWorkoutTemplateInput,
   AddExerciseInput,
@@ -127,6 +133,221 @@ export async function startRoutineController(
     const session = await strengthSessionService.startSession(req.userId!, {
       ...(req.body ?? {}),
       routineId: p(req.params.id),
+    });
+    res.status(201).json({ success: true, data: session.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// ==========================================
+// ROTINAS DE TREINO (ROUTINE PLANS) & FICHAS (TEMPLATES)
+// ==========================================
+
+export async function getRoutinePlansOverviewController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const includeArchived = req.query.includeArchived === 'true';
+    const overview = await strengthRoutineService.getOverview(req.userId!, includeArchived);
+    res.status(200).json({ success: true, data: overview });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createRoutinePlanController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const plan = await strengthRoutineService.createRoutinePlan(
+      req.userId!,
+      req.body as CreateRoutinePlanInput
+    );
+    res.status(201).json({ success: true, data: plan });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateRoutinePlanController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const plan = await strengthRoutineService.updateRoutinePlan(
+      req.userId!,
+      p(req.params.planId),
+      req.body as UpdateRoutinePlanInput
+    );
+    res.status(200).json({ success: true, data: plan });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function activateRoutinePlanController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const plan = await strengthRoutineService.activateRoutinePlan(
+      req.userId!,
+      p(req.params.planId)
+    );
+    res.status(200).json({ success: true, data: plan });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteRoutinePlanController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const deleteTemplates = req.query.deleteTemplates === 'true';
+    const result = await strengthRoutineService.deleteRoutinePlan(
+      req.userId!,
+      p(req.params.planId),
+      deleteTemplates
+    );
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function linkRoutineToScheduleController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const result = await strengthRoutineService.linkRoutineToSchedule(
+      req.userId!,
+      p(req.params.planId),
+      req.body as LinkRoutineToScheduleInput
+    );
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function listTemplatesController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const routinePlanId =
+      typeof req.query.routinePlanId === 'string' ? req.query.routinePlanId : undefined;
+    const standalone = req.query.standalone === 'true';
+    const templates = await strengthRoutineService.listTemplates(req.userId!, {
+      routinePlanId,
+      standalone,
+    });
+    res.status(200).json({ success: true, data: templates });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getTemplateByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const template = await strengthRoutineService.getTemplateById(
+      req.userId!,
+      p(req.params.templateId)
+    );
+    res.status(200).json({ success: true, data: template });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createTemplateController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const template = await strengthRoutineService.createTemplate(
+      req.userId!,
+      req.body as CreateStrengthTemplateInput
+    );
+    res.status(201).json({ success: true, data: template });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateTemplateController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const template = await strengthRoutineService.updateTemplate(
+      req.userId!,
+      p(req.params.templateId),
+      req.body as UpdateStrengthTemplateInput
+    );
+    res.status(200).json({ success: true, data: template });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function duplicateTemplateController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const template = await strengthRoutineService.duplicateTemplate(
+      req.userId!,
+      p(req.params.templateId)
+    );
+    res.status(201).json({ success: true, data: template });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteTemplateController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    await strengthRoutineService.deleteTemplate(req.userId!, p(req.params.templateId));
+    res.status(200).json({ success: true, data: { deleted: true } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function startSessionFromTemplateController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const session = await strengthSessionService.startSession(req.userId!, {
+      ...(req.body ?? {}),
+      routineId: p(req.params.templateId),
     });
     res.status(201).json({ success: true, data: session.toJSON() });
   } catch (error) {

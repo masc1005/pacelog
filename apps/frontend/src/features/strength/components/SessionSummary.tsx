@@ -1,10 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   calcSessionVolumeBreakdown,
   calcValidSetsBreakdown,
+  detectTemplateSessionDiff,
   partitionExercisesByRole,
   type CompletedStrengthSession,
   type StrengthExerciseEntry,
+  type StrengthRoutinePlanDTO,
+  type StrengthTemplateDTO,
 } from '@pacelog/shared';
 import { formatDuration } from '../hooks/useSessionTimer';
 import { strengthApi } from '../../../services/strength.api';
@@ -31,9 +34,81 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
   const { formatWeight, formatTime } = useSettings();
   const [showRoutineInput, setShowRoutineInput] = useState(false);
   const [routineName, setRoutineName] = useState('');
+  const [targetPlanId, setTargetPlanId] = useState<string>('');
+  const [availablePlans, setAvailablePlans] = useState<StrengthRoutinePlanDTO[]>([]);
   const [includeStimulusInRoutine, setIncludeStimulusInRoutine] = useState(false);
   const [isCreatingRoutine, setIsCreatingRoutine] = useState(false);
   const [routineSaved, setRoutineSaved] = useState(false);
+
+  // Detecção de alterações na ficha original (Fluxo 3)
+  const [sourceTemplate, setSourceTemplate] = useState<StrengthTemplateDTO | null>(null);
+  const [templateDiffState, setTemplateDiffState] = useState<'pending' | 'updated' | 'dismissed'>('pending');
+  const [isUpdatingSourceTemplate, setIsUpdatingSourceTemplate] = useState(false);
+
+  useEffect(() => {
+    if (typeof strengthApi.getRoutinePlansOverview === 'function') {
+      strengthApi
+        .getRoutinePlansOverview()
+        .then((res) => {
+          const plans = res?.plans ?? [];
+          setAvailablePlans(plans);
+          if (res?.activePlan?.id) {
+            setTargetPlanId(res.activePlan.id);
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session.templateId || typeof strengthApi.getTemplateById !== 'function') return;
+    strengthApi
+      .getTemplateById(session.templateId)
+      .then((tpl) => setSourceTemplate(tpl))
+      .catch(() => setSourceTemplate(null));
+  }, [session.templateId]);
+
+  const templateDiff = useMemo(() => {
+    if (!sourceTemplate) return { hasDiff: false, addedStimulusOnly: false };
+    return detectTemplateSessionDiff(sourceTemplate.exercises ?? [], session.exercises ?? []);
+  }, [sourceTemplate, session.exercises]);
+
+  const handleUpdateSourceTemplate = async () => {
+    if (!sourceTemplate || isUpdatingSourceTemplate) return;
+    setIsUpdatingSourceTemplate(true);
+    try {
+      const updatedExercises = session.exercises.map((ex, idx) => {
+        const completed = (ex.sets ?? []).filter((s) => s.status === 'completed');
+        const setsSource = completed.length > 0 ? completed : ex.sets ?? [];
+        return {
+          exerciseKey: ex.exerciseKey,
+          exerciseNameSnapshot: ex.exerciseNameSnapshot,
+          primaryMuscleGroup: ex.primaryMuscleGroup,
+          equipment: ex.equipment,
+          order: idx,
+          role: ex.role ?? 'primary',
+          stimulusGoal: ex.stimulusGoal,
+          defaultRestSeconds: setsSource[0]?.restSeconds ?? 90,
+          notes: ex.notes,
+          sets: setsSource.map((s, sIdx) => ({
+            setNumber: sIdx + 1,
+            type: s.type ?? 'working',
+            reps: s.reps,
+            load: s.load,
+            loadUnit: s.loadUnit ?? 'kg',
+            restSeconds: s.restSeconds,
+          })),
+        };
+      });
+      await strengthApi.updateTemplate(sourceTemplate.id, { exercises: updatedExercises });
+      setTemplateDiffState('updated');
+      success(`Ficha "${sourceTemplate.name}" atualizada com os ajustes deste treino!`);
+    } catch (err: any) {
+      toastError(err?.message || 'Erro ao atualizar ficha original.');
+    } finally {
+      setIsUpdatingSourceTemplate(false);
+    }
+  };
   const [durationMinutes, setDurationMinutes] = useState<number>(() =>
     Math.max(1, Math.round(session.durationSeconds / 60))
   );
@@ -65,11 +140,20 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
     if (!routineName.trim() || isCreatingRoutine) return;
     setIsCreatingRoutine(true);
     try {
-      await strengthApi.createRoutine({
-        name: routineName.trim(),
-        sessionId: session.id,
-        includeStimulus: hasStimulus ? includeStimulusInRoutine : true,
-      });
+      if (typeof strengthApi.createTemplate === 'function') {
+        await strengthApi.createTemplate({
+          name: routineName.trim(),
+          routinePlanId: targetPlanId || null,
+          sessionId: session.id,
+          includeStimulus: hasStimulus ? includeStimulusInRoutine : true,
+        });
+      } else {
+        await strengthApi.createRoutine({
+          name: routineName.trim(),
+          sessionId: session.id,
+          includeStimulus: hasStimulus ? includeStimulusInRoutine : true,
+        });
+      }
       setRoutineSaved(true);
       setShowRoutineInput(false);
       success(`Ficha "${routineName.trim()}" salva para seus próximos treinos!`);
@@ -103,6 +187,37 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
           </span>
         )}
       </div>
+
+      {sourceTemplate && templateDiff.hasDiff && templateDiffState === 'pending' && (
+        <div
+          className="p-4 rounded-[4px] bg-[#0E1520] border border-[#C8FF47]/35 flex flex-col gap-2.5"
+          data-testid="template-diff-prompt"
+        >
+          <p className="font-sans text-xs text-[#F1F5F9]">
+            Você ajustou <strong>{sourceTemplate.name}</strong> durante o treino
+            {templateDiff.addedStimulusOnly ? ' (estímulos complementares adicionados)' : ''}.
+            Deseja atualizar a ficha fixa?
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setTemplateDiffState('dismissed')}
+              disabled={isUpdatingSourceTemplate}
+              className="px-3 py-1.5 rounded-[4px] border border-white/[0.08] text-[#94A3B8] hover:text-[#F1F5F9] font-mono text-[11px] uppercase cursor-pointer"
+            >
+              Manter ficha original
+            </button>
+            <button
+              type="button"
+              onClick={handleUpdateSourceTemplate}
+              disabled={isUpdatingSourceTemplate}
+              className="px-3.5 py-1.5 rounded-[4px] bg-[#C8FF47] text-[#0A0D14] hover:bg-[#bce65c] font-mono text-[11px] uppercase font-bold cursor-pointer disabled:opacity-50"
+            >
+              {isUpdatingSourceTemplate ? 'Atualizando…' : `Atualizar ${sourceTemplate.name}`}
+            </button>
+          </div>
+        </div>
+      )}
 
       {showRoutineInput && (
         <form
@@ -138,6 +253,30 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
               </button>
             </div>
           </div>
+          {availablePlans.length > 0 && (
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="summary-save-plan-select"
+                className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] shrink-0"
+              >
+                Salvar em:
+              </label>
+              <select
+                id="summary-save-plan-select"
+                value={targetPlanId}
+                onChange={(e) => setTargetPlanId(e.target.value)}
+                className="flex-1 bg-[#151E2C] border border-white/[0.06] text-[#F1F5F9] font-sans text-xs rounded-[4px] px-2.5 py-1.5 outline-none"
+              >
+                <option value="">Fichas Avulsas</option>
+                {availablePlans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.isActive ? ' (Rotina Ativa)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {hasStimulus && (
             <label className="inline-flex items-center gap-2 font-sans text-xs text-[#CBD5E1] cursor-pointer select-none">
               <input

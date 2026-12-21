@@ -75,6 +75,8 @@ export type ActiveStrengthSession = {
 
   exercises: StrengthExerciseEntry[];
   notes?: string;
+  templateId?: string;
+  routinePlanId?: string;
 
   /**
    * Número monotônico de versão da sessão no cliente.
@@ -122,6 +124,8 @@ export type CompletedStrengthSession = {
   rpe?: number;
 
   notes?: string;
+  templateId?: string;
+  routinePlanId?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -148,8 +152,11 @@ export type StrengthRoutineSetTemplate = {
   setNumber: number;
   type: StrengthSetType;
   reps?: number;
+  targetRepsMin?: number;
+  targetRepsMax?: number;
   load?: number;
   loadUnit: LoadUnit;
+  targetRpe?: number | null;
   restSeconds?: number;
 };
 
@@ -161,6 +168,7 @@ export type StrengthRoutineExerciseTemplate = {
   order: number;
   role?: ExerciseEntryRole;
   stimulusGoal?: StimulusGoal;
+  defaultRestSeconds?: number;
   notes?: string;
   sets: StrengthRoutineSetTemplate[];
 };
@@ -168,10 +176,16 @@ export type StrengthRoutineExerciseTemplate = {
 export type StrengthRoutineDTO = {
   id: string;
   userId: string;
+  routinePlanId?: string | null;
+  code?: string;
   name: string;
   description?: string;
+  estimatedMinutes?: number;
+  preferredWeekdays?: number[];
   exercises: StrengthRoutineExerciseTemplate[];
   lastUsedAt?: string;
+  lastExecutedAt?: string | null;
+  timesCompleted?: number;
   createdAt: string;
   updatedAt: string;
 };

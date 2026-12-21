@@ -21,6 +21,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import type {
   GeneratedStrengthWorkoutDTO,
   StrengthRoutineDTO,
+  StrengthRoutinePlanDTO,
   StrengthWorkoutGoal,
 } from '@pacelog/shared';
 import { formatAiModelLabel } from '@pacelog/shared';
@@ -90,6 +91,8 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
   const [isSavingRoutine, setIsSavingRoutine] = useState(false);
   const [generatedWorkout, setGeneratedWorkout] = useState<GeneratedStrengthWorkoutDTO | null>(null);
   const [protectedRegions, setProtectedRegions] = useState<string[]>([]);
+  const [availablePlans, setAvailablePlans] = useState<StrengthRoutinePlanDTO[]>([]);
+  const [targetPlanId, setTargetPlanId] = useState<string>('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -101,6 +104,18 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
         }
       })
       .catch(() => {});
+
+    if (typeof strengthApi.getRoutinePlansOverview === 'function') {
+      strengthApi
+        .getRoutinePlansOverview()
+        .then((res) => {
+          setAvailablePlans(res?.plans ?? []);
+          if (res?.activePlan?.id) {
+            setTargetPlanId(res.activePlan.id);
+          }
+        })
+        .catch(() => {});
+    }
   }, [isOpen]);
 
   const toggleMuscle = (muscleKey: string) => {
@@ -171,13 +186,25 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
     if (!generatedWorkout || generatedWorkout.exercises.length === 0 || isSavingRoutine) return;
     setIsSavingRoutine(true);
     try {
-      const saved = await strengthApi.createRoutine({
-        name: generatedWorkout.name,
-        description: generatedWorkout.description,
-        exercises: generatedWorkout.exercises,
-      });
-      onRoutineSaved(saved);
-      success(`Ficha "${saved.name}" salva nas suas fichas!`);
+      const saved =
+        typeof strengthApi.createTemplate === 'function'
+          ? await strengthApi.createTemplate({
+              name: generatedWorkout.name,
+              description: generatedWorkout.description,
+              routinePlanId: targetPlanId || null,
+              exercises: generatedWorkout.exercises,
+            })
+          : await strengthApi.createRoutine({
+              name: generatedWorkout.name,
+              description: generatedWorkout.description,
+              exercises: generatedWorkout.exercises,
+            });
+      onRoutineSaved(saved as StrengthRoutineDTO);
+      success(
+        targetPlanId
+          ? `Ficha "${saved.name}" salva na sua rotina!`
+          : `Ficha "${saved.name}" salva nas suas fichas!`
+      );
     } catch (err: any) {
       toastError(err?.message || 'Erro ao salvar ficha gerada.');
     } finally {
@@ -258,7 +285,7 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
                 leftIcon={<Bookmark className="h-4 w-4 text-[#9B7BFF]" />}
                 className="flex-1 justify-center"
               >
-                Salvar nas Fichas
+                {targetPlanId ? 'Salvar na Rotina' : 'Salvar nas Fichas'}
               </Button>
             </div>
           ) : undefined
@@ -497,6 +524,31 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
                 </strong>
                 {generatedWorkout.rationale}
               </div>
+
+              {availablePlans.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="ai-builder-plan-select"
+                    className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8] shrink-0"
+                  >
+                    Salvar em:
+                  </label>
+                  <select
+                    id="ai-builder-plan-select"
+                    value={targetPlanId}
+                    onChange={(e) => setTargetPlanId(e.target.value)}
+                    className="flex-1 bg-[#0E1520] border border-white/[0.08] text-[#F1F5F9] font-sans text-xs rounded-lg px-2.5 py-1.5 outline-none"
+                  >
+                    <option value="">Fichas Avulsas</option>
+                    {availablePlans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.isActive ? ' (Rotina Ativa)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="flex flex-col gap-2">
                 <span className="font-sans text-xs font-medium text-[#94A3B8]">
