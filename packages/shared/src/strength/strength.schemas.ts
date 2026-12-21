@@ -87,14 +87,18 @@ export const routineExerciseTemplateSchema = z.object({
   order: z.number().int().nonnegative(),
   role: z.enum(EXERCISE_ENTRY_ROLES).optional(),
   stimulusGoal: z.enum(STIMULUS_GOALS).optional(),
+  defaultRestSeconds: z.number().int().min(15).max(600).optional(),
   notes: z.string().max(500).optional(),
   sets: z.array(
     z.object({
       setNumber: z.number().int().positive(),
       type: z.enum(STRENGTH_SET_TYPES).default('working'),
       reps: z.number().int().positive().optional(),
+      targetRepsMin: z.number().int().positive().optional(),
+      targetRepsMax: z.number().int().positive().optional(),
       load: z.number().nonnegative().optional(),
       loadUnit: z.enum(LOAD_UNITS).default('kg'),
+      targetRpe: z.number().min(1).max(10).nullable().optional(),
       restSeconds: z.number().nonnegative().optional(),
     })
   ),
@@ -111,7 +115,11 @@ export type StartStrengthSessionInput = z.infer<typeof startStrengthSessionSchem
 
 export const createStrengthRoutineSchema = z.object({
   name: z.string().min(2, 'O nome da ficha deve ter no mínimo 2 caracteres').max(80),
+  code: z.string().trim().min(1).max(4).optional(),
   description: z.string().max(300).optional(),
+  routinePlanId: z.string().min(1).nullable().optional(),
+  estimatedMinutes: z.number().int().min(5).max(300).optional(),
+  preferredWeekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   sessionId: z.string().optional(),
   includeStimulus: z.boolean().optional(),
   exercises: z.array(routineExerciseTemplateSchema).optional(),

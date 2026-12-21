@@ -96,6 +96,8 @@ export interface IActiveStrengthSessionDocument extends Document {
 
   exercises: IStrengthExerciseEntryDocument[];
   notes?: string;
+  templateId?: string;
+  routinePlanId?: string;
 
   /** Versão monotônica para detecção de conflito entre dispositivos */
   clientVersion: number;
@@ -138,6 +140,8 @@ const activeStrengthSessionSchema = new Schema<IActiveStrengthSessionDocument>(
 
     exercises: { type: [strengthExerciseEntrySchema], default: [] },
     notes: { type: String, maxlength: 1000 },
+    templateId: { type: String, index: true },
+    routinePlanId: { type: String, index: true },
 
     clientVersion: { type: Number, default: 0 },
     processedOperationIds: { type: [String], default: [] },

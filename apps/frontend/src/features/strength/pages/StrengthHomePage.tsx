@@ -10,20 +10,21 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useSettings } from '../../../hooks/useSettings';
 import { AIWorkoutBuilderCard } from '../components/AIWorkoutBuilderCard';
 import { StrengthInsightCard } from '../components/StrengthInsightCard';
+import { ActiveRoutineSection } from '../components/ActiveRoutineSection';
+import { RoutinePlanSheet } from '../components/RoutinePlanSheet';
+import { RoutineManagerSheet } from '../components/RoutineManagerSheet';
+import { useInjuries } from '../../injuries/hooks/useInjuries';
 import {
   Dumbbell,
   ArrowLeft,
   Play,
-  Bookmark,
-  Trash2,
-  Layers,
   History,
   ChevronRight,
-  ChevronDown,
   Clock,
 } from 'lucide-react';
 import type {
-  StrengthRoutineDTO,
+  RoutinePlansOverviewDTO,
+  StrengthRoutinePlanDTO,
   GeneratedStrengthWorkoutDTO,
   CompletedStrengthSession,
 } from '@pacelog/shared';
@@ -73,20 +74,41 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
   const { success, error: toastError } = useToast();
   const { formatWeight, formatTime } = useSettings();
   const { session, isLoading, setSession, refreshSession } = useActiveStrengthSession();
+  const { injuries } = useInjuries();
   const [customStartedAt, setCustomStartedAt] = useState<string>(() =>
     toLocalInputDateTime(new Date())
   );
   const [isCustomStartedAt, setIsCustomStartedAt] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [startingRoutineId, setStartingRoutineId] = useState<string | null>(null);
-  const [routines, setRoutines] = useState<StrengthRoutineDTO[]>([]);
+  const [routineOverview, setRoutineOverview] = useState<RoutinePlansOverviewDTO | null>(null);
   const [isLoadingRoutines, setIsLoadingRoutines] = useState(true);
+  const [showCreatePlanSheet, setShowCreatePlanSheet] = useState(false);
+  const [managingPlan, setManagingPlan] = useState<StrengthRoutinePlanDTO | null>(null);
   const [recentSessions, setRecentSessions] = useState<CompletedStrengthSession[]>([]);
-  const [deletingRoutineId, setDeletingRoutineId] = useState<string | null>(null);
-  const [expandedRoutineId, setExpandedRoutineId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [autoStartFailed, setAutoStartFailed] = useState(false);
   const startedRef = useRef(false);
+
+  const loadRoutineOverview = React.useCallback(async () => {
+    try {
+      if (typeof strengthApi.getRoutinePlansOverview === 'function') {
+        const data = await strengthApi.getRoutinePlansOverview();
+        setRoutineOverview(data ?? { activePlan: null, plans: [], standaloneTemplates: [] });
+        return;
+      }
+      const legacy = await strengthApi.listRoutines();
+      setRoutineOverview({
+        activePlan: null,
+        plans: [],
+        standaloneTemplates: legacy || [],
+      });
+    } catch {
+      setRoutineOverview({ activePlan: null, plans: [], standaloneTemplates: [] });
+    } finally {
+      setIsLoadingRoutines(false);
+    }
+  }, []);
 
   const state = location.state as {
     startedAt?: string;
@@ -99,12 +121,7 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
 
   useEffect(() => {
     refreshSession().catch(() => null);
-
-    strengthApi
-      .listRoutines()
-      .then((data) => setRoutines(data || []))
-      .catch(() => setRoutines([]))
-      .finally(() => setIsLoadingRoutines(false));
+    void loadRoutineOverview();
 
     strengthApi
       .listSessions(1, 3)
@@ -113,7 +130,7 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
         setRecentSessions(items.slice(0, 3));
       })
       .catch(() => setRecentSessions([]));
-  }, [refreshSession]);
+  }, [refreshSession, loadRoutineOverview]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -236,17 +253,43 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
     }
   };
 
-  const handleDeleteRoutine = async (routineId: string, name: string) => {
-    setDeletingRoutineId(routineId);
+  const handleDeleteTemplate = async (templateId: string, name: string) => {
     try {
-      await strengthApi.deleteRoutine(routineId);
-      setRoutines((prev) => prev.filter((r) => r.id !== routineId));
-      setExpandedRoutineId((prev) => (prev === routineId ? null : prev));
+      await strengthApi.deleteTemplate(templateId);
+      await loadRoutineOverview();
       success(`Ficha "${name}" removida.`);
     } catch (err: any) {
       toastError(err?.message || 'Erro ao excluir ficha.');
-    } finally {
-      setDeletingRoutineId(null);
+    }
+  };
+
+  const handleDuplicateTemplate = async (templateId: string) => {
+    try {
+      const cloned = await strengthApi.duplicateTemplate(templateId);
+      await loadRoutineOverview();
+      success(`Ficha "${cloned.name}" duplicada!`);
+    } catch (err: any) {
+      toastError(err?.message || 'Erro ao duplicar ficha.');
+    }
+  };
+
+  const handleMoveTemplateToPlan = async (templateId: string, planId: string) => {
+    try {
+      await strengthApi.updateTemplate(templateId, { routinePlanId: planId });
+      await loadRoutineOverview();
+      success('Ficha movida para a Rotina Ativa!');
+    } catch (err: any) {
+      toastError(err?.message || 'Erro ao mover ficha.');
+    }
+  };
+
+  const handleActivatePlan = async (planId: string) => {
+    try {
+      const activated = await strengthApi.activateRoutinePlan(planId);
+      await loadRoutineOverview();
+      success(`Rotina "${activated.name}" agora está ativa!`);
+    } catch (err: any) {
+      toastError(err?.message || 'Erro ao ativar rotina.');
     }
   };
 
@@ -401,134 +444,48 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
       {/* 2. Banner compacto Montar Treino com IA (#9B7BFF, sem truncamento) */}
       <AIWorkoutBuilderCard
         onStartGeneratedWorkout={handleStartGeneratedWorkout}
-        onRoutineSaved={(newRoutine) => setRoutines((prev) => [newRoutine, ...prev])}
+        onRoutineSaved={() => {
+          void loadRoutineOverview();
+        }}
         disabled={isStarting || !!startingRoutineId}
       />
 
-      {/* 3. Lista limpa de Minhas Fichas */}
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between px-0.5">
-          <div className="flex items-center gap-2">
-            <Bookmark className="h-4 w-4 text-[#94A3B8]" />
-            <h3 className="font-sans text-sm font-semibold text-[#F1F5F9]">Minhas Fichas</h3>
-          </div>
-          <span className="font-mono text-[11px] text-[#64748B]">
-            {routines.length} {routines.length === 1 ? 'ficha' : 'fichas'}
-          </span>
-        </div>
-
-        {isLoadingRoutines ? (
-          <Card className="p-4 bg-[#0E1520] border-white/[0.06] flex justify-center">
-            <span className="font-sans text-xs text-[#94A3B8] animate-pulse">
-              Carregando fichas…
-            </span>
-          </Card>
-        ) : routines.length === 0 ? (
-          <Card className="p-4 bg-[#0E1520] border-white/[0.06] flex items-center gap-3">
-            <Layers className="h-4 w-4 text-[#64748B] shrink-0" />
-            <p className="font-sans text-xs text-[#94A3B8]">
-              Nenhuma ficha salva. Monte um treino com IA ou salve ao concluir uma sessão.
-            </p>
-          </Card>
-        ) : (
-          <Card className="bg-[#0E1520] border-white/[0.06] rounded-2xl divide-y divide-white/[0.05] overflow-hidden p-0">
-            {routines.map((routine) => {
-              const totalSets = routine.exercises.reduce(
-                (acc, ex) => acc + (ex.sets?.length || 0),
-                0
-              );
-              const isStartingThis = startingRoutineId === routine.id;
-              const isDeletingThis = deletingRoutineId === routine.id;
-              const isExpanded = expandedRoutineId === routine.id;
-
-              return (
-                <div key={routine.id} className="px-4 py-3 transition-colors">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedRoutineId((prev) => (prev === routine.id ? null : routine.id))
-                      }
-                      aria-expanded={isExpanded}
-                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer py-0.5"
-                    >
-                      <ChevronDown
-                        className={`h-4 w-4 text-[#64748B] shrink-0 transition-transform duration-150 ${
-                          isExpanded ? 'rotate-0 text-[#F1F5F9]' : '-rotate-90'
-                        }`}
-                      />
-                      <div className="flex flex-col min-w-0">
-                        <h4 className="font-sans text-sm font-semibold text-[#F1F5F9] truncate leading-tight">
-                          {routine.name}
-                        </h4>
-                        <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#94A3B8] mt-0.5">
-                          <span>{routine.exercises.length} exerc.</span>
-                          <span>•</span>
-                          <span>{totalSets} séries</span>
-                          {routine.lastUsedAt && (
-                            <>
-                              <span>•</span>
-                              <span className="text-[#64748B]">
-                                {new Date(routine.lastUsedAt).toLocaleDateString('pt-BR', {
-                                  day: '2-digit',
-                                  month: '2-digit',
-                                })}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      isLoading={isStartingThis}
-                      disabled={isStarting || (!!startingRoutineId && !isStartingThis)}
-                      onClick={() => handleStart(routine.id)}
-                      leftIcon={<Play className="h-3 w-3 text-[#C8FF47]" />}
-                      className="shrink-0"
-                    >
-                      Iniciar
-                    </Button>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="mt-2.5 pt-2.5 border-t border-white/[0.05] flex flex-col gap-2.5">
-                      <div className="flex flex-wrap gap-1.5">
-                        {routine.exercises.map((ex, i) => (
-                          <span
-                            key={i}
-                            className="font-sans text-xs px-2.5 py-1 rounded-lg bg-[#151E2C] text-[#94A3B8]"
-                          >
-                            {ex.exerciseNameSnapshot}{' '}
-                            <span className="font-mono text-[10px] text-[#64748B]">
-                              ({ex.sets?.length || 1}x)
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          disabled={isDeletingThis || isStartingThis}
-                          onClick={() => handleDeleteRoutine(routine.id, routine.name)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-sans text-[#64748B] hover:text-[#FF6B4A] hover:bg-[#FF6B4A]/10 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
-                          title="Excluir ficha"
-                          aria-label={`Excluir ficha ${routine.name}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>{isDeletingThis ? 'Excluindo…' : 'Excluir ficha'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </Card>
+      {/* 3. Rotina Ativa, Outras Rotinas e Fichas Avulsas */}
+      <ActiveRoutineSection
+        overview={routineOverview}
+        isLoading={isLoadingRoutines}
+        startingTemplateId={startingRoutineId}
+        isGlobalStarting={isStarting}
+        activeInjuries={injuries.filter(
+          (i) => i.status === 'active' || i.status === 'recovering'
         )}
-      </section>
+        onStartTemplate={(templateId) => handleStart(templateId)}
+        onEditTemplate={(templateId) => navigate(`/strength/templates/${templateId}/edit`)}
+        onCreateTemplate={(planId) =>
+          navigate(planId ? `/strength/templates/new?planId=${planId}` : '/strength/templates/new')
+        }
+        onDuplicateTemplate={handleDuplicateTemplate}
+        onDeleteTemplate={handleDeleteTemplate}
+        onMoveTemplateToPlan={handleMoveTemplateToPlan}
+        onCreatePlan={() => setShowCreatePlanSheet(true)}
+        onManagePlan={(plan) => setManagingPlan(plan)}
+        onActivatePlan={handleActivatePlan}
+      />
+
+      <RoutinePlanSheet
+        isOpen={showCreatePlanSheet}
+        onClose={() => setShowCreatePlanSheet(false)}
+        onCreated={() => {
+          void loadRoutineOverview();
+        }}
+      />
+
+      <RoutineManagerSheet
+        isOpen={Boolean(managingPlan)}
+        plan={managingPlan}
+        onClose={() => setManagingPlan(null)}
+        onUpdated={loadRoutineOverview}
+      />
 
       {/* 4. Insight IA recolhido em 1 linha (#9B7BFF) */}
       {recentSessions[0]?.id && <StrengthInsightCard sessionId={recentSessions[0].id} compact />}

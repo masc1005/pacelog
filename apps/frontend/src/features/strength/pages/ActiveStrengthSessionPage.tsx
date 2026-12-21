@@ -159,12 +159,16 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     data: { reps?: number; load?: number }
   ) {
     setMutationError(null);
+    const targetExercise = session?.exercises.find((e) => e.id === exerciseId);
+    const targetSet = targetExercise?.sets.find((s) => s.id === setId);
+    const configuredRestSeconds = targetSet?.restSeconds ?? 90;
+
     await mutations.completeSet({
       exerciseId,
       setId,
       ...data,
     });
-    restTimerHook.start(90, { exerciseId, setId });
+    restTimerHook.start(configuredRestSeconds, { exerciseId, setId });
   }
 
   function handleFinish() {

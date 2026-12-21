@@ -7,6 +7,14 @@ import type {
   CompletedStrengthSession,
   StartStrengthSessionInput,
   CreateStrengthRoutineInput,
+  CreateRoutinePlanInput,
+  UpdateRoutinePlanInput,
+  LinkRoutineToScheduleInput,
+  CreateStrengthTemplateInput,
+  UpdateStrengthTemplateInput,
+  RoutinePlansOverviewDTO,
+  StrengthRoutinePlanDTO,
+  StrengthTemplateDTO,
   GenerateStrengthWorkoutInput,
   GeneratedStrengthWorkoutDTO,
   ApplyWorkoutTemplateInput,
@@ -59,6 +67,80 @@ export const strengthApi = {
   deleteRoutine: (id: string) =>
     apiClient<{ deleted: boolean }>(`${BASE}/routines/${id}`, {
       method: 'DELETE',
+    }),
+
+  // Rotinas de Treino (Routine Plans) & Fichas (Templates)
+  getRoutinePlansOverview: (includeArchived = false) =>
+    apiClient<RoutinePlansOverviewDTO>(`${BASE}/routine-plans`, {
+      params: includeArchived ? { includeArchived: true } : undefined,
+    }),
+
+  createRoutinePlan: (input: CreateRoutinePlanInput) =>
+    apiClient<StrengthRoutinePlanDTO>(`${BASE}/routine-plans`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateRoutinePlan: (planId: string, input: UpdateRoutinePlanInput) =>
+    apiClient<StrengthRoutinePlanDTO>(`${BASE}/routine-plans/${planId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  activateRoutinePlan: (planId: string) =>
+    apiClient<StrengthRoutinePlanDTO>(`${BASE}/routine-plans/${planId}/activate`, {
+      method: 'POST',
+    }),
+
+  deleteRoutinePlan: (planId: string, deleteTemplates = false) =>
+    apiClient<{ deleted: true; deletedTemplatesCount: number; detachedTemplatesCount: number }>(
+      `${BASE}/routine-plans/${planId}${deleteTemplates ? '?deleteTemplates=true' : ''}`,
+      { method: 'DELETE' }
+    ),
+
+  linkRoutineToSchedule: (planId: string, input: LinkRoutineToScheduleInput) =>
+    apiClient<{ updatedWeekdays: number[] }>(`${BASE}/routine-plans/${planId}/link-schedule`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  listTemplates: (params?: { routinePlanId?: string; standalone?: boolean }) =>
+    apiClient<StrengthTemplateDTO[]>(`${BASE}/templates`, {
+      params: params as Record<string, any>,
+    }),
+
+  getTemplateById: (templateId: string) =>
+    apiClient<StrengthTemplateDTO>(`${BASE}/templates/${templateId}`),
+
+  createTemplate: (input: CreateStrengthTemplateInput) =>
+    apiClient<StrengthTemplateDTO>(`${BASE}/templates`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateTemplate: (templateId: string, input: UpdateStrengthTemplateInput) =>
+    apiClient<StrengthTemplateDTO>(`${BASE}/templates/${templateId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  duplicateTemplate: (templateId: string) =>
+    apiClient<StrengthTemplateDTO>(`${BASE}/templates/${templateId}/duplicate`, {
+      method: 'POST',
+    }),
+
+  deleteTemplate: (templateId: string) =>
+    apiClient<{ deleted: boolean }>(`${BASE}/templates/${templateId}`, {
+      method: 'DELETE',
+    }),
+
+  startSessionFromTemplate: (
+    templateId: string,
+    input: Omit<StartStrengthSessionInput, 'routineId'> = {}
+  ) =>
+    apiClient<ActiveStrengthSession>(`${BASE}/sessions/from-template/${templateId}`, {
+      method: 'POST',
+      body: JSON.stringify(input),
     }),
 
   startSession: (input: StartStrengthSessionInput) =>

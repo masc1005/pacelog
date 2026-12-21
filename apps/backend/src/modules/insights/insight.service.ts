@@ -808,6 +808,21 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
   ): Promise<any | null> {
     const { ActiveStrengthSessionModel } = await import('../strength/strength-session.model.js');
 
+    // Prioridade máxima: se a sessão nasceu de uma Ficha (templateId),
+    // compara diretamente com a execução anterior da MESMA ficha (ex: Treino A vs Treino A anterior).
+    if (currentSession.templateId) {
+      const sameTemplatePrevious = await ActiveStrengthSessionModel.findOne(
+        scopedFilter(userId, {
+          status: 'completed',
+          templateId: currentSession.templateId,
+          startedAt: { $lt: currentSession.startedAt },
+        })
+      ).sort({ startedAt: -1 });
+      if (sameTemplatePrevious) {
+        return sameTemplatePrevious;
+      }
+    }
+
     const { groups: currentGroups } = this.getMuscleGroupsFromSession(currentSession);
     if (currentGroups.length === 0) {
       return null;

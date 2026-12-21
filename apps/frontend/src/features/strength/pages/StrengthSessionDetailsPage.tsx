@@ -20,6 +20,7 @@ import {
   partitionExercisesByRole,
   type CompletedStrengthSession,
   type StrengthExerciseEntry,
+  type StrengthRoutinePlanDTO,
   type UpdateCompletedExerciseSetsInput,
 } from '@pacelog/shared';
 
@@ -44,6 +45,8 @@ export const StrengthSessionDetailsPage: React.FC = () => {
   const [showSaveRoutineModal, setShowSaveRoutineModal] = useState(false);
   const [routineName, setRoutineName] = useState('');
   const [routineDescription, setRoutineDescription] = useState('');
+  const [targetPlanId, setTargetPlanId] = useState('');
+  const [availablePlans, setAvailablePlans] = useState<StrengthRoutinePlanDTO[]>([]);
   const [includeStimulusInRoutine, setIncludeStimulusInRoutine] = useState(false);
   const [isSavingRoutine, setIsSavingRoutine] = useState(false);
   const [routineSaved, setRoutineSaved] = useState(false);
@@ -63,6 +66,18 @@ export const StrengthSessionDetailsPage: React.FC = () => {
       .then((s) => setSession(s as CompletedStrengthSession))
       .catch(() => setSession(null))
       .finally(() => setIsLoading(false));
+
+    if (typeof strengthApi.getRoutinePlansOverview === 'function') {
+      strengthApi
+        .getRoutinePlansOverview()
+        .then((res) => {
+          setAvailablePlans(res?.plans ?? []);
+          if (res?.activePlan?.id) {
+            setTargetPlanId(res.activePlan.id);
+          }
+        })
+        .catch(() => {});
+    }
   }, [id]);
 
   const handleDelete = async () => {
@@ -136,12 +151,22 @@ export const StrengthSessionDetailsPage: React.FC = () => {
     if (!id || !routineName.trim()) return;
     setIsSavingRoutine(true);
     try {
-      await strengthApi.createRoutine({
-        name: routineName.trim(),
-        description: routineDescription.trim() || undefined,
-        sessionId: id,
-        includeStimulus: hasStimulus ? includeStimulusInRoutine : true,
-      });
+      if (typeof strengthApi.createTemplate === 'function') {
+        await strengthApi.createTemplate({
+          name: routineName.trim(),
+          description: routineDescription.trim() || undefined,
+          routinePlanId: targetPlanId || null,
+          sessionId: id,
+          includeStimulus: hasStimulus ? includeStimulusInRoutine : true,
+        });
+      } else {
+        await strengthApi.createRoutine({
+          name: routineName.trim(),
+          description: routineDescription.trim() || undefined,
+          sessionId: id,
+          includeStimulus: hasStimulus ? includeStimulusInRoutine : true,
+        });
+      }
       setRoutineSaved(true);
       setShowSaveRoutineModal(false);
       success(`Ficha "${routineName.trim()}" salva com sucesso!`);
@@ -627,6 +652,26 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
                 />
               </div>
+              {availablePlans.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-mono text-[10px] uppercase tracking-widest text-[#CBD5E1]">
+                    Salvar em
+                  </label>
+                  <select
+                    value={targetPlanId}
+                    onChange={(e) => setTargetPlanId(e.target.value)}
+                    className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
+                  >
+                    <option value="">Fichas Avulsas</option>
+                    {availablePlans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.isActive ? ' (Rotina Ativa)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {hasStimulus && (
                 <label className="inline-flex items-center gap-2 font-sans text-xs text-[#CBD5E1] cursor-pointer select-none">
                   <input

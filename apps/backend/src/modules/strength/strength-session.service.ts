@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { ActiveStrengthSessionModel } from './strength-session.model.js';
 import { StrengthRoutineModel, type IStrengthRoutineDocument } from './strength-routine.model.js';
+import { strengthRoutineService } from './strength-routine.service.js';
 import { strengthSessionRepository } from './strength-session.repository.js';
 import { computeFinalMetrics } from './strength-session.metrics.js';
 import { HttpError } from '../../utils/httpError.js';
@@ -46,6 +47,8 @@ export class StrengthSessionService {
     const preloadedExercises: any[] = [];
     let routineNotes = input.notes;
     let sourceExercises: StrengthRoutineExerciseTemplate[] = [];
+    let templateId: string | undefined;
+    let routinePlanId: string | undefined;
 
     if (input.routineId) {
       const routine = await StrengthRoutineModel.findOne({
@@ -53,14 +56,20 @@ export class StrengthSessionService {
         userId,
       });
 
-      if (routine) {
-        sourceExercises = routine.exercises || [];
-        if (!routineNotes && routine.name) {
-          routineNotes = `Ficha: ${routine.name}`;
-        }
-        routine.lastUsedAt = new Date();
-        await routine.save();
+      if (!routine) {
+        throw new HttpError(404, 'ROUTINE_NOT_FOUND', {
+          message: 'Ficha de treino não encontrada.',
+        });
       }
+
+      templateId = routine._id.toString();
+      routinePlanId = routine.routinePlanId ?? undefined;
+      sourceExercises = routine.exercises || [];
+      if (!routineNotes && routine.name) {
+        routineNotes = `Ficha: ${routine.name}`;
+      }
+      routine.lastUsedAt = new Date();
+      await routine.save();
     } else if (input.exercises && input.exercises.length > 0) {
       sourceExercises = input.exercises;
     }
@@ -79,6 +88,8 @@ export class StrengthSessionService {
       totalPausedSeconds: 0,
       exercises: preloadedExercises,
       notes: routineNotes,
+      templateId,
+      routinePlanId,
       clientVersion: 0,
       processedOperationIds: input.operationId ? [input.operationId] : [],
     });
@@ -151,10 +162,11 @@ export class StrengthSessionService {
           setNumber: sIdx + 1,
           status: 'planned' as const,
           type: s.type ?? 'working',
-          reps: s.reps ?? ghostSet?.reps,
+          reps: s.reps ?? s.targetRepsMin ?? ghostSet?.reps,
           load: s.load ?? ghostSet?.load,
           loadUnit: ghostSet?.loadUnit ?? s.loadUnit ?? 'kg',
-          restSeconds: s.restSeconds,
+          restSeconds: s.restSeconds ?? exTemplate.defaultRestSeconds,
+          rpe: s.targetRpe ?? undefined,
         };
       });
 
@@ -665,6 +677,19 @@ export class StrengthSessionService {
     session.lastActivityAt = new Date();
 
     const savedSession = await session.save();
+
+    if (savedSession.templateId) {
+      await strengthRoutineService
+        .onSessionCompletedWithTemplate(
+          userId,
+          savedSession.templateId,
+          savedSession.routinePlanId,
+          finishedAt
+        )
+        .catch((err) => {
+          logger.warn('[StrengthSessionService] Falha ao atualizar fila da rotina:', err?.message);
+        });
+    }
 
     // Sincroniza com a coleção principal (SessionModel) para aparecer no Diário (/sessions),
     // Dashboard (/), Progresso (ACWR), Metas e Alertas.

@@ -9,6 +9,19 @@ import {
   createRoutineController,
   deleteRoutineController,
   startRoutineController,
+  getRoutinePlansOverviewController,
+  createRoutinePlanController,
+  updateRoutinePlanController,
+  activateRoutinePlanController,
+  deleteRoutinePlanController,
+  linkRoutineToScheduleController,
+  listTemplatesController,
+  getTemplateByIdController,
+  createTemplateController,
+  updateTemplateController,
+  duplicateTemplateController,
+  deleteTemplateController,
+  startSessionFromTemplateController,
   startSessionController,
   getActiveSessionController,
   getSessionByIdController,
@@ -35,6 +48,13 @@ import {
   getExerciseByKeyController,
   createCustomExerciseController,
 } from './exercises.controller.js';
+import {
+  createRoutinePlanSchema,
+  updateRoutinePlanSchema,
+  linkRoutineToScheduleSchema,
+  createStrengthTemplateSchema,
+  updateStrengthTemplateSchema,
+} from '@pacelog/shared';
 import {
   startStrengthSessionSchema,
   createStrengthRoutineSchema,
@@ -91,9 +111,50 @@ strengthRoutes.post(
 strengthRoutes.delete('/routines/:id', deleteRoutineController);
 strengthRoutes.post('/routines/:id/start', startRoutineController);
 
+// Rotinas de Treino (Routine Plans)
+strengthRoutes.get('/routine-plans', getRoutinePlansOverviewController);
+strengthRoutes.post(
+  '/routine-plans',
+  validate(createRoutinePlanSchema),
+  createRoutinePlanController
+);
+strengthRoutes.patch(
+  '/routine-plans/:planId',
+  validate(updateRoutinePlanSchema),
+  updateRoutinePlanController
+);
+strengthRoutes.post('/routine-plans/:planId/activate', activateRoutinePlanController);
+strengthRoutes.delete('/routine-plans/:planId', deleteRoutinePlanController);
+strengthRoutes.post(
+  '/routine-plans/:planId/link-schedule',
+  validate(linkRoutineToScheduleSchema),
+  linkRoutineToScheduleController
+);
+
+// Fichas de Treino (Templates)
+strengthRoutes.get('/templates', listTemplatesController);
+strengthRoutes.get('/templates/:templateId', getTemplateByIdController);
+strengthRoutes.post(
+  '/templates',
+  validate(createStrengthTemplateSchema),
+  createTemplateController
+);
+strengthRoutes.patch(
+  '/templates/:templateId',
+  validate(updateStrengthTemplateSchema),
+  updateTemplateController
+);
+strengthRoutes.post('/templates/:templateId/duplicate', duplicateTemplateController);
+strengthRoutes.delete('/templates/:templateId', deleteTemplateController);
+
 // ==========================================
 // SESSÕES
 // ==========================================
+
+strengthRoutes.post(
+  '/sessions/from-template/:templateId',
+  startSessionFromTemplateController
+);
 
 strengthRoutes.post(
   '/sessions',
