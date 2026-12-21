@@ -612,6 +612,132 @@ describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano n
     expect(evaluated.conditions[0].partialHitNote).toContain('Hit parcial');
   });
 
+  it('retorna currentValue inteiro estritamente menor que targetValue em sessions_count com hit parcial acima da meta', () => {
+    const spawnedAt = new Date(NOW.getTime() - 4 * MS_PER_DAY);
+    const conditions: BossConditionDTO[] = [
+      {
+        id: 'c_sessions_count_partial',
+        type: 'SPORT_SESSIONS_IN_WINDOW',
+        sportSlug: 'running',
+        sportName: 'Corrida',
+        label: 'Completar 3 sessões de Corrida com RPE >= 8',
+        targetValue: 3,
+        minAllowedTarget: 2,
+        maxAllowedTarget: 5,
+        currentValue: 0,
+        minRpe: 8,
+        unit: 'sessões',
+        mode: 'sessions_count',
+        progressPercent: 0,
+        completed: false,
+      },
+    ];
+
+    // 2 sessões válidas + 2 sessões parciais (RPE 6/8 = 0.75 cada => effectiveSum = 3.5 >= 3)
+    const evaluated = evaluateBossConditionsAgainstSessions({
+      conditions,
+      windowDays: 7,
+      spawnedAt,
+      referenceDate: NOW,
+      sessions: [
+        {
+          id: 'run-full-1',
+          sportKey: 'running',
+          startedAt: new Date(spawnedAt.getTime() + 60_000),
+          durationSeconds: 2400,
+          rpe: 8,
+          metrics: { distanceKm: 5 },
+        },
+        {
+          id: 'run-full-2',
+          sportKey: 'running',
+          startedAt: new Date(spawnedAt.getTime() + 120_000),
+          durationSeconds: 2400,
+          rpe: 8.5,
+          metrics: { distanceKm: 5 },
+        },
+        {
+          id: 'run-partial-1',
+          sportKey: 'running',
+          startedAt: new Date(spawnedAt.getTime() + 180_000),
+          durationSeconds: 2400,
+          rpe: 6,
+          metrics: { distanceKm: 5 },
+        },
+        {
+          id: 'run-partial-2',
+          sportKey: 'running',
+          startedAt: new Date(spawnedAt.getTime() + 240_000),
+          durationSeconds: 2400,
+          rpe: 6,
+          metrics: { distanceKm: 5 },
+        },
+      ],
+    });
+
+    expect(evaluated.isDefeated).toBe(false);
+    expect(evaluated.conditions[0].completed).toBe(false);
+    expect(evaluated.conditions[0].progressPercent).toBeLessThanOrEqual(95);
+    expect(Number.isInteger(evaluated.conditions[0].currentValue)).toBe(true);
+    expect(evaluated.conditions[0].currentValue).toBeLessThan(3);
+    expect(evaluated.conditions[0].currentValue).toBe(2);
+  });
+
+  it('retorna currentValue inteiro (contagem de sessões completas) em sessions_count com 1 sessão completa + 1 hit parcial abaixo da meta', () => {
+    const spawnedAt = new Date(NOW.getTime() - 4 * MS_PER_DAY);
+    const conditions: BossConditionDTO[] = [
+      {
+        id: 'c_sessions_count_below_target',
+        type: 'SPORT_SESSIONS_IN_WINDOW',
+        sportSlug: 'running',
+        sportName: 'Corrida',
+        label: 'Completar 3 sessões de Corrida com RPE >= 8',
+        targetValue: 3,
+        minAllowedTarget: 2,
+        maxAllowedTarget: 5,
+        currentValue: 0,
+        minRpe: 8,
+        unit: 'sessões',
+        mode: 'sessions_count',
+        progressPercent: 0,
+        completed: false,
+      },
+    ];
+
+    // 1 sessão válida + 1 sessão parcial (RPE 6/8 = 0.75 => effectiveSum = 1.75 < 3)
+    const evaluated = evaluateBossConditionsAgainstSessions({
+      conditions,
+      windowDays: 7,
+      spawnedAt,
+      referenceDate: NOW,
+      sessions: [
+        {
+          id: 'run-full-1',
+          sportKey: 'running',
+          startedAt: new Date(spawnedAt.getTime() + 60_000),
+          durationSeconds: 2400,
+          rpe: 8,
+          metrics: { distanceKm: 5 },
+        },
+        {
+          id: 'run-partial-1',
+          sportKey: 'running',
+          startedAt: new Date(spawnedAt.getTime() + 120_000),
+          durationSeconds: 2400,
+          rpe: 6,
+          metrics: { distanceKm: 5 },
+        },
+      ],
+    });
+
+    expect(evaluated.isDefeated).toBe(false);
+    expect(evaluated.conditions[0].completed).toBe(false);
+    expect(Number.isInteger(evaluated.conditions[0].currentValue)).toBe(true);
+    expect(evaluated.conditions[0].currentValue).toBe(1);
+    expect(evaluated.conditions[0].progressPercent).toBe(58);
+    expect(evaluated.conditions[0].partialHitNote).toContain('Hit parcial (58%)');
+  });
+
   it('não chama doc.save() em reconcileForUser quando o progresso do Boss ativo não sofreu alteração', async () => {
     const service = new BossGateService();
     const userId = '507f1f77bcf86cd799439011';

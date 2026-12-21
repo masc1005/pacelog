@@ -5,7 +5,7 @@ import { strengthSessionRepository } from './strength-session.repository.js';
 import { computeFinalMetrics } from './strength-session.metrics.js';
 import { HttpError } from '../../utils/httpError.js';
 import { logger } from '../../utils/logger.js';
-import { invalidateUserRankingCache } from '../ranking/ranking.service.js';
+import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
 import {
   StrengthSessionNotActiveError,
   StrengthExerciseNotFoundError,
@@ -863,7 +863,7 @@ export class StrengthSessionService {
   private async invalidateUserCache(userId: string): Promise<void> {
     try {
       // Invalidação determinística O(1) de ranking, progress e goals sem varrer KEYS no Redis
-      await invalidateUserRankingCache(userId);
+      await invalidateUserDomainCaches(userId);
     } catch (err) {
       logger.warn('[StrengthSessionService] Erro ao invalidar cache do usuário:', (err as Error)?.message);
     }

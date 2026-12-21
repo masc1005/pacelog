@@ -2,6 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { SyncQueueItem } from '../pwa.types';
 
 const inMemoryQueue = new Map<string, SyncQueueItem>();
+const invalidateFrontendRankingCacheSpy = vi.fn();
+
+vi.mock('../../features/ranking/hooks/useRankingSummary', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../features/ranking/hooks/useRankingSummary')>();
+  return {
+    ...actual,
+    invalidateFrontendRankingCache: () => {
+      invalidateFrontendRankingCacheSpy();
+      return actual.invalidateFrontendRankingCache();
+    },
+  };
+});
 
 vi.mock('./indexedDb.service', () => ({
   dbPutQueueItem: vi.fn(async (item: SyncQueueItem) => {
@@ -23,6 +35,7 @@ describe('SyncQueue Service — FIFO estrito, 401 vs 403, 409 conflict, lastErro
   beforeEach(() => {
     inMemoryQueue.clear();
     clearAllSwrCache();
+    invalidateFrontendRankingCacheSpy.mockClear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -86,6 +99,13 @@ describe('SyncQueue Service — FIFO estrito, 401 vs 403, 409 conflict, lastErro
     expect(failedItem?.lastError).toBe('Distância inválida');
     expect(failedItem?.lastError).not.toContain('[object Object]');
     expect(untouchedSecond?.status).toBe('pending');
+
+    // 2ª execução da fila: o item #2 do mesmo clientUuid continua bloqueado enquanto o #1 estiver failed
+    const result2 = await processQueue('u1');
+    expect(result2).toMatchObject({ synced: 0, failed: 0, skipped: 1 });
+    expect(calls).toHaveLength(2);
+    const snapshot2 = await getQueueSnapshot('u1');
+    expect(snapshot2.find((i) => i.id === second.id)?.status).toBe('pending');
   });
 
   it('aborta o grupo em 409, marca status como conflict e não reenvia em loop na próxima execução', async () => {
@@ -124,9 +144,59 @@ describe('SyncQueue Service — FIFO estrito, 401 vs 403, 409 conflict, lastErro
     // Segundo PUT do mesmo grupo abortado pelo break
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Na próxima passagem, o item em 'conflict' NÃO é reenviado
-    const snapshotAfter1 = await getQueueSnapshot('u1');
-    expect(snapshotAfter1.find((i) => i.id === first.id)?.status).toBe('conflict');
+    // Na 2ª passagem, nem o item #1 em 'conflict' nem o item #2 do mesmo clientUuid são enviados
+    const res2 = await processQueue('u1', onConflict);
+    expect(res2).toMatchObject({ synced: 0, failed: 0, skipped: 1, conflicts: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(onConflict).toHaveBeenCalledTimes(1);
+    const snapshotAfter2 = await getQueueSnapshot('u1');
+    expect(snapshotAfter2.find((i) => i.id === first.id)?.status).toBe('conflict');
+    expect(snapshotAfter2.filter((i) => i.status === 'pending')).toHaveLength(1);
+  });
+
+  it('respeita FIFO durante janela de backoff (nextRetryAt futuro após 500) sem enviar o item #2 do mesmo clientUuid', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method} ${url}`);
+        return new Response('Internal Server Error', { status: 500 });
+      })
+    );
+
+    const sameUuid = '77777777-7777-4777-8777-777777777777';
+    const first = await enqueueOperation('create_session', { step: 1 }, {
+      userId: 'u-backoff',
+      clientUuid: sameUuid,
+      entityTable: 'sessions',
+      apiEndpoint: '/api/sessions',
+      method: 'POST',
+    });
+    const second = await enqueueOperation('update_session', { step: 2 }, {
+      userId: 'u-backoff',
+      clientUuid: sameUuid,
+      entityTable: 'sessions',
+      apiEndpoint: '/api/sessions/1',
+      method: 'PUT',
+    });
+
+    // 1ª execução: item #1 recebe 500 e ganha nextRetryAt no futuro; item #2 não é enviado
+    const res1 = await processQueue('u-backoff');
+    expect(res1).toMatchObject({ synced: 0, failed: 0, skipped: 1 });
+    expect(calls).toHaveLength(1);
+
+    const snap1 = await getQueueSnapshot('u-backoff');
+    const firstAfter1 = snap1.find((i) => i.id === first.id);
+    expect(firstAfter1?.status).toBe('pending');
+    expect(firstAfter1?.nextRetryAt).toBeTruthy();
+    expect(new Date(firstAfter1!.nextRetryAt!).getTime()).toBeGreaterThan(Date.now());
+
+    // 2ª execução dentro da janela de backoff: item #2 continua bloqueado (break, não continue)
+    const res2 = await processQueue('u-backoff');
+    expect(res2).toMatchObject({ synced: 0, failed: 0, skipped: 1 });
+    expect(calls).toHaveLength(1);
+    const snap2 = await getQueueSnapshot('u-backoff');
+    expect(snap2.find((i) => i.id === second.id)?.status).toBe('pending');
   });
 
   it('separa 401 (pausa fila inteira mantendo pending) de 403 (falha apenas o item/grupo sem travar a fila toda)', async () => {
@@ -232,5 +302,51 @@ describe('SyncQueue Service — FIFO estrito, 401 vs 403, 409 conflict, lastErro
     vi.stubGlobal('navigator', { locks: { request: busyLock } });
     const skippedRes = await processQueue('u-swr');
     expect(skippedRes).toEqual({ synced: 0, failed: 0, skipped: 0, conflicts: [] });
+  });
+
+  it('invalida prefixos SWR e ranking para strength_sessions, goals, injuries, settings, readiness e schedule', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }))
+    );
+
+    const cases: Array<{
+      entityTable: string;
+      expectRankingInvalidated: boolean;
+      expectProgressCleared: boolean;
+      expectHomeCleared: boolean;
+    }> = [
+      { entityTable: 'strength_sessions', expectRankingInvalidated: true, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'goals', expectRankingInvalidated: false, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'injuries', expectRankingInvalidated: true, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'settings', expectRankingInvalidated: true, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'readiness', expectRankingInvalidated: false, expectProgressCleared: true, expectHomeCleared: true },
+      { entityTable: 'schedule', expectRankingInvalidated: false, expectProgressCleared: false, expectHomeCleared: true },
+    ];
+
+    for (const [idx, c] of cases.entries()) {
+      clearAllSwrCache();
+      invalidateFrontendRankingCacheSpy.mockClear();
+      setSwrEntry('progress:overview', { ok: true });
+      setSwrEntry('home:dashboard', { ok: true });
+      setSwrEntry('other:entry', { keep: true });
+
+      await enqueueOperation('update_settings', { idx }, {
+        userId: `u-swr-${idx}`,
+        clientUuid: `88888888-8888-4888-8888-88888888888${idx}`,
+        entityTable: c.entityTable,
+        apiEndpoint: `/api/${c.entityTable}`,
+        method: 'POST',
+      });
+
+      const res = await processQueue(`u-swr-${idx}`);
+      expect(res.synced).toBe(1);
+      expect(invalidateFrontendRankingCacheSpy).toHaveBeenCalledTimes(
+        c.expectRankingInvalidated ? 1 : 0
+      );
+      expect(getSwrEntry('home:dashboard') === null).toBe(c.expectHomeCleared);
+      expect(getSwrEntry('progress:overview') === null).toBe(c.expectProgressCleared);
+      expect(getSwrEntry('other:entry')).not.toBeNull();
+    }
   });
 });

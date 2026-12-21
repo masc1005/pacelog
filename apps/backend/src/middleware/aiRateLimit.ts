@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import { cache } from '../config/cache.js';
 import { env } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
+import { logger } from '../utils/logger.js';
 
 export interface UserRateLimitOptions {
   /** Identificador único da rota/recurso (ex.: 'ai:physique', 'ai:insights') */
@@ -34,7 +35,8 @@ export function createUserRateLimit(options: UserRateLimitOptions): RequestHandl
       }
 
       const actorKey = req.userId || req.ip || 'anonymous';
-      const bucket = Math.floor(Date.now() / (windowSeconds * 1000));
+      const nowSec = Math.floor(Date.now() / 1000);
+      const bucket = Math.floor(nowSec / windowSeconds);
       const cacheKey = `rl:${scope}:${actorKey}:${bucket}`;
 
       const count = await cache.incr(cacheKey, windowSeconds);
@@ -42,19 +44,24 @@ export function createUserRateLimit(options: UserRateLimitOptions): RequestHandl
       res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - count)));
 
       if (count > maxRequests) {
-        res.setHeader('Retry-After', String(windowSeconds));
+        const retryAfterSeconds = Math.max(1, (bucket + 1) * windowSeconds - nowSec);
+        res.setHeader('Retry-After', String(retryAfterSeconds));
         return next(
           new HttpError(429, 'AI_RATE_LIMITED', {
             scope,
-            retryAfterSeconds: windowSeconds,
+            retryAfterSeconds,
             message: 'Limite temporário de uso de IA atingido. Aguarde antes de tentar novamente.',
           })
         );
       }
 
       return next();
-    } catch {
+    } catch (err) {
       // Fail-open se o store de cache estiver indisponível
+      logger.warn(
+        '[aiRateLimit] fail-open por erro no store de cache:',
+        (err as Error)?.message ?? err
+      );
       return next();
     }
   };

@@ -128,4 +128,177 @@ describe('IndexedDB Service — resiliência a conexão morta no iOS Safari', ()
     await dbPurgeUser('user-ios');
     expect(openCalls).toBe(4);
   });
+
+  it('rejeita a Promise de forma limpa quando tx.onabort é disparado', async () => {
+    vi.stubGlobal('indexedDB', {
+      open: vi.fn(() => {
+        const req: any = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null, result: null };
+        queueMicrotask(() => {
+          req.result = {
+            onclose: null,
+            onversionchange: null,
+            close: vi.fn(),
+            objectStoreNames: { contains: () => true },
+            transaction: vi.fn(() => {
+              const tx: any = {
+                oncomplete: null,
+                onerror: null,
+                onabort: null,
+                error: new Error('Safari aborted transaction in background'),
+              };
+              tx.objectStore = () => ({
+                put: () => {
+                  const putReq: any = { onsuccess: null, onerror: null };
+                  queueMicrotask(() => {
+                    tx.onabort?.();
+                  });
+                  return putReq;
+                },
+              });
+              return tx;
+            }),
+          };
+          req.onsuccess?.();
+        });
+        return req;
+      }),
+    });
+
+    const sampleItem: SyncQueueItem = {
+      id: 'item-abort',
+      clientUuid: 'uuid-abort',
+      operationType: 'create_session',
+      payload: {},
+      entityTable: 'sessions',
+      createdAt: '2026-12-17T10:00:00.000Z',
+      attempts: 0,
+      status: 'pending',
+      userId: 'user-abort',
+      apiEndpoint: '/api/sessions',
+      method: 'POST',
+    };
+
+    await expect(dbPutQueueItem(sampleItem)).rejects.toThrow(
+      'Safari aborted transaction in background'
+    );
+  });
+
+  it('não invalida uma nova conexão recém-aberta quando duas chamadas concorrentes sofrem InvalidStateError', async () => {
+    let openCalls = 0;
+
+    const createDb = (id: number) => ({
+      id,
+      onclose: null,
+      onversionchange: null,
+      close: vi.fn(),
+      objectStoreNames: { contains: () => true },
+      transaction: vi.fn(() => {
+        // A primeira conexão (id === 1) sempre lança InvalidStateError
+        if (id === 1) {
+          throw makeInvalidStateError();
+        }
+        const tx: any = { oncomplete: null, onerror: null, onabort: null, error: null };
+        tx.objectStore = () => ({
+          index: () => ({
+            getAll: () => {
+              const req: any = { onsuccess: null, onerror: null, result: [] };
+              queueMicrotask(() => req.onsuccess?.());
+              return req;
+            },
+          }),
+        });
+        return tx;
+      }),
+    });
+
+    vi.stubGlobal('IDBKeyRange', { only: (v: unknown) => v });
+    vi.stubGlobal('indexedDB', {
+      open: vi.fn(() => {
+        openCalls += 1;
+        const currentId = openCalls;
+        const req: any = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null, result: null };
+        queueMicrotask(() => {
+          req.result = createDb(currentId);
+          req.onsuccess?.();
+        });
+        return req;
+      }),
+    });
+
+    // Duas chamadas concorrentes pegam a mesma dbPromise #1, ambas falham com InvalidStateError,
+    // mas apenas a primeira limpa dbPromise; a segunda reutiliza a conexão #2 sem forçar uma 3ª abertura.
+    const [res1, res2] = await Promise.all([
+      dbGetQueueItemsByUser('user-race'),
+      dbGetQueueItemsByUser('user-race'),
+    ]);
+
+    expect(res1).toEqual([]);
+    expect(res2).toEqual([]);
+    expect(openCalls).toBe(2);
+  });
+
+  it('ignora onclose tardio de uma conexão antiga sem invalidar o handle da nova conexão', async () => {
+    let openCalls = 0;
+    let shouldFailNext = false;
+    const openedDbs: Array<{ id: number; onclose: (() => void) | null }> = [];
+
+    const createDb = (id: number) => {
+      const db: any = {
+        id,
+        onclose: null,
+        onversionchange: null,
+        close: vi.fn(),
+        objectStoreNames: { contains: () => true },
+        transaction: vi.fn(() => {
+          if (shouldFailNext) {
+            shouldFailNext = false;
+            throw makeInvalidStateError();
+          }
+          const tx: any = { oncomplete: null, onerror: null, onabort: null, error: null };
+          tx.objectStore = () => ({
+            index: () => ({
+              getAll: () => {
+                const req: any = { onsuccess: null, onerror: null, result: [] };
+                queueMicrotask(() => req.onsuccess?.());
+                return req;
+              },
+            }),
+          });
+          return tx;
+        }),
+      };
+      openedDbs.push(db);
+      return db;
+    };
+
+    vi.stubGlobal('IDBKeyRange', { only: (v: unknown) => v });
+    vi.stubGlobal('indexedDB', {
+      open: vi.fn(() => {
+        openCalls += 1;
+        const id = openCalls;
+        const req: any = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null, result: null };
+        queueMicrotask(() => {
+          req.result = createDb(id);
+          req.onsuccess?.();
+        });
+        return req;
+      }),
+    });
+
+    // Abre conexão #1
+    await dbGetQueueItemsByUser('user-stale-close');
+    expect(openCalls).toBe(1);
+
+    // Força InvalidStateError para reabrir conexão #2
+    shouldFailNext = true;
+    await dbGetQueueItemsByUser('user-stale-close');
+    expect(openCalls).toBe(2);
+
+    // Evento tardio onclose da conexão antiga (#1) NÃO pode zerar dbPromise da conexão nova (#2)
+    openedDbs[0].onclose?.();
+
+    // Próxima leitura reutiliza conexão #2 sem chamar indexedDB.open uma 3ª vez
+    await dbGetQueueItemsByUser('user-stale-close');
+    expect(openCalls).toBe(2);
+  });
 });

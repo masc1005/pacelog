@@ -45,9 +45,10 @@ import { bossGateService } from './boss-gate.service.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { cache } from '../../config/cache.js';
 import {
-  invalidateUserGoalsCache,
-  invalidateUserProgressCache,
-} from '../progress/progress.cache.js';
+  buildUserRankingCacheKey,
+  buildUserRankingDetailsCacheKey,
+  invalidateUserRankingOnlyCache,
+} from '../../utils/userDomainCache.js';
 import { HttpError } from '../../utils/httpError.js';
 import {
   calculateActiveStreak,
@@ -1568,27 +1569,10 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
   return RankingDetailsSchema.parse(details);
 }
 
-export function buildUserRankingCacheKey(userId: string): string {
-  return `user:${userId}:ranking`;
-}
-
-export function buildUserRankingDetailsCacheKey(userId: string): string {
-  return `user:${userId}:ranking:details`;
-}
+export { buildUserRankingCacheKey, buildUserRankingDetailsCacheKey };
 
 export async function invalidateUserRankingCache(userId: string): Promise<void> {
-  try {
-    const exactKey = buildUserRankingCacheKey(userId);
-    const detailsKey = buildUserRankingDetailsCacheKey(userId);
-    const treeKey = buildUserTalentTreeCacheKey(userId);
-    await Promise.all([
-      cache.delMany([exactKey, detailsKey, treeKey]),
-      invalidateUserProgressCache(userId),
-      invalidateUserGoalsCache(userId),
-    ]);
-  } catch {
-    // Silencioso caso o cache esteja indisponível
-  }
+  await invalidateUserRankingOnlyCache(userId);
 }
 
 export class RankingService {

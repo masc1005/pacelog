@@ -407,7 +407,12 @@ export function evaluateBossConditionsAgainstSessions(params: {
       : null;
 
     let displayValue = Number(effectiveSum.toFixed(2));
-    if (hasPartialContribution && effectiveSum >= cond.targetValue) {
+    if (cond.mode === 'sessions_count') {
+      displayValue = Math.min(
+        Math.floor(fullSum),
+        Math.max(0, Math.floor(cond.targetValue) - 1)
+      );
+    } else if (hasPartialContribution && effectiveSum >= cond.targetValue) {
       const proportionalCap = Number(((cond.targetValue * progressPercent) / 100).toFixed(2));
       displayValue = Math.min(displayValue, proportionalCap);
       if (displayValue >= cond.targetValue) {

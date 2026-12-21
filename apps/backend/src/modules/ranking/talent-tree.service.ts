@@ -138,9 +138,7 @@ function evaluateCatalogNode(
   };
 }
 
-export function buildUserTalentTreeCacheKey(userId: string): string {
-  return `user:${userId}:ranking:tree`;
-}
+export { buildUserTalentTreeCacheKey } from '../../utils/userDomainCache.js';
 
 export function computeTalentTreeWithAudit(
   input: ComputeTalentTreeInput
