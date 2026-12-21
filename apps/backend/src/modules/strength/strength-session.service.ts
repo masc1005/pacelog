@@ -17,6 +17,7 @@ import type {
   StartStrengthSessionInput,
   CreateStrengthRoutineInput,
   AddExerciseInput,
+  PatchExerciseInput,
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
@@ -164,6 +165,8 @@ export class StrengthSessionService {
         primaryMuscleGroup: exTemplate.primaryMuscleGroup,
         equipment: exTemplate.equipment,
         order: startOrder + idx,
+        role: exTemplate.role ?? 'primary',
+        stimulusGoal: exTemplate.stimulusGoal,
         notes: exTemplate.notes,
         sets: mappedSets,
       });
@@ -188,7 +191,11 @@ export class StrengthSessionService {
 
     if (input.sessionId && exercises.length === 0) {
       const sourceSession = await repo.findByIdOrFail(userId, input.sessionId);
-      exercises = (sourceSession.exercises || []).map((ex, idx) => {
+      const includeStimulus = input.includeStimulus !== false;
+      const filteredExercises = (sourceSession.exercises || []).filter(
+        (ex) => includeStimulus || ex.role !== 'stimulus'
+      );
+      exercises = filteredExercises.map((ex, idx) => {
         const validSets = (ex.sets || []).filter((s) => s.status === 'completed');
         const setsSource = validSets.length > 0 ? validSets : ex.sets || [];
 
@@ -198,6 +205,8 @@ export class StrengthSessionService {
           primaryMuscleGroup: ex.primaryMuscleGroup,
           equipment: ex.equipment,
           order: idx,
+          role: ex.role ?? 'primary',
+          stimulusGoal: ex.stimulusGoal,
           notes: ex.notes,
           sets: setsSource.map((s, sIdx) => ({
             setNumber: sIdx + 1,
@@ -334,6 +343,8 @@ export class StrengthSessionService {
       primaryMuscleGroup: input.primaryMuscleGroup,
       equipment: input.equipment,
       order,
+      role: input.role ?? 'primary',
+      stimulusGoal: input.stimulusGoal,
       sets: [],
     });
 
@@ -342,6 +353,62 @@ export class StrengthSessionService {
     session.clientVersion += 1;
 
     return repo.markOperationAndSave(session, input.operationId);
+  }
+
+  async patchExercise(
+    userId: string,
+    sessionId: string,
+    exerciseId: string,
+    input: PatchExerciseInput
+  ): Promise<IActiveStrengthSessionDocument> {
+    const session = await repo.findByIdOrFail(userId, sessionId);
+
+    if (session.status === 'cancelled' || session.status === 'abandoned') {
+      throw new StrengthSessionNotActiveError(session.status);
+    }
+
+    const exercise = session.exercises.find((e) => e.id === exerciseId);
+    if (!exercise) throw new StrengthExerciseNotFoundError(exerciseId);
+
+    if (input.role !== undefined) {
+      exercise.role = input.role;
+      if (input.role === 'primary' && input.stimulusGoal === undefined) {
+        exercise.stimulusGoal = undefined;
+      }
+    }
+    if (input.stimulusGoal !== undefined) {
+      exercise.stimulusGoal = input.stimulusGoal ?? undefined;
+    }
+    if (input.notes !== undefined) {
+      exercise.notes = input.notes;
+    }
+
+    session.markModified('exercises');
+    session.clientVersion += 1;
+    session.lastActivityAt = new Date();
+
+    if (session.status === 'completed') {
+      const metrics = computeFinalMetrics(session, session.finishedAt ?? new Date());
+      session.totalSets = metrics.totalSets;
+      session.completedSets = metrics.completedSets;
+      session.totalReps = metrics.totalReps;
+      session.totalVolumeKg = metrics.totalVolumeKg;
+      session.primaryVolumeKg = metrics.primaryVolumeKg;
+      session.stimulusVolumeKg = metrics.stimulusVolumeKg;
+      session.primaryValidSets = metrics.primaryValidSets;
+      session.stimulusValidSets = metrics.stimulusValidSets;
+      session.primaryMuscleGroups = metrics.primaryMuscleGroups;
+      session.estimatedOneRepMax = metrics.estimatedOneRepMax ?? undefined;
+    }
+
+    const saved = await session.save();
+
+    if (saved.status === 'completed') {
+      await this.syncToMainSessions(saved, saved.rpe, true);
+      await this.invalidateUserCache(userId);
+    }
+
+    return saved;
   }
 
   async removeExercise(
@@ -585,6 +652,11 @@ export class StrengthSessionService {
     session.completedSets = metrics.completedSets;
     session.totalReps = metrics.totalReps;
     session.totalVolumeKg = metrics.totalVolumeKg;
+    session.primaryVolumeKg = metrics.primaryVolumeKg;
+    session.stimulusVolumeKg = metrics.stimulusVolumeKg;
+    session.primaryValidSets = metrics.primaryValidSets;
+    session.stimulusValidSets = metrics.stimulusValidSets;
+    session.primaryMuscleGroups = metrics.primaryMuscleGroups;
     if (metrics.estimatedOneRepMax != null) {
       session.estimatedOneRepMax = metrics.estimatedOneRepMax;
     }
@@ -732,6 +804,16 @@ export class StrengthSessionService {
       };
     });
 
+    if (input.role !== undefined) {
+      exercise.role = input.role;
+      if (input.role === 'primary' && input.stimulusGoal === undefined) {
+        exercise.stimulusGoal = undefined;
+      }
+    }
+    if (input.stimulusGoal !== undefined) {
+      exercise.stimulusGoal = input.stimulusGoal ?? undefined;
+    }
+
     session.markModified('exercises');
 
     const metrics = computeFinalMetrics(session, session.finishedAt ?? now);
@@ -739,6 +821,11 @@ export class StrengthSessionService {
     session.completedSets = metrics.completedSets;
     session.totalReps = metrics.totalReps;
     session.totalVolumeKg = metrics.totalVolumeKg;
+    session.primaryVolumeKg = metrics.primaryVolumeKg;
+    session.stimulusVolumeKg = metrics.stimulusVolumeKg;
+    session.primaryValidSets = metrics.primaryValidSets;
+    session.stimulusValidSets = metrics.stimulusValidSets;
+    session.primaryMuscleGroups = metrics.primaryMuscleGroups;
     session.estimatedOneRepMax = metrics.estimatedOneRepMax ?? undefined;
 
     const avgRpe = this.calculateAverageRpe(session);
@@ -777,6 +864,8 @@ export class StrengthSessionService {
       const mappedExercises = (session.exercises || []).map((e) => ({
         exerciseName: e.exerciseNameSnapshot,
         targetMuscleGroup: e.primaryMuscleGroup,
+        role: e.role ?? 'primary',
+        stimulusGoal: e.stimulusGoal,
         sets: (e.sets || [])
           .filter((s) => s.status === 'completed')
           .map((s) => ({
@@ -807,6 +896,11 @@ export class StrengthSessionService {
             status: 'completed',
             metrics: {
               totalVolumeKg: session.totalVolumeKg ?? 0,
+              primaryVolumeKg: session.primaryVolumeKg ?? session.totalVolumeKg ?? 0,
+              stimulusVolumeKg: session.stimulusVolumeKg ?? 0,
+              primaryValidSets: session.primaryValidSets ?? 0,
+              stimulusValidSets: session.stimulusValidSets ?? 0,
+              primaryMuscleGroups: session.primaryMuscleGroups ?? [],
               totalSets: session.totalSets ?? 0,
               completedSets: session.completedSets ?? 0,
               totalReps: session.totalReps ?? 0,

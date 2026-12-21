@@ -1012,6 +1012,8 @@ const aiGeneratedWorkoutSchema = z.object({
         setsCount: z.number().int().min(1).max(8).default(3),
         targetReps: z.number().int().min(1).max(50).default(10),
         restSeconds: z.number().int().min(15).max(300).default(90),
+        role: z.enum(['primary', 'stimulus']).optional().default('primary'),
+        stimulusGoal: z.enum(['weak_point', 'frequency', 'pump_finisher', 'rehab']).optional(),
         notes: z.string().max(200).optional(),
       })
     )
@@ -1135,6 +1137,7 @@ export class StrengthAIService {
 
     // 3. Filtrar catálogo candidato e montar contexto completo das atividades dos últimos 7 dias
     const requestedMuscles = (input.muscleGroups || []).filter(Boolean);
+    const requestedStimulusMuscles = (input.stimulusMuscleGroups || []).filter(Boolean);
     const requestedEquipment = (input.equipment || []).filter(Boolean);
 
     const highPriorityInjuries = (activeInjuries as any[]).filter((injury) =>
@@ -1198,8 +1201,11 @@ export class StrengthAIService {
     // Filtragem em cascata com fallback progressivo preservando sempre o catálogo seguro
     let candidateExercises = safeCatalog;
     if (requestedMuscles.length > 0) {
+      const combinedMuscles = Array.from(
+        new Set([...requestedMuscles, ...requestedStimulusMuscles])
+      );
       const byMuscles = safeCatalog.filter((c) =>
-        requestedMuscles.includes(c.primaryMuscleGroup)
+        combinedMuscles.includes(c.primaryMuscleGroup)
       );
       if (byMuscles.length > 0) {
         candidateExercises = byMuscles;
@@ -1296,6 +1302,7 @@ REGRAS OBRIGATÓRIAS (INVIOLÁVEIS):
 PARÂMETROS DO ATLETA:
 - Pedido livre / foco específico: ${userPreferenceBlock}
 - Grupamentos selecionados: ${requestedMuscles.length > 0 ? requestedMuscles.join(', ') : `Sugerir com base na análise completa dos últimos 7 dias (sugestão complementar: ${sevenDayContext.recommendedSplitName})`}
+${requestedStimulusMuscles.length > 0 ? `- Estímulo complementar opcional solicitado: ${requestedStimulusMuscles.join(', ')} (prescreva o treino principal normalmente com "role": "primary" e adicione 1 a 2 exercícios isoladores de 3-4 séries para esses grupos marcados com "role": "stimulus", respeitando o tempo total e as regiões protegidas)` : '- Estímulo complementar: nenhum solicitado (use "role": "primary" para todos os exercícios)'}
 - Equipamentos preferidos: ${requestedEquipment.length > 0 ? requestedEquipment.join(', ') : 'Qualquer equipamento da academia'}
 - Duração alvo: ${durationMinutes} minutos
 - Objetivo principal: ${goal}
@@ -1318,6 +1325,7 @@ Retorne APENAS um JSON válido com a estrutura:
       "setsCount": 4,
       "targetReps": 10,
       "restSeconds": 90,
+      "role": "primary",
       "notes": "Dica técnica curta de execução ou cadência (opcional)"
     }
   ]
@@ -2113,6 +2121,8 @@ Retorne APENAS um JSON válido no formato:
       setsCount: number;
       targetReps: number;
       restSeconds: number;
+      role?: 'primary' | 'stimulus';
+      stimulusGoal?: 'weak_point' | 'frequency' | 'pump_finisher' | 'rehab';
       notes?: string;
     }>,
     catalogByKey: Map<
@@ -2157,6 +2167,8 @@ Retorne APENAS um JSON válido no formato:
         primaryMuscleGroup: cat.primaryMuscleGroup,
         equipment: cat.equipment,
         order: result.length,
+        role: item.role ?? 'primary',
+        stimulusGoal: item.stimulusGoal,
         notes: item.notes,
         sets,
       });
@@ -2187,27 +2199,77 @@ Retorne APENAS um JSON válido no formato:
             : 1;
 
     const requestedMuscles = (input.muscleGroups || []).filter(Boolean);
+    const requestedStimulusMuscles = (input.stimulusMuscleGroups || []).filter(Boolean);
     const targetMuscles =
       requestedMuscles.length > 0
         ? requestedMuscles
         : sevenDayContext?.recommendedMuscles ?? [];
 
+    const primaryCandidates =
+      requestedMuscles.length > 0
+        ? candidateExercises.filter((c) => requestedMuscles.includes(c.primaryMuscleGroup))
+        : candidateExercises;
+    const primaryPool = primaryCandidates.length > 0 ? primaryCandidates : candidateExercises;
+    const primaryCount = requestedStimulusMuscles.length > 0
+      ? Math.max(2, targetCount - Math.min(2, requestedStimulusMuscles.length))
+      : targetCount;
+
     const picked = selectExercisesBalanced({
-      candidateExercises,
+      candidateExercises: primaryPool,
       targetMuscles,
-      targetCount,
+      targetCount: primaryCount,
     });
 
-    const selected = picked.map((c) => ({
+    const selected: Array<{
+      exerciseKey: string;
+      setsCount: number;
+      targetReps: number;
+      restSeconds: number;
+      role?: 'primary' | 'stimulus';
+      stimulusGoal?: 'weak_point' | 'frequency' | 'pump_finisher' | 'rehab';
+      notes?: string;
+    }> = picked.map((c) => ({
       exerciseKey: c.key,
       setsCount: Math.max(1, Math.round((c.type === 'compound' ? 4 : 3) * volumeMultiplier)),
       targetReps: defaultReps,
       restSeconds: defaultRest,
+      role: 'primary',
       notes:
         c.type === 'compound'
           ? 'Exercício base multiarticular — priorize amplitude e controle.'
           : 'Controle a fase excêntrica e mantenha tensão constante.',
     }));
+
+    if (requestedStimulusMuscles.length > 0) {
+      const usedKeys = new Set(selected.map((s) => s.exerciseKey));
+      let addedStimulus = 0;
+      for (const muscle of requestedStimulusMuscles) {
+        if (addedStimulus >= 2) break;
+        const match =
+          candidateExercises.find(
+            (c) =>
+              c.primaryMuscleGroup === muscle &&
+              c.type === 'isolation' &&
+              !usedKeys.has(c.key)
+          ) ??
+          candidateExercises.find(
+            (c) => c.primaryMuscleGroup === muscle && !usedKeys.has(c.key)
+          );
+        if (match) {
+          usedKeys.add(match.key);
+          selected.push({
+            exerciseKey: match.key,
+            setsCount: Math.max(2, Math.round(3 * volumeMultiplier)),
+            targetReps: 12,
+            restSeconds: 60,
+            role: 'stimulus',
+            stimulusGoal: 'frequency',
+            notes: 'Estímulo complementar focado em controle técnico e frequência semanal.',
+          });
+          addedStimulus += 1;
+        }
+      }
+    }
 
     const exercises = this.hydrateExercisesWithCatalogAndGhostLoads(
       selected,

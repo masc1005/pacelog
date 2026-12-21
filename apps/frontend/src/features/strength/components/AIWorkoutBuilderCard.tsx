@@ -8,6 +8,8 @@ import {
   Clock,
   Target,
   ChevronRight,
+  ChevronDown,
+  Zap,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button } from '../../../components/ui/Button';
@@ -43,6 +45,15 @@ const MUSCLE_PRESETS = [
   { key: 'abdomen', label: 'Abdômen' },
 ];
 
+const STIMULUS_PRESETS = [
+  { key: 'biceps', label: 'Bíceps' },
+  { key: 'triceps', label: 'Tríceps' },
+  { key: 'panturrilhas', label: 'Panturrilha' },
+  { key: 'abdomen', label: 'Abdômen' },
+  { key: 'antebracos', label: 'Antebraço' },
+  { key: 'ombros', label: 'Posterior de Ombro' },
+];
+
 const QUICK_SPLITS = [
   { label: 'Sugerir p/ Hoje', muscles: [] as string[], hint: 'IA analisa suas atividades dos últimos 7 dias' },
   { label: 'Push (Empurrar)', muscles: ['peito', 'ombros', 'triceps'], hint: 'Peito, Ombros e Tríceps' },
@@ -69,6 +80,8 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
   const { injuries } = useInjuries();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedMuscles, setSelectedMuscles] = useState<string[]>([]);
+  const [showStimulusSection, setShowStimulusSection] = useState(false);
+  const [selectedStimulusMuscles, setSelectedStimulusMuscles] = useState<string[]>([]);
   const [durationMinutes, setDurationMinutes] = useState<number>(45);
   const [goal, setGoal] = useState<StrengthWorkoutGoal>('hypertrophy');
   const [customPrompt, setCustomPrompt] = useState<string>('');
@@ -98,6 +111,14 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
     );
   };
 
+  const toggleStimulusMuscle = (muscleKey: string) => {
+    setSelectedStimulusMuscles((prev) =>
+      prev.includes(muscleKey)
+        ? prev.filter((m) => m !== muscleKey)
+        : [...prev, muscleKey]
+    );
+  };
+
   const handleGenerate = async () => {
     if (isGenerating) return;
     setIsGenerating(true);
@@ -107,6 +128,8 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
       const result = await strengthApi.generateWorkoutWithAI({
         prompt: customPrompt.trim() || undefined,
         muscleGroups: selectedMuscles.length > 0 ? selectedMuscles : undefined,
+        stimulusMuscleGroups:
+          selectedStimulusMuscles.length > 0 ? selectedStimulusMuscles : undefined,
         durationMinutes,
         goal,
         readinessScore: readiness?.today?.readinessScore,
@@ -310,6 +333,51 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
             </div>
           </div>
 
+          {/* Seção recolhível discreta: + Estímulo complementar (opcional) */}
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => setShowStimulusSection((prev) => !prev)}
+              className="flex items-center justify-between text-left font-sans text-xs font-medium text-sky-300/90 hover:text-sky-300 transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Zap className="h-3.5 w-3.5" />
+                <span>
+                  + Estímulo complementar (opcional)
+                  {selectedStimulusMuscles.length > 0 && ` (${selectedStimulusMuscles.length})`}
+                </span>
+              </span>
+              <ChevronDown
+                className={clsx(
+                  'h-3.5 w-3.5 transition-transform',
+                  showStimulusSection && 'rotate-180'
+                )}
+              />
+            </button>
+            {showStimulusSection && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {STIMULUS_PRESETS.map((m) => {
+                  const active = selectedStimulusMuscles.includes(m.key);
+                  return (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => toggleStimulusMuscle(m.key)}
+                      className={clsx(
+                        'px-2.5 py-1 rounded-full text-xs font-sans transition-colors cursor-pointer border',
+                        active
+                          ? 'bg-sky-400/15 text-sky-300 border-sky-400/35 font-semibold'
+                          : 'bg-[#151E2C] text-[#94A3B8] border-transparent hover:bg-[#1C2738] hover:text-[#F1F5F9]'
+                      )}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Tempo disponível e Objetivo */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
@@ -443,13 +511,19 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
                         className="p-3 flex items-center justify-between gap-2"
                       >
                         <div className="flex flex-col gap-0.5 min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-xs text-[#9B7BFF] font-bold">
                               #{idx + 1}
                             </span>
                             <span className="font-sans text-xs text-[#F1F5F9] font-semibold truncate">
                               {ex.exerciseNameSnapshot}
                             </span>
+                            {ex.role === 'stimulus' && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-400/10 text-sky-300 border border-sky-400/25 font-mono text-[9px] uppercase font-bold tracking-wider">
+                                <Zap className="h-2.5 w-2.5" />
+                                ESTÍMULO
+                              </span>
+                            )}
                           </div>
                           <div className="flex items-center gap-2 font-mono text-[11px] text-[#94A3B8]">
                             <span>

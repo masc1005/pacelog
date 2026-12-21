@@ -20,3 +20,13 @@ export const STRENGTH_SESSION_STATUSES = [
   'abandoned',
 ] as const;
 export type StrengthSessionStatus = (typeof STRENGTH_SESSION_STATUSES)[number];
+
+export const EXERCISE_ENTRY_ROLES = ['primary', 'stimulus'] as const;
+export const ExerciseEntryRole = {
+  PRIMARY: 'primary',
+  STIMULUS: 'stimulus',
+} as const;
+export type ExerciseEntryRole = (typeof EXERCISE_ENTRY_ROLES)[number];
+
+export const STIMULUS_GOALS = ['weak_point', 'frequency', 'pump_finisher', 'rehab'] as const;
+export type StimulusGoal = (typeof STIMULUS_GOALS)[number];

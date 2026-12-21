@@ -1,4 +1,33 @@
 import type { StrengthSet, StrengthExerciseEntry } from './strength.types.js';
+import type { ExerciseEntryRole } from './strength.enums.js';
+
+// ==========================================
+// PAPEL DO EXERCÍCIO (PRINCIPAL vs ESTÍMULO)
+// ==========================================
+
+/**
+ * Normaliza o papel de um exercício (sessões legadas sem `role` são tratadas como 'primary').
+ */
+export function getExerciseRole(
+  exercise: Pick<StrengthExerciseEntry, 'role'>
+): ExerciseEntryRole {
+  return exercise.role === 'stimulus' ? 'stimulus' : 'primary';
+}
+
+export function isStimulusExercise(
+  exercise: Pick<StrengthExerciseEntry, 'role'>
+): boolean {
+  return getExerciseRole(exercise) === 'stimulus';
+}
+
+/**
+ * Indica se a série é uma série válida concluída (exclui aquecimento e preparação).
+ */
+export function isValidCompletedSet(
+  set: Pick<StrengthSet, 'status' | 'type'>
+): boolean {
+  return set.status === 'completed' && set.type !== 'warmup' && set.type !== 'prep';
+}
 
 // ==========================================
 // VOLUME
@@ -66,6 +95,58 @@ export function calcSessionVolume(exercises: StrengthExerciseEntry[]): number | 
   return hasNumericLoad ? total : null;
 }
 
+export interface SessionVolumeBreakdown {
+  totalVolumeKg: number | null;
+  primaryVolumeKg: number | null;
+  stimulusVolumeKg: number | null;
+}
+
+/**
+ * Calcula o volume total da sessão separado entre Foco Principal e Estímulo Complementar.
+ * Garante primaryVolumeKg + stimulusVolumeKg === totalVolumeKg quando há carga numérica.
+ */
+export function calcSessionVolumeBreakdown(
+  exercises: StrengthExerciseEntry[]
+): SessionVolumeBreakdown {
+  let primaryTotal = 0;
+  let stimulusTotal = 0;
+  let hasNumericLoad = false;
+
+  for (const exercise of exercises) {
+    const vol = calcExerciseVolume(exercise);
+    if (vol != null) {
+      hasNumericLoad = true;
+      if (isStimulusExercise(exercise)) {
+        stimulusTotal += vol;
+      } else {
+        primaryTotal += vol;
+      }
+    }
+  }
+
+  if (!hasNumericLoad) {
+    return {
+      totalVolumeKg: null,
+      primaryVolumeKg: null,
+      stimulusVolumeKg: null,
+    };
+  }
+
+  return {
+    totalVolumeKg: primaryTotal + stimulusTotal,
+    primaryVolumeKg: primaryTotal,
+    stimulusVolumeKg: stimulusTotal,
+  };
+}
+
+export function calcPrimaryVolume(exercises: StrengthExerciseEntry[]): number | null {
+  return calcSessionVolumeBreakdown(exercises).primaryVolumeKg;
+}
+
+export function calcStimulusVolume(exercises: StrengthExerciseEntry[]): number | null {
+  return calcSessionVolumeBreakdown(exercises).stimulusVolumeKg;
+}
+
 // ==========================================
 // REPETIÇÕES E SÉRIES
 // ==========================================
@@ -87,6 +168,70 @@ export function calcCompletedSets(exercises: StrengthExerciseEntry[]): number {
   return exercises
     .flatMap((e) => e.sets)
     .filter((s) => s.status === 'completed').length;
+}
+
+export interface SessionValidSetsBreakdown {
+  totalValidSets: number;
+  primaryValidSets: number;
+  stimulusValidSets: number;
+}
+
+/**
+ * Conta séries válidas concluídas (excluindo AQ e PR) separadas em Principal vs Estímulo.
+ */
+export function calcValidSetsBreakdown(
+  exercises: StrengthExerciseEntry[]
+): SessionValidSetsBreakdown {
+  let primaryValidSets = 0;
+  let stimulusValidSets = 0;
+
+  for (const exercise of exercises) {
+    const validCount = (exercise.sets ?? []).filter(isValidCompletedSet).length;
+    if (isStimulusExercise(exercise)) {
+      stimulusValidSets += validCount;
+    } else {
+      primaryValidSets += validCount;
+    }
+  }
+
+  return {
+    totalValidSets: primaryValidSets + stimulusValidSets,
+    primaryValidSets,
+    stimulusValidSets,
+  };
+}
+
+/**
+ * Retorna os grupos musculares únicos do foco principal da sessão (ignora estímulos).
+ * Fallback: se a sessão for 100% composta por estímulos, retorna os grupos presentes.
+ */
+export function getPrimaryMuscleGroups(
+  exercises: Array<Pick<StrengthExerciseEntry, 'role' | 'primaryMuscleGroup'>>
+): string[] {
+  const primaryOnly = exercises.filter((e) => !isStimulusExercise(e));
+  const source = primaryOnly.length > 0 ? primaryOnly : exercises;
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const ex of source) {
+    const mg = ex.primaryMuscleGroup?.trim();
+    if (!mg) continue;
+    const key = mg.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(mg);
+    }
+  }
+  return result;
+}
+
+/**
+ * Retorna true quando a sessão possui exercícios e todos são marcados como estímulo.
+ */
+export function isStimulusOnlySession(
+  exercises: Array<Pick<StrengthExerciseEntry, 'role'>>
+): boolean {
+  return exercises.length > 0 && exercises.every((e) => isStimulusExercise(e));
 }
 
 // ==========================================

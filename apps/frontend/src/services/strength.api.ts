@@ -12,6 +12,7 @@ import type {
   ApplyWorkoutTemplateInput,
   StrengthRoutineDTO,
   AddExerciseInput,
+  PatchExerciseInput,
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
@@ -135,6 +136,15 @@ export const strengthApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+
+  patchExercise: (id: string, exerciseId: string, input: PatchExerciseInput) =>
+    apiClient<ActiveStrengthSession | CompletedStrengthSession>(
+      `${BASE}/sessions/${id}/exercises/${exerciseId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }
+    ),
 
   removeExercise: (id: string, exerciseId: string) =>
     apiClient<ActiveStrengthSession>(

@@ -14,8 +14,14 @@ export function compareStrength(
   const evidence: string[] = [];
   const secondaryMetrics: ProgressMetric[] = [];
 
-  // Primary: Volume
-  const extractVolume = (s: ISessionDocument) => (s.metrics as any)?.totalVolumeKg ?? null;
+  // Primary: Volume (usa primaryVolumeKg quando disponível e > 0 para não distorcer com estímulos)
+  const extractVolume = (s: ISessionDocument) => {
+    const m = s.metrics as any;
+    if (typeof m?.primaryVolumeKg === 'number' && m.primaryVolumeKg > 0) {
+      return m.primaryVolumeKg;
+    }
+    return m?.totalVolumeKg ?? null;
+  };
   const currentVolume = calculateSportMetricBaseline(currentSessions, extractVolume) ?? (currentSessions[0] ? extractVolume(currentSessions[0]) : null);
   const baselineVolume = calculateSportMetricBaseline(baselineSessions, extractVolume);
 

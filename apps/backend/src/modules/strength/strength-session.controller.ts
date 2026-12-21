@@ -9,6 +9,7 @@ import type {
   GenerateStrengthWorkoutInput,
   ApplyWorkoutTemplateInput,
   AddExerciseInput,
+  PatchExerciseInput,
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
@@ -324,6 +325,24 @@ export async function addExerciseController(
       req.userId!,
       p(req.params.id),
       req.body as AddExerciseInput
+    );
+    res.status(200).json({ success: true, data: session.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function patchExerciseController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const session = await strengthSessionService.patchExercise(
+      req.userId!,
+      p(req.params.id),
+      p(req.params.exerciseId),
+      req.body as PatchExerciseInput
     );
     res.status(200).json({ success: true, data: session.toJSON() });
   } catch (error) {
