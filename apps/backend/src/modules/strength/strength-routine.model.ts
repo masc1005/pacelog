@@ -1,5 +1,10 @@
 import mongoose, { Schema, type Document } from 'mongoose';
-import { LOAD_UNITS, STRENGTH_SET_TYPES } from '@pacelog/shared';
+import {
+  LOAD_UNITS,
+  STRENGTH_SET_TYPES,
+  EXERCISE_ENTRY_ROLES,
+  STIMULUS_GOALS,
+} from '@pacelog/shared';
 import type { StrengthRoutineExerciseTemplate } from '@pacelog/shared';
 
 export interface IStrengthRoutineDocument extends Document {
@@ -31,6 +36,8 @@ const RoutineExerciseTemplateSchema = new Schema(
     primaryMuscleGroup: { type: String },
     equipment: { type: String },
     order: { type: Number, required: true, min: 0 },
+    role: { type: String, enum: EXERCISE_ENTRY_ROLES, default: 'primary' },
+    stimulusGoal: { type: String, enum: STIMULUS_GOALS },
     notes: { type: String },
     sets: { type: [RoutineSetTemplateSchema], default: [] },
   },

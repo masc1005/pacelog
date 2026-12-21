@@ -19,10 +19,11 @@ import { RpeSelector } from '../../../components/ui/RpeSelector';
 import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
 import { useAuth } from '../../../contexts/AuthContext';
 import { toLocalInputDateTime } from '../../../lib/utils';
-import { Clock } from 'lucide-react';
+import { Clock, Zap } from 'lucide-react';
 import { detectForgottenTimer } from '../utils/strengthOptimistic.utils';
 import type {
   Exercise,
+  ExerciseEntryRole,
   StrengthSet,
   StrengthSetType,
   GeneratedStrengthWorkoutDTO,
@@ -36,6 +37,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   const restTimerHook = useRestTimer();
 
   const [showExerciseSearch, setShowExerciseSearch] = useState(false);
+  const [searchInitialRole, setSearchInitialRole] = useState<ExerciseEntryRole>('primary');
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -111,7 +113,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     return <Navigate to="/sessions?tab=strength" replace />;
   }
 
-  async function handleSelectExercise(exercise: Exercise) {
+  async function handleSelectExercise(exercise: Exercise, role: ExerciseEntryRole = 'primary') {
     setShowExerciseSearch(false);
     setMutationError(null);
     await mutations.addExercise({
@@ -119,6 +121,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
       exerciseNameSnapshot: exercise.name,
       primaryMuscleGroup: exercise.primaryMuscleGroup,
       equipment: exercise.equipment,
+      role,
     });
   }
 
@@ -337,21 +340,41 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               }
               onRemoveSet={(exerciseId, setId) => mutations.removeSet(exerciseId, setId)}
               onRemoveExercise={mutations.removeExercise}
+              onToggleRole={(exerciseId, nextRole) =>
+                mutations.patchExercise(exerciseId, { role: nextRole })
+              }
             />
           ))}
 
-        {/* Adicionar exercício */}
-        <button
-          id="btn-add-exercise"
-          type="button"
-          className="w-full py-4 mt-2 border border-[#9B7BFF]/30 text-[#9B7BFF] hover:bg-[#9B7BFF]/10 font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
-          onClick={() => setShowExerciseSearch(true)}
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          Adicionar Exercício
-        </button>
+        {/* Adicionar exercício (Principal / Estímulo) */}
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 mt-2">
+          <button
+            id="btn-add-exercise"
+            type="button"
+            className="w-full py-4 px-4 border border-[#9B7BFF]/30 text-[#9B7BFF] hover:bg-[#9B7BFF]/10 font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            onClick={() => {
+              setSearchInitialRole('primary');
+              setShowExerciseSearch(true);
+            }}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Adicionar Exercício
+          </button>
+          <button
+            id="btn-add-stimulus-exercise"
+            type="button"
+            className="py-3.5 sm:py-4 px-4 border border-sky-400/25 bg-sky-400/10 text-sky-300 hover:bg-sky-400/15 font-mono text-xs uppercase font-bold tracking-widest rounded-[4px] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            onClick={() => {
+              setSearchInitialRole('stimulus');
+              setShowExerciseSearch(true);
+            }}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>+ Adicionar Estímulo</span>
+          </button>
+        </div>
       </div>
 
       {/* Modal de busca de exercícios acima da BottomNav */}
@@ -366,6 +389,8 @@ export const ActiveStrengthSessionPage: React.FC = () => {
             }}
           >
             <ExerciseSearch
+              initialRole={searchInitialRole}
+              existingExercises={exercisesList}
               onSelect={handleSelectExercise}
               onClose={() => setShowExerciseSearch(false)}
             />

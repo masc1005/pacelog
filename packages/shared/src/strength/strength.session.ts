@@ -1,4 +1,5 @@
 import type { ActiveStrengthSession, StrengthExerciseEntry, StrengthSet } from './strength.types.js';
+import { isStimulusExercise } from './strength.metrics.js';
 
 /**
  * Verifica se uma sessão ativa pode ser pausada.
@@ -65,4 +66,24 @@ export function reorderExercises(
     if (!exercise) throw new Error(`Exercise not found: ${id}`);
     return { ...exercise, order: index };
   });
+}
+
+/**
+ * Separa os exercícios da sessão em Foco Principal e Estímulos Complementares,
+ * preservando a ordem relativa dentro de cada bloco.
+ */
+export function partitionExercisesByRole<
+  T extends Pick<StrengthExerciseEntry, 'role' | 'order'>
+>(exercises: T[]): { primary: T[]; stimulus: T[] } {
+  const sorted = exercises.slice().sort((a, b) => a.order - b.order);
+  const primary: T[] = [];
+  const stimulus: T[] = [];
+  for (const ex of sorted) {
+    if (isStimulusExercise(ex)) {
+      stimulus.push(ex);
+    } else {
+      primary.push(ex);
+    }
+  }
+  return { primary, stimulus };
 }

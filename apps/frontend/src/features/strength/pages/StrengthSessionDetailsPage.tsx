@@ -11,12 +11,16 @@ import { EditCompletedExerciseSetsSheet } from '../components/EditCompletedExerc
 import { SET_TYPE_META, normalizePrimarySetType } from '../components/SetRow';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
-import { Trash2, ArrowLeft, Pencil, Bookmark, Play, Check } from 'lucide-react';
+import { Trash2, ArrowLeft, Pencil, Bookmark, Play, Check, Zap } from 'lucide-react';
 import { randomUUID, toLocalInputDateTime } from '../../../lib/utils';
-import type {
-  CompletedStrengthSession,
-  StrengthExerciseEntry,
-  UpdateCompletedExerciseSetsInput,
+import {
+  calcSessionVolumeBreakdown,
+  calcValidSetsBreakdown,
+  isStimulusOnlySession,
+  partitionExercisesByRole,
+  type CompletedStrengthSession,
+  type StrengthExerciseEntry,
+  type UpdateCompletedExerciseSetsInput,
 } from '@pacelog/shared';
 
 export const StrengthSessionDetailsPage: React.FC = () => {
@@ -40,6 +44,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
   const [showSaveRoutineModal, setShowSaveRoutineModal] = useState(false);
   const [routineName, setRoutineName] = useState('');
   const [routineDescription, setRoutineDescription] = useState('');
+  const [includeStimulusInRoutine, setIncludeStimulusInRoutine] = useState(false);
   const [isSavingRoutine, setIsSavingRoutine] = useState(false);
   const [routineSaved, setRoutineSaved] = useState(false);
   const [isRepeatingWorkout, setIsRepeatingWorkout] = useState(false);
@@ -135,6 +140,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
         name: routineName.trim(),
         description: routineDescription.trim() || undefined,
         sessionId: id,
+        includeStimulus: hasStimulus ? includeStimulusInRoutine : true,
       });
       setRoutineSaved(true);
       setShowSaveRoutineModal(false);
@@ -239,6 +245,96 @@ export const StrengthSessionDetailsPage: React.FC = () => {
     year: 'numeric',
   })} às ${formatTime(session.startedAt)}`;
 
+  const { primary: primaryExercises, stimulus: stimulusExercises } = partitionExercisesByRole(
+    session.exercises
+  );
+  const hasStimulus = stimulusExercises.length > 0;
+  const stimulusOnly = isStimulusOnlySession(session.exercises);
+  const volumeBreakdown = calcSessionVolumeBreakdown(session.exercises);
+  const validSetsBreakdown = calcValidSetsBreakdown(session.exercises);
+
+  const renderExerciseCard = (exercise: StrengthExerciseEntry, isStimulus = false) => (
+    <div
+      key={exercise.id}
+      className="flex flex-col bg-[#0E1520] border border-white/[0.06] rounded-[4px] overflow-hidden"
+    >
+      <div className="p-4 bg-[#0E1520] border-b border-white/[0.06] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <h3 className="font-sans font-bold text-[#F1F5F9]">
+            {exercise.exerciseNameSnapshot}
+          </h3>
+          {isStimulus && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-sky-400/10 text-sky-300 border border-sky-400/25 font-mono text-[10px] uppercase font-bold tracking-widest">
+              <Zap className="h-2.5 w-2.5" />
+              ESTÍMULO
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setFocusSetId(null);
+            setEditingExercise(exercise);
+          }}
+          className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#94A3B8] hover:text-[#C8FF47] px-2 py-1 rounded border border-white/[0.06] hover:border-[#C8FF47]/40 bg-[#151E2C]/60 transition-colors cursor-pointer shrink-0"
+          aria-label={`Editar séries de ${exercise.exerciseNameSnapshot}`}
+        >
+          <Pencil className="h-3 w-3" />
+          <span>Editar</span>
+        </button>
+      </div>
+
+      <div className="flex flex-col">
+        <div
+          className="grid grid-cols-4 px-4 py-2 bg-[#0E1520] border-b border-white/[0.06] font-mono text-[10px] uppercase text-[#94A3B8] tracking-widest"
+          aria-hidden="true"
+        >
+          <span>Série</span>
+          <span>Reps</span>
+          <span>Carga</span>
+          <span>RPE</span>
+        </div>
+
+        {exercise.sets
+          .filter((s) => s.status === 'completed')
+          .map((set) => {
+            const typeKey = normalizePrimarySetType(set.type);
+            const typeMeta = SET_TYPE_META[typeKey];
+            return (
+              <button
+                type="button"
+                key={set.id}
+                onClick={() => {
+                  setFocusSetId(set.id);
+                  setEditingExercise(exercise);
+                }}
+                title="Toque para editar esta série"
+                className="w-full text-left grid grid-cols-4 items-center px-4 py-3 bg-[#0E1520] hover:bg-[#151E2C]/70 active:bg-[#1C2738] border-b border-white/[0.06]/50 font-mono text-sm text-[#F1F5F9] last:border-0 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[#94A3B8]">{set.setNumber}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-[2px] border font-mono text-[9px] font-bold uppercase ${typeMeta.badgeClass}`}
+                  >
+                    {typeMeta.shortLabel}
+                  </span>
+                </div>
+                <span>{set.reps ?? '—'}</span>
+                <span>
+                  {set.loadUnit === 'bodyweight'
+                    ? 'Peso corp.'
+                    : set.load != null
+                    ? `${set.load} ${set.loadUnit}`
+                    : '—'}
+                </span>
+                <span>{set.rpe ?? '—'}</span>
+              </button>
+            );
+          })}
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex flex-col max-w-2xl mx-auto w-full p-4 sm:p-0 gap-6 pb-24">
       <header className="flex items-center justify-between border-b border-white/[0.06] pb-4 flex-wrap gap-2">
@@ -259,6 +355,7 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             onClick={() => {
               setRoutineName('');
               setRoutineDescription('');
+              setIncludeStimulusInRoutine(false);
               setShowSaveRoutineModal(true);
             }}
             className="border-[#9B7BFF]/30 hover:border-[#9B7BFF]"
@@ -407,6 +504,37 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             </>
           )}
         </div>
+        {stimulusOnly && (
+          <div className="mt-2.5 flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-sky-400/10 text-sky-300 border border-sky-400/25 font-mono text-[10px] uppercase font-bold tracking-widest">
+              <Zap className="h-3 w-3" />
+              Sessão de Estímulo
+            </span>
+          </div>
+        )}
+        {hasStimulus && !stimulusOnly && (
+          <div className="mt-2.5 pt-2.5 border-t border-white/[0.06] font-mono text-[11px] text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              Foco principal:{' '}
+              <strong className="text-[#F1F5F9]">
+                {volumeBreakdown.primaryVolumeKg != null
+                  ? formatWeight(volumeBreakdown.primaryVolumeKg, 0)
+                  : '—'}
+              </strong>{' '}
+              ({validSetsBreakdown.primaryValidSets} séries)
+            </span>
+            <span className="text-[#334155]">•</span>
+            <span className="text-sky-300">
+              Estímulo:{' '}
+              <strong>
+                {volumeBreakdown.stimulusVolumeKg != null
+                  ? formatWeight(volumeBreakdown.stimulusVolumeKg, 0)
+                  : '—'}
+              </strong>{' '}
+              ({validSetsBreakdown.stimulusValidSets} séries)
+            </span>
+          </div>
+        )}
       </section>
 
       {/* Insight de IA */}
@@ -417,71 +545,22 @@ export const StrengthSessionDetailsPage: React.FC = () => {
       />
 
       <section className="flex flex-col gap-6">
-        {session.exercises.map((exercise) => (
-          <div key={exercise.id} className="flex flex-col bg-[#0E1520] border border-white/[0.06] rounded-[4px] overflow-hidden">
-            <div className="p-4 bg-[#0E1520] border-b border-white/[0.06] flex items-center justify-between gap-2">
-              <h3 className="font-sans font-bold text-[#F1F5F9]">
-                {exercise.exerciseNameSnapshot}
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setFocusSetId(null);
-                  setEditingExercise(exercise);
-                }}
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#94A3B8] hover:text-[#C8FF47] px-2 py-1 rounded border border-white/[0.06] hover:border-[#C8FF47]/40 bg-[#151E2C]/60 transition-colors cursor-pointer shrink-0"
-                aria-label={`Editar séries de ${exercise.exerciseNameSnapshot}`}
-              >
-                <Pencil className="h-3 w-3" />
-                <span>Editar</span>
-              </button>
-            </div>
+        {primaryExercises.map((exercise) => renderExerciseCard(exercise, false))}
 
-            <div className="flex flex-col">
-              <div className="grid grid-cols-4 px-4 py-2 bg-[#0E1520] border-b border-white/[0.06] font-mono text-[10px] uppercase text-[#94A3B8] tracking-widest" aria-hidden="true">
-                <span>Série</span>
-                <span>Reps</span>
-                <span>Carga</span>
-                <span>RPE</span>
-              </div>
-
-              {exercise.sets
-                .filter((s) => s.status === 'completed')
-                .map((set) => {
-                  const typeKey = normalizePrimarySetType(set.type);
-                  const typeMeta = SET_TYPE_META[typeKey];
-                  return (
-                    <button
-                      type="button"
-                      key={set.id}
-                      onClick={() => {
-                        setFocusSetId(set.id);
-                        setEditingExercise(exercise);
-                      }}
-                      title="Toque para editar esta série"
-                      className="w-full text-left grid grid-cols-4 items-center px-4 py-3 bg-[#0E1520] hover:bg-[#151E2C]/70 active:bg-[#1C2738] border-b border-white/[0.06]/50 font-mono text-sm text-[#F1F5F9] last:border-0 transition-colors cursor-pointer"
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[#94A3B8]">{set.setNumber}</span>
-                        <span className={`px-1.5 py-0.5 rounded-[2px] border font-mono text-[9px] font-bold uppercase ${typeMeta.badgeClass}`}>
-                          {typeMeta.shortLabel}
-                        </span>
-                      </div>
-                      <span>{set.reps ?? '—'}</span>
-                      <span>
-                        {set.loadUnit === 'bodyweight'
-                          ? 'Peso corp.'
-                          : set.load != null
-                          ? `${set.load} ${set.loadUnit}`
-                          : '—'}
-                      </span>
-                      <span>{set.rpe ?? '—'}</span>
-                    </button>
-                  );
-                })}
+        {hasStimulus && (
+          <div className="flex flex-col gap-4" data-testid="stimulus-exercises-section">
+            <div className="flex items-center gap-2 pt-2 pb-1.5 border-b border-sky-400/20">
+              <Zap className="h-3.5 w-3.5 text-sky-300 shrink-0" />
+              <h2 className="font-mono text-[11px] uppercase tracking-widest text-sky-300 font-bold">
+                Estímulos Complementares ({stimulusExercises.length}{' '}
+                {stimulusExercises.length === 1 ? 'exercício' : 'exercícios'} •{' '}
+                {validSetsBreakdown.stimulusValidSets}{' '}
+                {validSetsBreakdown.stimulusValidSets === 1 ? 'série' : 'séries'})
+              </h2>
             </div>
+            {stimulusExercises.map((exercise) => renderExerciseCard(exercise, true))}
           </div>
-        ))}
+        )}
       </section>
 
       <EditCompletedExerciseSetsSheet
@@ -548,6 +627,19 @@ export const StrengthSessionDetailsPage: React.FC = () => {
                   className="w-full bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2.5 outline-none"
                 />
               </div>
+              {hasStimulus && (
+                <label className="inline-flex items-center gap-2 font-sans text-xs text-[#CBD5E1] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeStimulusInRoutine}
+                    onChange={(e) => setIncludeStimulusInRoutine(e.target.checked)}
+                    className="rounded border-white/20 bg-[#151E2C] accent-sky-400"
+                  />
+                  <span>
+                    Incluir exercícios de estímulo nesta ficha ({stimulusExercises.length})
+                  </span>
+                </label>
+              )}
               <div className="flex gap-3 pt-2">
                 <Button
                   type="button"

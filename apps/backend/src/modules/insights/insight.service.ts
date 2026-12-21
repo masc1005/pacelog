@@ -12,12 +12,18 @@ import { HttpError } from '../../utils/httpError.js';
 import { logger } from '../../utils/logger.js';
 import { z } from 'zod';
 import {
+  calcSessionVolumeBreakdown,
+  calcValidSetsBreakdown,
   calculateRunningSplitsSummary,
   formatAiModelLabel,
   formatSplitDistanceLabel,
   formatSplitDuration,
   formatSplitPace,
   getAiModelMetadata,
+  getExerciseRole,
+  getPrimaryMuscleGroups,
+  isStimulusExercise,
+  isStimulusOnlySession,
   PACE_CONSISTENCY_LABELS,
   parseTelemetryInsightContent,
   RUNNING_SPLIT_STRATEGY_LABELS,
@@ -764,11 +770,9 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
       cardio: 'Cardio',
     };
 
-    const rawGroups = (session.exercises ?? [])
-      .map((ex: any) => ex.primaryMuscleGroup?.toLowerCase().trim())
-      .filter(Boolean) as string[];
-
-    const groups = Array.from(new Set(rawGroups));
+    const exercises = session.exercises ?? [];
+    const stimulusOnly = isStimulusOnlySession(exercises);
+    const groups = getPrimaryMuscleGroups(exercises).map((mg) => mg.toLowerCase().trim());
 
     const legGroups = new Set(['quadriceps', 'posteriores', 'gluteos', 'panturrilhas']);
     const isLegs = groups.length > 0 && groups.every((g) => legGroups.has(g));
@@ -781,7 +785,9 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
 
     const formattedNames = groups.map((g) => labelMap[g] ?? g).join(', ');
     let label = formattedNames;
-    if (isLegs) {
+    if (stimulusOnly) {
+      label = formattedNames ? `Sessão de Estímulo (${formattedNames})` : 'Sessão de Estímulo';
+    } else if (isLegs) {
       label = `Pernas / Membros Inferiores (${formattedNames})`;
     } else if (isPush && groups.length > 1) {
       label = `Superiores / Empurrar (${formattedNames})`;
@@ -835,7 +841,14 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
         continue;
       }
 
-      const candidateExercises = candidate.exercises ?? [];
+      const allCandidateExercises = candidate.exercises ?? [];
+      const primaryCandidateExercises = allCandidateExercises.filter(
+        (ex: any) => !isStimulusExercise(ex)
+      );
+      const candidateExercises =
+        primaryCandidateExercises.length > 0
+          ? primaryCandidateExercises
+          : allCandidateExercises;
       let matchingExercisesCount = 0;
       for (const ex of candidateExercises) {
         const mg = ex.primaryMuscleGroup?.toLowerCase().trim();
@@ -877,9 +890,17 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
     const getExerciseMetrics = (exercise: any) => computeStrengthExerciseMetrics(exercise);
 
     const durationMinutes = Math.max(1, Math.round((current.durationSeconds ?? 0) / 60));
-    const currentVolume = current.totalVolumeKg ?? null;
+    const currentVolumeBreakdown = calcSessionVolumeBreakdown(current.exercises ?? []);
+    const currentValidSetsBreakdown = calcValidSetsBreakdown(current.exercises ?? []);
+    const currentVolume = current.totalVolumeKg ?? currentVolumeBreakdown.totalVolumeKg ?? null;
+    const currentPrimaryVolume = current.primaryVolumeKg ?? currentVolumeBreakdown.primaryVolumeKg ?? null;
+    const currentStimulusVolume = current.stimulusVolumeKg ?? currentVolumeBreakdown.stimulusVolumeKg ?? null;
+    const stimulusOnly = isStimulusOnlySession(current.exercises ?? []);
     const density = currentVolume != null ? currentVolume / durationMinutes : null;
     const srpe = current.rpe != null ? Math.round(current.rpe * durationMinutes) : null;
+    const previousVolumeBreakdown = previous
+      ? calcSessionVolumeBreakdown(previous.exercises ?? [])
+      : null;
     const previousDuration = previous?.durationSeconds
       ? Math.max(1, Math.round(previous.durationSeconds / 60))
       : null;
@@ -900,6 +921,8 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
         exerciseKey: exercise.exerciseKey,
         exerciseName: exercise.exerciseNameSnapshot,
         muscleGroup: exercise.primaryMuscleGroup ?? 'geral',
+        role: getExerciseRole(exercise),
+        stimulusGoal: exercise.stimulusGoal ?? null,
         sets: (exercise.sets ?? []).map((set: any) => ({
           type: set.type === 'warmup' || set.type === 'prep' ? 'AQ' : 'VÁLIDA',
           status: set.status,
@@ -938,6 +961,8 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
         ? (recordedRpe.reduce((sum: number, rpe: number) => sum + rpe, 0) / recordedRpe.length).toFixed(1)
         : null;
     const previousVolume = previous?.totalVolumeKg ?? null;
+    const previousPrimaryVolume =
+      previous?.primaryVolumeKg ?? previousVolumeBreakdown?.primaryVolumeKg ?? previousVolume;
     const strengthHighlights: TelemetryInsight['highlights'] = [
       ...currentExercises.slice(0, 3).map((exercise: any) => {
         const unit = exercise.metrics.unit ?? 'kg';
@@ -1004,6 +1029,7 @@ Retorne somente JSON válido conforme o contrato:
 - Inclua de 2 a 4 highlights usando os comparativos por exercício.
 - Inclua exatamente 2 bullets em physiologyAndRecovery e 2 a 3 ações mensuráveis em actions.
 - Não trate séries AQ como séries válidas. A densidade e a carga interna abaixo já foram calculadas: não as recalcule.
+- Exercícios marcados com role "stimulus" são estímulos complementares (ex: braços extras em dia de ombro). Quando stimulusValidSets > 0: avalie a progressão do foco principal comparando primaryVolumeKg vs primaryVolumeKg anterior (sem distorção pelo volume de estímulo), reconheça separadamente o bloco de estímulo complementar, e cruze os grupos de estímulo com a fadiga 72h e os próximos treinos da agenda (24–48h).
 - Lesões são contexto de cautela, sem orientação clínica. Não mencione regiões sem suporte nos dados.
 - Sugestões de carga devem respeitar a unidade registrada. Sem comparativo anterior, use verdictTag "retorno".
 - Grupo muscular da sessão: ${muscleGroupsLabel}
@@ -1011,9 +1037,14 @@ Retorne somente JSON válido conforme o contrato:
       date: formatLocalBrDate(current.startedAt),
       durationMinutes,
       totalVolumeKg: currentVolume,
+      primaryVolumeKg: currentPrimaryVolume,
+      stimulusVolumeKg: currentStimulusVolume,
       densityKgPerMinute: density,
       completedSets: current.completedSets ?? null,
       validCompletedSets: validCompletedSets.length,
+      primaryValidSets: currentValidSetsBreakdown.primaryValidSets,
+      stimulusValidSets: currentValidSetsBreakdown.stimulusValidSets,
+      isStimulusOnlySession: stimulusOnly,
       warmupSets: currentExercises.reduce(
         (sum: number, exercise: any) =>
           sum + exercise.sets.filter((set: any) => set.type === 'AQ' && set.status === 'completed').length,
@@ -1034,6 +1065,7 @@ Retorne somente JSON válido conforme o contrato:
             date: formatLocalBrDate(previous.startedAt),
             durationMinutes: previousDuration,
             totalVolumeKg: previousVolume,
+            primaryVolumeKg: previousPrimaryVolume,
             srpeUa: previousSrpe,
             estimatedOneRepMax: previous.estimatedOneRepMax ?? null,
           }

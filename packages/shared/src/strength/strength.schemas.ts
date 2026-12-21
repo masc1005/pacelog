@@ -4,6 +4,8 @@ import {
   SET_STATUSES,
   STRENGTH_SET_TYPES,
   STRENGTH_SESSION_STATUSES,
+  EXERCISE_ENTRY_ROLES,
+  STIMULUS_GOALS,
 } from './strength.enums.js';
 
 // ==========================================
@@ -40,6 +42,8 @@ export const strengthExerciseEntrySchema = z.object({
   primaryMuscleGroup: z.string().max(100).optional(),
   equipment: z.string().max(100).optional(),
   order: z.number().int().nonnegative(),
+  role: z.enum(EXERCISE_ENTRY_ROLES).default('primary'),
+  stimulusGoal: z.enum(STIMULUS_GOALS).optional(),
   notes: z.string().max(500).optional(),
   sets: z.array(strengthSetSchema).default([]),
 });
@@ -81,6 +85,8 @@ export const routineExerciseTemplateSchema = z.object({
   primaryMuscleGroup: z.string().max(100).optional(),
   equipment: z.string().max(100).optional(),
   order: z.number().int().nonnegative(),
+  role: z.enum(EXERCISE_ENTRY_ROLES).optional(),
+  stimulusGoal: z.enum(STIMULUS_GOALS).optional(),
   notes: z.string().max(500).optional(),
   sets: z.array(
     z.object({
@@ -107,6 +113,7 @@ export const createStrengthRoutineSchema = z.object({
   name: z.string().min(2, 'O nome da ficha deve ter no mínimo 2 caracteres').max(80),
   description: z.string().max(300).optional(),
   sessionId: z.string().optional(),
+  includeStimulus: z.boolean().optional(),
   exercises: z.array(routineExerciseTemplateSchema).optional(),
 });
 export type CreateStrengthRoutineInput = z.infer<typeof createStrengthRoutineSchema>;
@@ -118,6 +125,7 @@ export type UpdateStrengthRoutineInput = z.infer<typeof updateStrengthRoutineSch
 export const generateStrengthWorkoutInputSchema = z.object({
   prompt: z.string().max(500).optional(),
   muscleGroups: z.array(z.string().max(50)).optional(),
+  stimulusMuscleGroups: z.array(z.string().max(50)).max(6).optional(),
   durationMinutes: z.number().int().min(15).max(180).optional().default(45),
   equipment: z.array(z.string().max(50)).optional(),
   goal: z.enum(['hypertrophy', 'strength', 'endurance', 'full_body']).optional().default('hypertrophy'),
@@ -141,8 +149,17 @@ export const addExerciseInputSchema = z.object({
   primaryMuscleGroup: z.string().max(100).optional(),
   equipment: z.string().max(100).optional(),
   order: z.number().int().nonnegative().optional(),
+  role: z.enum(EXERCISE_ENTRY_ROLES).optional(),
+  stimulusGoal: z.enum(STIMULUS_GOALS).optional(),
 });
 export type AddExerciseInput = z.infer<typeof addExerciseInputSchema>;
+
+export const patchExerciseInputSchema = z.object({
+  role: z.enum(EXERCISE_ENTRY_ROLES).optional(),
+  stimulusGoal: z.enum(STIMULUS_GOALS).nullable().optional(),
+  notes: z.string().max(500).optional(),
+});
+export type PatchExerciseInput = z.infer<typeof patchExerciseInputSchema>;
 
 export const addSetInputSchema = z.object({
   id: z.string().uuid().optional(),
@@ -198,6 +215,8 @@ export type CompletedExerciseSetItemInput = z.infer<typeof completedExerciseSetI
 
 export const updateCompletedExerciseSetsSchema = z.object({
   sets: z.array(completedExerciseSetItemSchema).min(1).max(30),
+  role: z.enum(EXERCISE_ENTRY_ROLES).optional(),
+  stimulusGoal: z.enum(STIMULUS_GOALS).nullable().optional(),
 });
 export type UpdateCompletedExerciseSetsInput = z.infer<typeof updateCompletedExerciseSetsSchema>;
 

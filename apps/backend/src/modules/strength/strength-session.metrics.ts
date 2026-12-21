@@ -1,9 +1,11 @@
 import {
-  calcSessionVolume,
+  calcSessionVolumeBreakdown,
+  calcValidSetsBreakdown,
   calcTotalReps,
   calcTotalSets,
   calcCompletedSets,
   calcSessionBestOneRepMax,
+  getPrimaryMuscleGroups,
 } from '@pacelog/shared';
 import type { IActiveStrengthSessionDocument } from './strength-session.model.js';
 
@@ -14,6 +16,11 @@ export interface SessionFinalMetrics {
   completedSets: number;
   totalReps: number;
   totalVolumeKg: number | null;
+  primaryVolumeKg: number | null;
+  stimulusVolumeKg: number | null;
+  primaryValidSets: number;
+  stimulusValidSets: number;
+  primaryMuscleGroups: string[];
   estimatedOneRepMax: number | null;
 }
 
@@ -38,7 +45,9 @@ export function computeFinalMetrics(
   const totalSets = calcTotalSets(exercises);
   const completedSets = calcCompletedSets(exercises);
   const totalReps = calcTotalReps(exercises);
-  const totalVolumeKg = calcSessionVolume(exercises);
+  const volumeBreakdown = calcSessionVolumeBreakdown(exercises);
+  const validSetsBreakdown = calcValidSetsBreakdown(exercises);
+  const primaryMuscleGroups = getPrimaryMuscleGroups(exercises);
   const estimatedOneRepMax = calcSessionBestOneRepMax(exercises);
 
   return {
@@ -47,7 +56,12 @@ export function computeFinalMetrics(
     totalSets,
     completedSets,
     totalReps,
-    totalVolumeKg,
+    totalVolumeKg: volumeBreakdown.totalVolumeKg,
+    primaryVolumeKg: volumeBreakdown.primaryVolumeKg,
+    stimulusVolumeKg: volumeBreakdown.stimulusVolumeKg,
+    primaryValidSets: validSetsBreakdown.primaryValidSets,
+    stimulusValidSets: validSetsBreakdown.stimulusValidSets,
+    primaryMuscleGroups,
     estimatedOneRepMax,
   };
 }
