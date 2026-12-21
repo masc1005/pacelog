@@ -1,10 +1,16 @@
-import React, { useState } from 'react';
-import type { CompletedStrengthSession } from '@pacelog/shared';
+import React, { useMemo, useState } from 'react';
+import {
+  calcSessionVolumeBreakdown,
+  calcValidSetsBreakdown,
+  partitionExercisesByRole,
+  type CompletedStrengthSession,
+  type StrengthExerciseEntry,
+} from '@pacelog/shared';
 import { formatDuration } from '../hooks/useSessionTimer';
 import { strengthApi } from '../../../services/strength.api';
 import { useToast } from '../../../contexts/ToastContext';
 import { useSettings } from '../../../hooks/useSettings';
-import { Bookmark, Check, Clock } from 'lucide-react';
+import { Bookmark, Check, Clock, Zap } from 'lucide-react';
 import { detectForgottenTimer } from '../utils/strengthOptimistic.utils';
 import { normalizePrimarySetType } from './SetRow';
 
@@ -25,11 +31,26 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
   const { formatWeight, formatTime } = useSettings();
   const [showRoutineInput, setShowRoutineInput] = useState(false);
   const [routineName, setRoutineName] = useState('');
+  const [includeStimulusInRoutine, setIncludeStimulusInRoutine] = useState(false);
   const [isCreatingRoutine, setIsCreatingRoutine] = useState(false);
   const [routineSaved, setRoutineSaved] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState<number>(() =>
     Math.max(1, Math.round(session.durationSeconds / 60))
   );
+
+  const { primary: primaryExercises, stimulus: stimulusExercises } = useMemo(
+    () => partitionExercisesByRole(session.exercises),
+    [session.exercises]
+  );
+  const volumeBreakdown = useMemo(
+    () => calcSessionVolumeBreakdown(session.exercises),
+    [session.exercises]
+  );
+  const validSetsBreakdown = useMemo(
+    () => calcValidSetsBreakdown(session.exercises),
+    [session.exercises]
+  );
+  const hasStimulus = stimulusExercises.length > 0;
 
   const forgottenCheck = React.useMemo(() => {
     const refTime = session.finishedAt ? new Date(session.finishedAt).getTime() : Date.now();
@@ -47,6 +68,7 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
       await strengthApi.createRoutine({
         name: routineName.trim(),
         sessionId: session.id,
+        includeStimulus: hasStimulus ? includeStimulusInRoutine : true,
       });
       setRoutineSaved(true);
       setShowRoutineInput(false);
@@ -85,35 +107,50 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
       {showRoutineInput && (
         <form
           onSubmit={handleCreateRoutine}
-          className="flex flex-col sm:flex-row gap-2 p-4 bg-[#0E1520] border border-[#9B7BFF]/40 rounded-[4px]"
+          className="flex flex-col gap-3 p-4 bg-[#0E1520] border border-[#9B7BFF]/40 rounded-[4px]"
         >
-          <input
-            type="text"
-            required
-            minLength={2}
-            maxLength={80}
-            placeholder="Nome da Ficha (ex: Ficha A - Superiores)"
-            value={routineName}
-            onChange={(e) => setRoutineName(e.target.value)}
-            className="flex-1 bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2 outline-none"
-            autoFocus
-          />
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setShowRoutineInput(false)}
-              className="px-3 py-2 border border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9] font-mono text-xs uppercase rounded-[4px]"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isCreatingRoutine}
-              className="px-4 py-2 bg-[#9B7BFF] text-white hover:bg-[#9333EA] font-mono text-xs uppercase font-bold rounded-[4px] disabled:opacity-50"
-            >
-              {isCreatingRoutine ? 'Salvando…' : 'Confirmar'}
-            </button>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              required
+              minLength={2}
+              maxLength={80}
+              placeholder="Nome da Ficha (ex: Ficha A - Superiores)"
+              value={routineName}
+              onChange={(e) => setRoutineName(e.target.value)}
+              className="flex-1 bg-[#151E2C] border border-white/[0.06] focus:border-[#9B7BFF] text-[#F1F5F9] font-sans text-sm rounded-[4px] px-3 py-2 outline-none"
+              autoFocus
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowRoutineInput(false)}
+                className="px-3 py-2 border border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9] font-mono text-xs uppercase rounded-[4px]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isCreatingRoutine}
+                className="px-4 py-2 bg-[#9B7BFF] text-white hover:bg-[#9333EA] font-mono text-xs uppercase font-bold rounded-[4px] disabled:opacity-50"
+              >
+                {isCreatingRoutine ? 'Salvando…' : 'Confirmar'}
+              </button>
+            </div>
           </div>
+          {hasStimulus && (
+            <label className="inline-flex items-center gap-2 font-sans text-xs text-[#CBD5E1] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeStimulusInRoutine}
+                onChange={(e) => setIncludeStimulusInRoutine(e.target.checked)}
+                className="rounded border-white/20 bg-[#151E2C] accent-sky-400"
+              />
+              <span>
+                Incluir exercícios de estímulo nesta ficha ({stimulusExercises.length})
+              </span>
+            </label>
+          )}
         </form>
       )}
 
@@ -177,43 +214,58 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
         <SummaryStat label="Término" value={endTime} />
       </div>
 
+      {hasStimulus && (
+        <div className="px-3.5 py-2 rounded-[4px] bg-[#0E1520] border border-white/[0.06] font-mono text-[11px] text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            Foco principal:{' '}
+            <strong className="text-[#F1F5F9]">
+              {volumeBreakdown.primaryVolumeKg != null
+                ? formatWeight(volumeBreakdown.primaryVolumeKg, 0)
+                : '—'}
+            </strong>{' '}
+            ({validSetsBreakdown.primaryValidSets} séries)
+          </span>
+          <span className="text-[#334155]">•</span>
+          <span className="text-sky-300">
+            Estímulo:{' '}
+            <strong>
+              {volumeBreakdown.stimulusVolumeKg != null
+                ? formatWeight(volumeBreakdown.stimulusVolumeKg, 0)
+                : '—'}
+            </strong>{' '}
+            ({validSetsBreakdown.stimulusValidSets} séries)
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-col gap-2 mt-4">
-        <h3 className="font-mono text-xs uppercase tracking-widest text-[#94A3B8] mb-2">Exercícios Concluídos</h3>
-        {session.exercises.map((exercise) => {
-          const completedSets = exercise.sets.filter(
-            (s) => s.status === 'completed'
-          );
-          const warmupCount = completedSets.filter((s) => normalizePrimarySetType(s.type) === 'warmup').length;
-          const prepCount = completedSets.filter((s) => normalizePrimarySetType(s.type) === 'prep').length;
-          const workingCount = completedSets.filter((s) => normalizePrimarySetType(s.type) === 'working').length;
-          return (
-            <div key={exercise.id} className="flex items-center justify-between p-4 bg-[#0E1520] border border-white/[0.06] rounded-[4px] flex-wrap gap-2">
-              <span className="font-sans font-bold text-[#F1F5F9]">
-                {exercise.exerciseNameSnapshot}
-              </span>
-              <div className="flex items-center gap-2 font-mono text-xs">
-                {warmupCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-[2px] bg-[#FFB800]/15 text-[#FFB800] border border-[#FFB800]/40 text-[10px]">
-                    {warmupCount} AQ
-                  </span>
-                )}
-                {prepCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-[2px] bg-[#5CA9E6]/15 text-[#5CA9E6] border border-[#5CA9E6]/40 text-[10px]">
-                    {prepCount} PR
-                  </span>
-                )}
-                {workingCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-[2px] bg-[#C8FF47]/15 text-[#C8FF47] border border-[#C8FF47]/40 text-[10px]">
-                    {workingCount} VL
-                  </span>
-                )}
-                <span className="text-[#C8FF47] font-bold">
-                  {completedSets.length} séries
-                </span>
-              </div>
+        {primaryExercises.length > 0 && (
+          <>
+            <h3 className="font-mono text-xs uppercase tracking-widest text-[#94A3B8] mb-2">
+              {hasStimulus ? 'Exercícios do Treino' : 'Exercícios Concluídos'}
+            </h3>
+            {primaryExercises.map((exercise) => (
+              <SummaryExerciseRow key={exercise.id} exercise={exercise} />
+            ))}
+          </>
+        )}
+
+        {hasStimulus && (
+          <div className="flex flex-col gap-2 mt-3">
+            <div className="flex items-center gap-2 py-1.5 border-b border-sky-400/20">
+              <Zap className="h-3.5 w-3.5 text-sky-300 shrink-0" />
+              <h3 className="font-mono text-[11px] uppercase tracking-widest text-sky-300 font-bold">
+                Estímulos Complementares ({stimulusExercises.length}{' '}
+                {stimulusExercises.length === 1 ? 'exercício' : 'exercícios'} •{' '}
+                {validSetsBreakdown.stimulusValidSets}{' '}
+                {validSetsBreakdown.stimulusValidSets === 1 ? 'série' : 'séries'})
+              </h3>
             </div>
-          );
-        })}
+            {stimulusExercises.map((exercise) => (
+              <SummaryExerciseRow key={exercise.id} exercise={exercise} isStimulus />
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8">
@@ -237,6 +289,55 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
     </div>
   );
 };
+
+function SummaryExerciseRow({
+  exercise,
+  isStimulus = false,
+}: {
+  exercise: StrengthExerciseEntry;
+  isStimulus?: boolean;
+}) {
+  const completedSets = exercise.sets.filter((s) => s.status === 'completed');
+  const warmupCount = completedSets.filter((s) => normalizePrimarySetType(s.type) === 'warmup').length;
+  const prepCount = completedSets.filter((s) => normalizePrimarySetType(s.type) === 'prep').length;
+  const workingCount = completedSets.filter((s) => normalizePrimarySetType(s.type) === 'working').length;
+
+  return (
+    <div className="flex items-center justify-between p-4 bg-[#0E1520] border border-white/[0.06] rounded-[4px] flex-wrap gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-sans font-bold text-[#F1F5F9]">
+          {exercise.exerciseNameSnapshot}
+        </span>
+        {isStimulus && (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-sky-400/10 text-sky-300 border border-sky-400/25 font-mono text-[9px] uppercase font-bold tracking-widest">
+            <Zap className="h-2.5 w-2.5" />
+            ESTÍMULO
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2 font-mono text-xs">
+        {warmupCount > 0 && (
+          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#FFB800]/15 text-[#FFB800] border border-[#FFB800]/40 text-[10px]">
+            {warmupCount} AQ
+          </span>
+        )}
+        {prepCount > 0 && (
+          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#5CA9E6]/15 text-[#5CA9E6] border border-[#5CA9E6]/40 text-[10px]">
+            {prepCount} PR
+          </span>
+        )}
+        {workingCount > 0 && (
+          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#C8FF47]/15 text-[#C8FF47] border border-[#C8FF47]/40 text-[10px]">
+            {workingCount} VL
+          </span>
+        )}
+        <span className="text-[#C8FF47] font-bold">
+          {completedSets.length} séries
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
   return (

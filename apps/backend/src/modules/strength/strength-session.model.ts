@@ -4,10 +4,14 @@ import {
   STRENGTH_SET_TYPES,
   LOAD_UNITS,
   STRENGTH_SESSION_STATUSES,
+  EXERCISE_ENTRY_ROLES,
+  STIMULUS_GOALS,
   type StrengthSessionStatus,
   type SetStatus,
   type StrengthSetType,
   type LoadUnit,
+  type ExerciseEntryRole,
+  type StimulusGoal,
 } from '@pacelog/shared';
 
 export interface IStrengthSetDocument {
@@ -36,6 +40,8 @@ export interface IStrengthExerciseEntryDocument {
   primaryMuscleGroup?: string;
   equipment?: string;
   order: number;
+  role?: ExerciseEntryRole;
+  stimulusGoal?: StimulusGoal;
   notes?: string;
   sets: IStrengthSetDocument[];
 }
@@ -70,6 +76,8 @@ const strengthExerciseEntrySchema = new Schema<IStrengthExerciseEntryDocument>(
     primaryMuscleGroup: { type: String, maxlength: 100 },
     equipment: { type: String, maxlength: 100 },
     order: { type: Number, required: true, min: 0 },
+    role: { type: String, enum: EXERCISE_ENTRY_ROLES, default: 'primary' },
+    stimulusGoal: { type: String, enum: STIMULUS_GOALS },
     notes: { type: String, maxlength: 500 },
     sets: { type: [strengthSetSchema], default: [] },
   },
@@ -101,6 +109,11 @@ export interface IActiveStrengthSessionDocument extends Document {
   completedSets?: number;
   totalReps?: number;
   totalVolumeKg?: number | null;
+  primaryVolumeKg?: number | null;
+  stimulusVolumeKg?: number | null;
+  primaryValidSets?: number;
+  stimulusValidSets?: number;
+  primaryMuscleGroups?: string[];
   estimatedOneRepMax?: number;
   rpe?: number;
 
@@ -136,6 +149,11 @@ const activeStrengthSessionSchema = new Schema<IActiveStrengthSessionDocument>(
     completedSets: { type: Number, min: 0 },
     totalReps: { type: Number, min: 0 },
     totalVolumeKg: { type: Number, default: null },
+    primaryVolumeKg: { type: Number, default: null },
+    stimulusVolumeKg: { type: Number, default: null },
+    primaryValidSets: { type: Number, min: 0 },
+    stimulusValidSets: { type: Number, min: 0 },
+    primaryMuscleGroups: { type: [String], default: undefined },
     estimatedOneRepMax: { type: Number },
     rpe: { type: Number, min: 1, max: 10 },
   },

@@ -19,6 +19,7 @@ import {
   finishSessionController,
   cancelSessionController,
   addExerciseController,
+  patchExerciseController,
   removeExerciseController,
   reorderExercisesController,
   addSetController,
@@ -40,6 +41,7 @@ import {
   generateStrengthWorkoutInputSchema,
   applyWorkoutTemplateInputSchema,
   addExerciseInputSchema,
+  patchExerciseInputSchema,
   addSetInputSchema,
   completeSetInputSchema,
   editSetInputSchema,
@@ -150,6 +152,11 @@ strengthRoutes.post(
   '/sessions/:id/exercises',
   validate(addExerciseInputSchema),
   addExerciseController
+);
+strengthRoutes.patch(
+  '/sessions/:id/exercises/:exerciseId',
+  validate(patchExerciseInputSchema),
+  patchExerciseController
 );
 strengthRoutes.delete(
   '/sessions/:id/exercises/:exerciseId',

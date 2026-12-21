@@ -4,6 +4,8 @@ import type {
   StrengthSetType,
   ActiveSessionStatus,
   StrengthSessionStatus,
+  ExerciseEntryRole,
+  StimulusGoal,
 } from './strength.enums.js';
 
 // ==========================================
@@ -46,6 +48,10 @@ export type StrengthExerciseEntry = {
   primaryMuscleGroup?: string;
   equipment?: string;
   order: number;
+  /** Papel do exercício na sessão: foco principal ou estímulo complementar (padrão 'primary') */
+  role?: ExerciseEntryRole;
+  /** Tag opcional para enriquecer a Análise IA em exercícios de estímulo */
+  stimulusGoal?: StimulusGoal;
   notes?: string;
   sets: StrengthSet[];
 };
@@ -101,6 +107,16 @@ export type CompletedStrengthSession = {
   totalReps: number;
   /** Volume total em kg (null para sessões sem carga numérica real) */
   totalVolumeKg?: number | null;
+  /** Volume em kg apenas dos exercícios de foco principal */
+  primaryVolumeKg?: number | null;
+  /** Volume em kg apenas dos exercícios de estímulo complementar */
+  stimulusVolumeKg?: number | null;
+  /** Séries válidas (não-AQ/PR) concluídas no foco principal */
+  primaryValidSets?: number;
+  /** Séries válidas (não-AQ/PR) concluídas em estímulos complementares */
+  stimulusValidSets?: number;
+  /** Grupos musculares do foco principal (ignora estímulos, com fallback se 100% estímulo) */
+  primaryMuscleGroups?: string[];
   /** 1RM estimado mais alto da sessão */
   estimatedOneRepMax?: number;
   rpe?: number;
@@ -143,6 +159,8 @@ export type StrengthRoutineExerciseTemplate = {
   primaryMuscleGroup?: string;
   equipment?: string;
   order: number;
+  role?: ExerciseEntryRole;
+  stimulusGoal?: StimulusGoal;
   notes?: string;
   sets: StrengthRoutineSetTemplate[];
 };

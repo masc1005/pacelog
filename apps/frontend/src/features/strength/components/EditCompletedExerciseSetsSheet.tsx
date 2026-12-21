@@ -5,13 +5,16 @@ import {
   Dumbbell,
   Plus,
   Trash2,
+  Zap,
 } from 'lucide-react';
-import type {
-  CompletedExerciseSetItemInput,
-  LoadUnit,
-  StrengthExerciseEntry,
-  StrengthSetType,
-  UpdateCompletedExerciseSetsInput,
+import {
+  getExerciseRole,
+  type CompletedExerciseSetItemInput,
+  type ExerciseEntryRole,
+  type LoadUnit,
+  type StrengthExerciseEntry,
+  type StrengthSetType,
+  type UpdateCompletedExerciseSetsInput,
 } from '@pacelog/shared';
 import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
 import { Button } from '../../../components/ui/Button';
@@ -101,6 +104,7 @@ export const EditCompletedExerciseSetsSheet: React.FC<EditCompletedExerciseSetsS
   onSave,
 }) => {
   const [drafts, setDrafts] = useState<EditableSetDraft[]>([]);
+  const [draftRole, setDraftRole] = useState<ExerciseEntryRole>('primary');
   const [initialSignature, setInitialSignature] = useState<string>('');
   const [initialVolumeKg, setInitialVolumeKg] = useState<number>(0);
   const focusInputRef = useRef<HTMLInputElement | null>(null);
@@ -108,8 +112,10 @@ export const EditCompletedExerciseSetsSheet: React.FC<EditCompletedExerciseSetsS
   useEffect(() => {
     if (!isOpen || !exercise) return;
     const nextDrafts = toInitialDrafts(exercise);
+    const nextRole = getExerciseRole(exercise);
     setDrafts(nextDrafts);
-    setInitialSignature(JSON.stringify(nextDrafts));
+    setDraftRole(nextRole);
+    setInitialSignature(JSON.stringify({ drafts: nextDrafts, role: nextRole }));
     setInitialVolumeKg(computeDraftVolumeKg(nextDrafts));
   }, [isOpen, exercise]);
 
@@ -124,8 +130,8 @@ export const EditCompletedExerciseSetsSheet: React.FC<EditCompletedExerciseSetsS
 
   const currentVolumeKg = useMemo(() => computeDraftVolumeKg(drafts), [drafts]);
   const hasChanges = useMemo(
-    () => JSON.stringify(drafts) !== initialSignature,
-    [drafts, initialSignature]
+    () => JSON.stringify({ drafts, role: draftRole }) !== initialSignature,
+    [drafts, draftRole, initialSignature]
   );
 
   const maxLoadInExercise = useMemo(() => {
@@ -235,7 +241,7 @@ export const EditCompletedExerciseSetsSheet: React.FC<EditCompletedExerciseSetsS
       };
     });
 
-    await onSave({ sets: payloadSets });
+    await onSave({ sets: payloadSets, role: draftRole });
   };
 
   if (!exercise) return null;
@@ -297,6 +303,40 @@ export const EditCompletedExerciseSetsSheet: React.FC<EditCompletedExerciseSetsS
       }
     >
       <div className="flex flex-col gap-2.5">
+        {/* Toggle Foco Principal ↔ Estímulo */}
+        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0E1520] border border-white/[0.06]">
+          <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
+            Papel no treino
+          </span>
+          <div className="inline-flex p-0.5 rounded-lg bg-[#151E2C] border border-white/[0.06]" role="group" aria-label="Papel do exercício no treino">
+            <button
+              type="button"
+              onClick={() => setDraftRole('primary')}
+              aria-pressed={draftRole === 'primary'}
+              className={`px-2.5 py-1 rounded-md font-mono text-[10px] uppercase font-bold tracking-wider transition-colors cursor-pointer ${
+                draftRole === 'primary'
+                  ? 'bg-[#0E1520] text-[#F1F5F9] border border-white/[0.1]'
+                  : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+              }`}
+            >
+              Foco Principal
+            </button>
+            <button
+              type="button"
+              onClick={() => setDraftRole('stimulus')}
+              aria-pressed={draftRole === 'stimulus'}
+              className={`px-2.5 py-1 rounded-md font-mono text-[10px] uppercase font-bold tracking-wider transition-colors inline-flex items-center gap-1 cursor-pointer ${
+                draftRole === 'stimulus'
+                  ? 'bg-sky-400/15 text-sky-300 border border-sky-400/30'
+                  : 'text-[#94A3B8] hover:text-sky-300'
+              }`}
+            >
+              <Zap className="h-3 w-3" />
+              <span>Estímulo</span>
+            </button>
+          </div>
+        </div>
+
         {drafts.map((draft, idx) => {
           const typeKey = normalizePrimarySetType(draft.type);
           const typeMeta = SET_TYPE_META[typeKey];

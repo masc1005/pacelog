@@ -8,12 +8,14 @@ import {
   addSetLocally,
   removeSetLocally,
   addExerciseLocally,
+  patchExerciseLocally,
   removeExerciseLocally,
   patchSessionStatusLocally,
 } from '../utils/strengthOptimistic.utils';
 import type {
   ActiveStrengthSession,
   AddExerciseInput,
+  PatchExerciseInput,
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
@@ -168,6 +170,8 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
       primaryMuscleGroup: input.primaryMuscleGroup,
       equipment: input.equipment,
       order: snapshot ? snapshot.exercises.length : 0,
+      role: input.role ?? 'primary',
+      stimulusGoal: input.stimulusGoal,
       sets: [],
     };
 
@@ -195,6 +199,37 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
         }
         return updated;
       },
+      {
+        applyServerSession: (updated) => updated,
+        fallbackSnapshot: snapshot,
+      }
+    );
+  }
+
+  async function patchExercise(exerciseId: string, input: PatchExerciseInput) {
+    const sessionId = deps.getSessionId();
+    if (!sessionId) return;
+    const snapshot = latestOptimisticSession ?? deps.getCurrentSession();
+
+    const localChanges: Partial<StrengthExerciseEntry> = {};
+    if (input.role !== undefined) {
+      localChanges.role = input.role;
+      if (input.role === 'primary' && input.stimulusGoal === undefined) {
+        localChanges.stimulusGoal = undefined;
+      }
+    }
+    if (input.stimulusGoal !== undefined) {
+      localChanges.stimulusGoal = input.stimulusGoal ?? undefined;
+    }
+    if (input.notes !== undefined) {
+      localChanges.notes = input.notes;
+    }
+
+    applyUpdate((prev) => (prev ? patchExerciseLocally(prev, exerciseId, localChanges) : prev));
+
+    await enqueueMutation(
+      () =>
+        strengthApi.patchExercise(sessionId, resolveEntityId(exerciseId), input) as Promise<ActiveStrengthSession>,
       {
         applyServerSession: (updated) => updated,
         fallbackSnapshot: snapshot,
@@ -425,6 +460,7 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
     pause,
     resume,
     addExercise,
+    patchExercise,
     removeExercise,
     addSet,
     completeSet,
@@ -488,6 +524,7 @@ export function useStrengthMutations(
     pause: controller.pause,
     resume: controller.resume,
     addExercise: controller.addExercise,
+    patchExercise: controller.patchExercise,
     removeExercise: controller.removeExercise,
     addSet: controller.addSet,
     completeSet: controller.completeSet,
