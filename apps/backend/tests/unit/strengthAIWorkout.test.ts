@@ -436,7 +436,10 @@ describe('StrengthAI 7-Day Multi-Sport Activity Analysis', () => {
       expect(mapInjuryRegionToBlockedMuscleGroups('costas_dorsal')).toEqual(['costas']);
       expect(mapInjuryRegionToBlockedMuscleGroups('panturrilha')).toEqual(['panturrilhas']);
       expect(mapInjuryRegionToBlockedMuscleGroups('cotovelo')).toEqual(
-        expect.arrayContaining(['triceps', 'biceps'])
+        expect.arrayContaining(['triceps', 'biceps', 'antebraco', 'antebracos'])
+      );
+      expect(mapInjuryRegionToBlockedMuscleGroups('punho')).toEqual(
+        expect.arrayContaining(['antebraco', 'antebracos'])
       );
       expect(mapInjuryRegionToBlockedMuscleGroups('trapezio')).toEqual(
         expect.arrayContaining(['costas', 'ombros'])
@@ -507,6 +510,8 @@ describe('StrengthAI 7-Day Multi-Sport Activity Analysis', () => {
       });
       expect(tendonRes.exercises.length).toBeGreaterThan(0);
       expect(tendonRes.exercises.every((e) => e.primaryMuscleGroup !== 'ombros')).toBe(true);
+      // Título não pode rotular o treino com o grupo bloqueado ("OMBROS")
+      expect(tendonRes.name.toUpperCase()).not.toContain('OMBROS');
     });
 
     it('lança HttpError 422 NO_SAFE_EXERCISES_AVAILABLE quando o catálogo inteiro fica bloqueado por regiões protegidas', async () => {
@@ -655,11 +660,95 @@ describe('StrengthAI 7-Day Multi-Sport Activity Analysis', () => {
       expect(createSpy).toHaveBeenCalledTimes(res.routines.length);
     });
 
-    it('faz parse de JSON do Gemini envolto em cercas ```json ... ```', () => {
+    it('faz parse de JSON do Gemini envolto em cercas ```json ... ``` mesmo com texto introdutório', () => {
       const fenced = '```json\n{"name":"Push A","exercises":[{"exerciseKey":"supino_reto_barra"}]}\n```';
       const parsed = parseAiJsonResponse(fenced) as any;
       expect(parsed.name).toBe('Push A');
       expect(parsed.exercises[0].exerciseKey).toBe('supino_reto_barra');
+
+      const withIntro =
+        'Aqui está o treino solicitado:\n```json\n{"name":"Pull B","exercises":[{"exerciseKey":"puxada_frente_polia"}]}\n```\nBons treinos!';
+      const parsedIntro = parseAiJsonResponse(withIntro) as any;
+      expect(parsedIntro.name).toBe('Pull B');
+      expect(parsedIntro.exercises[0].exerciseKey).toBe('puxada_frente_polia');
+    });
+
+    it('generatePhysiqueCorrectionPlan retorna ficha segura de manutenção (não routines: []) quando todos os pontos fracos upper+lower estão bloqueados', async () => {
+      vi.spyOn(ExerciseModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue(SAMPLE_CATALOG),
+      } as any);
+      vi.spyOn(ActiveStrengthSessionModel, 'find').mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          limit: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue([]) }),
+        }),
+      } as any);
+      vi.spyOn(UserSportModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue([]),
+      } as any);
+      vi.spyOn(WeeklyScheduleModel, 'findOne').mockReturnValue({
+        lean: vi.fn().mockResolvedValue(null),
+      } as any);
+      // Lesões graves bloqueando tanto peito (upper weak) quanto joelho (lower weak -> quadriceps/posteriores/gluteos)
+      vi.spyOn(InjuryModel, 'find').mockReturnValue({
+        sort: vi.fn().mockReturnValue({
+          lean: vi.fn().mockResolvedValue([
+            { region: 'peitoral', side: 'bilateral', severity: 7, category: 'strain_or_pull', status: 'active' },
+            { region: 'joelho', side: 'right', severity: 8, category: 'joint_discomfort', status: 'active' },
+          ]),
+        }),
+      } as any);
+      vi.spyOn(StrengthRoutineModel, 'create').mockImplementation(async (payload: any) => ({
+        _id: 'safe-maint-1',
+        ...payload,
+      }) as any);
+
+      const service = new StrengthAIService();
+      (service as any).ai = null;
+
+      const res = await service.generatePhysiqueCorrectionPlan(
+        'u-all-blocked',
+        {
+          goal: 'hypertrophy',
+          result: {
+            overallScore: 75,
+            symmetryScore: 78,
+            summary: 'Foco em peito e quadríceps',
+            recommendedSplit: 'Upper / Lower',
+            strongPoints: [],
+            weakPoints: [
+              {
+                muscleGroup: 'peito',
+                subRegion: 'peitoral superior',
+                priority: 'high',
+                targetWeeklySets: 12,
+                technicalReason: 'Volume',
+                recommendedExerciseNames: ['Supino'],
+                detectedInPoses: ['front'],
+              },
+              {
+                muscleGroup: 'quadriceps',
+                subRegion: 'vasto lateral',
+                priority: 'high',
+                targetWeeklySets: 10,
+                technicalReason: 'Volume',
+                recommendedExerciseNames: ['Agachamento'],
+                detectedInPoses: ['front'],
+              },
+            ],
+            recommendations: [],
+          } as any,
+        },
+        { mode: 'create_new', availableStrengthDays: 3 }
+      );
+
+      expect(res.routines.length).toBe(1);
+      expect(res.routines[0].exercises.length).toBeGreaterThan(0);
+      expect(res.summary).toContain('proteção ativa');
+      for (const ex of res.routines[0].exercises) {
+        expect(['peito', 'quadriceps', 'posteriores', 'gluteos']).not.toContain(
+          ex.primaryMuscleGroup
+        );
+      }
     });
   });
 });

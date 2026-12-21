@@ -186,22 +186,44 @@ export function getValidGeminiModel(model?: string): string {
 
 export class InsightService {
   private ai: GoogleGenAI | null = null;
-  private readonly inFlightByKey = new Map<string, Promise<AIInsightDTO>>();
+  private readonly inFlightByKey = new Map<
+    string,
+    { force: boolean; promise: Promise<AIInsightDTO> }
+  >();
 
   constructor() {
     this.ai = getSharedGeminiClient();
   }
 
-  private runSingleFlight(key: string, task: () => Promise<AIInsightDTO>): Promise<AIInsightDTO> {
-    const existing = this.inFlightByKey.get(key);
-    if (existing) return existing;
+  private runSingleFlight(
+    resourceKey: string,
+    force: boolean,
+    task: () => Promise<AIInsightDTO>
+  ): Promise<AIInsightDTO> {
+    const existing = this.inFlightByKey.get(resourceKey);
+    if (existing) {
+      if (!force || existing.force) {
+        return existing.promise;
+      }
+      // force=true aguarda operação cached em voo encerrar antes de apagar/regenerar
+      const chained = existing.promise
+        .catch(() => undefined)
+        .then(() => task())
+        .finally(() => {
+          if (this.inFlightByKey.get(resourceKey)?.promise === chained) {
+            this.inFlightByKey.delete(resourceKey);
+          }
+        });
+      this.inFlightByKey.set(resourceKey, { force: true, promise: chained });
+      return chained;
+    }
 
     const promise = task().finally(() => {
-      if (this.inFlightByKey.get(key) === promise) {
-        this.inFlightByKey.delete(key);
+      if (this.inFlightByKey.get(resourceKey)?.promise === promise) {
+        this.inFlightByKey.delete(resourceKey);
       }
     });
-    this.inFlightByKey.set(key, promise);
+    this.inFlightByKey.set(resourceKey, { force, promise });
     return promise;
   }
 
@@ -218,7 +240,7 @@ export class InsightService {
    * A IA interpreta — não calcula — os dados do progresso.
    */
   async getDailyInsight(userId: string, force = false): Promise<AIInsightDTO> {
-    return this.runSingleFlight(`daily:${userId}:${force ? 'force' : 'cached'}`, async () => {
+    return this.runSingleFlight(`daily:${userId}`, force, async () => {
       const timezone = await this.getUserTimezone(userId);
       const localDayStart = getLocalDayStartUtc(timezone);
 
@@ -259,7 +281,7 @@ export class InsightService {
   }
 
   async getWeeklyProgressInsight(userId: string, force = false): Promise<AIInsightDTO> {
-    return this.runSingleFlight(`weekly:${userId}:${force ? 'force' : 'cached'}`, async () => {
+    return this.runSingleFlight(`weekly:${userId}`, force, async () => {
       const timezone = await this.getUserTimezone(userId);
       const localDayStart = getLocalDayStartUtc(timezone);
 
@@ -304,7 +326,7 @@ export class InsightService {
    * Envia dados estruturados e contextualizados à IA — sem cálculos pela IA.
    */
   async getSessionComparisonInsight(userId: string, sessionId: string): Promise<AIInsightDTO> {
-    return this.runSingleFlight(`session:${userId}:${sessionId}`, async () => {
+    return this.runSingleFlight(`session:${userId}:${sessionId}`, false, async () => {
       const existingInsight = await InsightModel.findOne(
         scopedFilter(userId, {
           sessionId,
@@ -583,6 +605,13 @@ CARGA SEMANAL ATUAL ${weeklyLoad} AU; MÉDIA 4 SEMANAS ${fourWeekAverage == null
         'Distribua sessões intensas com ao menos 48h entre estímulos do mesmo grupo muscular.',
       ],
     };
+    const compactSessionsSummary = sessions.map((session: any) => ({
+      sportKey: session.sportKey,
+      startedAt: session.startedAt,
+      durationMinutes: Math.round((session.durationSeconds ?? 0) / 60),
+      rpe: session.rpe ?? null,
+      srpe: session.load?.srpe ?? null,
+    }));
     const prompt = `Você é analista semanal de telemetria esportiva do PaceLog. Use apenas comparativos e baselines presentes nos dados; diferencie volume de desempenho e não diagnostique. Interprete risco de overreaching somente como sinal de gestão de carga, não condição médica.
 Retorne JSON sem markdown:
 {"headline":"até 52 caracteres","verdictTag":"progressao|alta_densidade|volume_alto|tecnica|manutencao|fadiga_alta|retorno","executiveSummary":"2 a 3 frases com volume, equilíbrio e tendência vs baseline","highlights":[{"label":"volume/equilíbrio/tendência","status":"up|stable|down","detail":"dados e valores reais"}],"physiologyAndRecovery":["bullet sobre overreaching/deload sem diagnóstico","bullet sobre recuperação muscular 72h"],"actions":["2 a 3 recomendações mensuráveis para a próxima semana"]}
@@ -590,7 +619,7 @@ Inclua 2 a 4 highlights, exatamente 2 bullets fisiológicos e 2 a 3 ações. Nã
 CARGA NAS ÚLTIMAS 4 SEMANAS: ${JSON.stringify(loadTimeline)}
 COMPARAÇÃO POR ESPORTE: ${JSON.stringify(sports)}
 FADIGA MUSCULAR 72H: ${JSON.stringify(fatigueMap)}
-SESSÕES RECENTES E DISTRIBUIÇÃO: ${JSON.stringify(sessions)}
+SESSÕES RECENTES E DISTRIBUIÇÃO: ${JSON.stringify(compactSessionsSummary)}
 AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
     return this.generateStructuredInsight(prompt, fallback, 'Weekly progress insight');
   }
@@ -624,7 +653,8 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
     force = false
   ): Promise<AIInsightDTO> {
     return this.runSingleFlight(
-      `strength:${userId}:${sessionId}:${force ? 'force' : 'cached'}`,
+      `strength:${userId}:${sessionId}`,
+      force,
       async () => {
         if (force) {
           await InsightModel.deleteOne(
@@ -697,6 +727,7 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
             activeInjuries,
             fatigueMap,
             upcomingStrengthWorkouts,
+            timezone,
           }
         );
 
@@ -837,8 +868,12 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
       activeInjuries: any[];
       fatigueMap: { regions: Array<{ region: string; fatigueScore: number }> };
       upcomingStrengthWorkouts: Array<{ daysUntil: number; title: string }>;
+      timezone?: string;
     }
   ): Promise<{ content: string; modelUsed?: string }> {
+    const tz = resolveValidTimeZone(context.timezone);
+    const formatLocalBrDate = (value: Date | string) =>
+      new Date(value).toLocaleDateString('pt-BR', { timeZone: tz });
     const getExerciseMetrics = (exercise: any) => computeStrengthExerciseMetrics(exercise);
 
     const durationMinutes = Math.max(1, Math.round((current.durationSeconds ?? 0) / 60));
@@ -876,7 +911,7 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
         metrics: getExerciseMetrics(exercise),
         previous: previousExercise
           ? {
-              date: new Date(previousSession.startedAt).toLocaleDateString('pt-BR'),
+              date: formatLocalBrDate(previousSession.startedAt),
               metrics: getExerciseMetrics(previousExercise),
             }
           : null,
@@ -973,7 +1008,7 @@ Retorne somente JSON válido conforme o contrato:
 - Sugestões de carga devem respeitar a unidade registrada. Sem comparativo anterior, use verdictTag "retorno".
 - Grupo muscular da sessão: ${muscleGroupsLabel}
 - Sessão atual: ${JSON.stringify({
-      date: new Date(current.startedAt).toLocaleDateString('pt-BR'),
+      date: formatLocalBrDate(current.startedAt),
       durationMinutes,
       totalVolumeKg: currentVolume,
       densityKgPerMinute: density,
@@ -996,7 +1031,7 @@ Retorne somente JSON válido conforme o contrato:
 - Sessão comparável anterior: ${JSON.stringify(
       previous
         ? {
-            date: new Date(previous.startedAt).toLocaleDateString('pt-BR'),
+            date: formatLocalBrDate(previous.startedAt),
             durationMinutes: previousDuration,
             totalVolumeKg: previousVolume,
             srpeUa: previousSrpe,

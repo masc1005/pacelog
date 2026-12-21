@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { env } from './env.js';
+import { logger } from '../utils/logger.js';
 
 let sharedClient: GoogleGenAI | null | undefined;
 
@@ -75,8 +76,54 @@ export interface GeminiFallbackResult {
   isFallback: boolean;
 }
 
+const NON_RETRYABLE_STATUSES = new Set([400, 401, 403]);
+const NON_RETRYABLE_PATTERNS = [
+  'INVALID_ARGUMENT',
+  'API_KEY_INVALID',
+  'PERMISSION_DENIED',
+  'Gemini AI not initialized',
+];
+
 /**
- * Executa chamada ao modelo primário com timeout real e, em caso de falha,
+ * Determina se um erro do modelo primário deve acionar o modelo de fallback.
+ * Erros determinísticos de requisição/credencial (400/401/403, API key inválida, etc.)
+ * falham rápido sem gastar cota adicional no fallback.
+ */
+export function shouldFallbackOnGeminiError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return true;
+  const anyErr = err as {
+    status?: number;
+    statusCode?: number;
+    code?: number | string;
+    message?: string;
+    error?: { code?: number | string; status?: string; message?: string };
+  };
+
+  const numericStatus = Number(
+    anyErr.status ?? anyErr.statusCode ?? (typeof anyErr.code === 'number' ? anyErr.code : NaN) ?? (typeof anyErr.error?.code === 'number' ? anyErr.error.code : NaN)
+  );
+  if (NON_RETRYABLE_STATUSES.has(numericStatus)) {
+    return false;
+  }
+
+  const combinedText = [
+    anyErr.message,
+    typeof anyErr.code === 'string' ? anyErr.code : '',
+    anyErr.error?.status,
+    anyErr.error?.message,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  if (NON_RETRYABLE_PATTERNS.some((pattern) => combinedText.includes(pattern))) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Executa chamada ao modelo primário com timeout real e, em caso de falha transitória,
  * tenta o modelo de fallback, retornando `{ response, modelUsed, isFallback }`
  * sem mutar estado de instância.
  */
@@ -84,14 +131,24 @@ export async function generateGeminiWithFallback(
   client: GoogleGenAI | null,
   options: {
     primaryModel: string;
-    fallbackModel: string;
+    fallbackModel?: string;
     contents: any;
     config?: Record<string, any>;
     timeoutMs?: number;
+    fallbackTimeoutMs?: number;
     traceLabel?: string;
   }
 ): Promise<GeminiFallbackResult> {
-  const { primaryModel, fallbackModel, contents, config, timeoutMs, traceLabel } = options;
+  const {
+    primaryModel,
+    contents,
+    config,
+    timeoutMs,
+    fallbackTimeoutMs,
+    traceLabel,
+  } = options;
+  const resolvedFallbackModel =
+    options.fallbackModel?.trim() || env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.5-flash-lite';
 
   try {
     const response = await generateGeminiContentWithTimeout(client, {
@@ -105,19 +162,23 @@ export async function generateGeminiWithFallback(
       : primaryModel;
     return { response, modelUsed, isFallback: false };
   } catch (primaryErr) {
-    console.warn(
-      `[GeminiClient]${traceLabel ? ` ${traceLabel}:` : ''} primary model ${primaryModel} failed, trying fallback ${fallbackModel}:`,
+    if (!shouldFallbackOnGeminiError(primaryErr)) {
+      throw primaryErr;
+    }
+
+    logger.warn(
+      `[GeminiClient]${traceLabel ? ` ${traceLabel}:` : ''} primary model ${primaryModel} failed, trying fallback ${resolvedFallbackModel}:`,
       primaryErr
     );
     const response = await generateGeminiContentWithTimeout(client, {
-      model: fallbackModel,
+      model: resolvedFallbackModel,
       contents,
       config,
-      timeoutMs,
+      timeoutMs: fallbackTimeoutMs ?? timeoutMs,
     });
     const modelUsed = response?.modelVersion
-      ? `${fallbackModel} (${response.modelVersion})`
-      : fallbackModel;
+      ? `${resolvedFallbackModel} (${response.modelVersion})`
+      : resolvedFallbackModel;
     return { response, modelUsed, isFallback: true };
   }
 }

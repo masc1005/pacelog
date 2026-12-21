@@ -532,4 +532,112 @@ describe('InsightService — fuso horário, concorrência, fallback e séries em
     expect(metrics.totalReps).toBe(14);
     expect(metrics.completedSets).toHaveLength(2);
   });
+
+  it('serializa chamadas concorrentes force=false + force=true sobre o mesmo recurso sem corrida em deleteMany/Gemini', async () => {
+    const events: string[] = [];
+    let releaseCached!: () => void;
+    const cachedGate = new Promise<void>((resolve) => {
+      releaseCached = resolve;
+    });
+
+    vi.spyOn(UserSettingsModel, 'findOne').mockReturnValue({
+      select: () => ({ lean: async () => ({ timezone: 'America/Sao_Paulo' }) }),
+    } as any);
+    vi.spyOn(InsightModel, 'deleteMany').mockImplementation((async () => {
+      events.push('force:deleteMany');
+      return { deletedCount: 1 };
+    }) as any);
+    vi.spyOn(InsightModel, 'findOne').mockReturnValue({
+      sort: async () => null,
+    } as any);
+    let createCount = 0;
+    vi.spyOn(InsightModel, 'create').mockImplementation(async (doc: any) => {
+      createCount += 1;
+      events.push(`create:${createCount}`);
+      return {
+        _id: `ins-${createCount}`,
+        ...doc,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any;
+    });
+
+    const service = new InsightService();
+    let genCall = 0;
+    vi.spyOn(service as any, 'generateDailyCoachInsight').mockImplementation(async () => {
+      genCall += 1;
+      const callNum = genCall;
+      events.push(`gen:start:${callNum}`);
+      if (callNum === 1) {
+        await cachedGate;
+      }
+      events.push(`gen:end:${callNum}`);
+      return { content: `{"run":${callNum}}`, modelUsed: undefined };
+    });
+
+    const pCached = service.getDailyInsight('u-race-force', false);
+    const pForce = service.getDailyInsight('u-race-force', true);
+
+    await new Promise((r) => setTimeout(r, 10));
+    // Enquanto o cached (#1) segura o recurso, o force (#2) NÃO pode ter chamado deleteMany
+    expect(events).toEqual(['gen:start:1']);
+
+    releaseCached();
+    const [resCached, resForce] = await Promise.all([pCached, pForce]);
+
+    expect(resCached.id).toBe('ins-1');
+    expect(resForce.id).toBe('ins-2');
+    expect(events).toEqual([
+      'gen:start:1',
+      'gen:end:1',
+      'create:1',
+      'force:deleteMany',
+      'gen:start:2',
+      'gen:end:2',
+      'create:2',
+    ]);
+  });
+
+  it('formata data da sessão de força no fuso do atleta (22h BRT = 01h UTC seguinte mantém 17/12/2026)', async () => {
+    const generateContent = vi.fn().mockResolvedValue({
+      text: JSON.stringify({
+        headline: 'Força consistente',
+        verdictTag: 'retorno',
+        executiveSummary: 'Sessão registrada no dia local correto.',
+        highlights: [
+          { label: 'Volume', status: 'stable', detail: '1000 kg.' },
+          { label: 'Duração', status: 'stable', detail: '45 min.' },
+        ],
+        physiologyAndRecovery: ['Séries válidas controladas.', 'Sem fadiga elevada.'],
+        actions: ['Mantenha progressão gradual.', 'Registre o RPE.'],
+      }),
+      modelVersion: 'gemini-3.8-flash',
+    });
+
+    const service = new InsightService();
+    Object.assign(service, { ai: { models: { generateContent } } });
+
+    await (service as any).generateStrengthInsightFromGemini(
+      {
+        startedAt: new Date('2026-12-18T01:00:00.000Z'), // 22:00 BRT de 17/12/2026
+        durationSeconds: 2700,
+        totalVolumeKg: 1000,
+        rpe: 7,
+        exercises: [],
+      },
+      null,
+      {
+        exerciseHistory: [],
+        activeInjuries: [],
+        fatigueMap: { regions: [] },
+        upcomingStrengthWorkouts: [],
+        timezone: 'America/Sao_Paulo',
+      }
+    );
+
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    const promptSent: string = generateContent.mock.calls[0][0].contents;
+    expect(promptSent).toContain('"date":"17/12/2026"');
+    expect(promptSent).not.toContain('"date":"18/12/2026"');
+  });
 });

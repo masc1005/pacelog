@@ -151,8 +151,8 @@ const SORE_ALIASES: Record<string, string[]> = {
   core: ['abdomen', 'lombar'],
   abdomen: ['abdomen', 'lombar'],
   abs: ['abdomen', 'lombar'],
-  pegada: ['antebracos', 'costas', 'biceps'],
-  grip: ['antebracos', 'costas', 'biceps'],
+  pegada: ['antebraco', 'antebracos', 'costas', 'biceps'],
+  grip: ['antebraco', 'antebracos', 'costas', 'biceps'],
   joelho: ['quadriceps', 'posteriores', 'gluteos'],
   joelhos: ['quadriceps', 'posteriores', 'gluteos'],
   knee: ['quadriceps', 'posteriores', 'gluteos'],
@@ -197,18 +197,18 @@ const SORE_ALIASES: Record<string, string[]> = {
   cervical: ['ombros', 'costas'],
   pescoco: ['ombros', 'costas'],
   neck: ['ombros', 'costas'],
-  cotovelo: ['triceps', 'biceps', 'antebracos'],
-  cotovelos: ['triceps', 'biceps', 'antebracos'],
-  elbow: ['triceps', 'biceps', 'antebracos'],
-  elbows: ['triceps', 'biceps', 'antebracos'],
-  punho: ['antebracos', 'biceps'],
-  punhos: ['antebracos', 'biceps'],
-  wrist: ['antebracos', 'biceps'],
-  wrists: ['antebracos', 'biceps'],
-  antebraco: ['antebracos'],
-  antebracos: ['antebracos'],
-  forearm: ['antebracos'],
-  forearms: ['antebracos'],
+  cotovelo: ['triceps', 'biceps', 'antebraco', 'antebracos'],
+  cotovelos: ['triceps', 'biceps', 'antebraco', 'antebracos'],
+  elbow: ['triceps', 'biceps', 'antebraco', 'antebracos'],
+  elbows: ['triceps', 'biceps', 'antebraco', 'antebracos'],
+  punho: ['antebraco', 'antebracos', 'biceps'],
+  punhos: ['antebraco', 'antebracos', 'biceps'],
+  wrist: ['antebraco', 'antebracos', 'biceps'],
+  wrists: ['antebraco', 'antebracos', 'biceps'],
+  antebraco: ['antebraco', 'antebracos'],
+  antebracos: ['antebraco', 'antebracos'],
+  forearm: ['antebraco', 'antebracos'],
+  forearms: ['antebraco', 'antebracos'],
   biceps: ['biceps'],
   triceps: ['triceps'],
   lombar: ['lombar', 'costas', 'posteriores', 'gluteos'],
@@ -255,13 +255,24 @@ export function isHighPriorityInjury(injury: {
 }
 
 /**
- * Remove cercas markdown (```json ... ```) antes de executar JSON.parse em respostas da IA.
+ * Extrai e faz parse de JSON em respostas da IA mesmo quando há texto introdutório
+ * ou cercas markdown (```json ... ```) ao redor do objeto.
  */
 export function parseAiJsonResponse(rawText: string): unknown {
   const trimmed = rawText.trim();
-  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
-  return JSON.parse(candidate);
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = fencedMatch ? fencedMatch[1].trim() : trimmed;
+
+  try {
+    return JSON.parse(candidate);
+  } catch (firstErr) {
+    const firstBrace = trimmed.indexOf('{');
+    const lastBrace = trimmed.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+    }
+    throw firstErr;
+  }
 }
 
 const COMPLEMENTARY_SPLITS: Array<{ name: string; muscles: string[] }> = [
@@ -2034,13 +2045,47 @@ Retorne APENAS um JSON válido no formato:
           });
         }
       }
+      if (allEx.length > 0) {
+        routines.push({
+          name: `Correção IA — ${weakPoints.slice(0, 2).map((w) => w.muscleGroup.toUpperCase()).join(' + ')}`.slice(
+            0,
+            80
+          ),
+          description: `Ficha prioritária para ${context.availableStrengthDays} dia(s)/semana ajustada ao volume dos pontos fracos.`,
+          exercises: allEx.slice(0, 8),
+        });
+      }
+    }
+
+    let usedSafeMaintenanceFallback = false;
+    if (routines.length === 0 && catalog.length > 0) {
+      usedSafeMaintenanceFallback = true;
+      const safeCompounds = catalog.filter(
+        (x) =>
+          x.type === 'compound' &&
+          (!context.limitLowerAndLumbarVolume ||
+            !LOWER_BODY_MUSCLE_GROUPS.has(x.primaryMuscleGroup))
+      );
+      const fallbackPool = safeCompounds.length > 0 ? safeCompounds : catalog;
+      const safeMaintenanceExercises = fallbackPool.slice(0, 4).map((c) => ({
+        exerciseKey: c.key,
+        setsCount:
+          context.limitLowerAndLumbarVolume && LOWER_BODY_MUSCLE_GROUPS.has(c.primaryMuscleGroup)
+            ? 2
+            : 3,
+        targetReps,
+        restSeconds,
+        notes: 'Manutenção estrutural segura enquanto os pontos fracos prioritários estão protegidos.',
+      }));
+      const safeGroupsLabel = Array.from(
+        new Set(fallbackPool.slice(0, 4).map((c) => c.primaryMuscleGroup.toUpperCase()))
+      )
+        .slice(0, 2)
+        .join(' + ');
       routines.push({
-        name: `Correção IA — ${weakPoints.slice(0, 2).map((w) => w.muscleGroup.toUpperCase()).join(' + ')}`.slice(
-          0,
-          80
-        ),
-        description: `Ficha prioritária para ${context.availableStrengthDays} dia(s)/semana ajustada ao volume dos pontos fracos.`,
-        exercises: allEx.slice(0, 8),
+        name: `Manutenção Segura IA — ${safeGroupsLabel || 'ESTRUTURAL'}`.slice(0, 80),
+        description: `Ficha de manutenção segura para ${context.availableStrengthDays} dia(s)/semana preservando as regiões sob proteção ativa.`,
+        exercises: safeMaintenanceExercises,
       });
     }
 
@@ -2052,8 +2097,12 @@ Retorne APENAS um JSON válido no formato:
       ? ` Volume de inferiores e lombar moderado em razão da carga multiesportiva (${context.activeImpactSports.join(', ') || `${context.highImpactWeeklySessions} sessões/sem`}).`
       : '';
 
+    const summary = usedSafeMaintenanceFallback
+      ? `${actionVerb} ${routines.length} ficha de manutenção segura para ${context.availableStrengthDays} dia(s)/semana pois os pontos fracos prioritários estavam sob proteção ativa.${multisportNote}`
+      : `${actionVerb} ${routines.length} ficha(s) para ${context.availableStrengthDays} dia(s)/semana posicionando ${weakPoints.map((w) => w.subRegion || w.muscleGroup).join(', ')} no início dos treinos.${multisportNote}`;
+
     return {
-      summary: `${actionVerb} ${routines.length} ficha(s) para ${context.availableStrengthDays} dia(s)/semana posicionando ${weakPoints.map((w) => w.subRegion || w.muscleGroup).join(', ')} no início dos treinos.${multisportNote}`,
+      summary,
       routines,
     };
   }
@@ -2166,9 +2215,20 @@ Retorne APENAS um JSON válido no formato:
       latestCompletedSetsByExercise
     );
 
-    const musclesLabel =
-      requestedMuscles.length > 0
-        ? requestedMuscles.map((m) => m.toUpperCase()).join(' + ')
+    const actualExerciseGroups = Array.from(
+      new Set(
+        exercises
+          .map((e) => e.primaryMuscleGroup)
+          .filter((m): m is string => typeof m === 'string' && m.length > 0)
+      )
+    );
+    const hasRequestedMuscleInResult =
+      requestedMuscles.length > 0 &&
+      requestedMuscles.some((m) => actualExerciseGroups.includes(m));
+    const musclesLabel = hasRequestedMuscleInResult
+      ? requestedMuscles.map((m) => m.toUpperCase()).join(' + ')
+      : requestedMuscles.length > 0 && actualExerciseGroups.length > 0
+        ? actualExerciseGroups.slice(0, 3).map((m) => m.toUpperCase()).join(' + ')
         : sevenDayContext?.recommendedSplitName || 'FULL BODY / ESTRUTURADO';
 
     const historyRationale =
