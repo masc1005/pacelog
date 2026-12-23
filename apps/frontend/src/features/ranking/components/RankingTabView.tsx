@@ -40,6 +40,13 @@ import { TalentTreeView } from './TalentTreeView';
 import { DomainDetailSheet } from './DomainDetailSheet';
 import { BossGateCard } from './BossGateCard';
 import { DefeatedBossDetailSheet } from './DefeatedBossDetailSheet';
+import { useAuth } from '../../../contexts/AuthContext';
+import { ShareCardButton } from '../../share-cards/components/ShareCardButton';
+import { ShareCardSheet } from '../../share-cards/components/ShareCardSheet';
+import {
+  buildAthleteSignature,
+  buildLevelUpShareCardData,
+} from '../../share-cards/utils/shareCardMappers';
 import { rankingApi } from '../../../services/ranking.api';
 import { useRankingSummary } from '../hooks/useRankingSummary';
 
@@ -233,6 +240,8 @@ export const RankingTabView: React.FC = () => {
   const { ranking, isLoading, error, refresh, spawnBoss, rerollBoss } = useRankingSummary({
     revalidateOnMount: true,
   });
+  const { user } = useAuth();
+  const [showRankShareSheet, setShowRankShareSheet] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view');
   const activeSubView: 'patamar' | 'tree' = viewParam === 'tree' ? 'tree' : 'patamar';
@@ -576,6 +585,12 @@ export const RankingTabView: React.FC = () => {
               </span>
               <span className="font-mono text-[10px] uppercase text-[#64748B]">PTS</span>
             </div>
+            <ShareCardButton
+              variant="pill"
+              label="Compartilhar Patamar"
+              onClick={() => setShowRankShareSheet(true)}
+              className="mt-1 sm:mt-2 text-[11px]"
+            />
           </div>
         </div>
 
@@ -959,10 +974,24 @@ export const RankingTabView: React.FC = () => {
         boss={selectedDefeatedBoss}
         onClose={() => setSelectedDefeatedBossId(null)}
         onGenerateNarrative={handleGenerateBossNarrative}
+        athleteName={user?.name}
         isGeneratingNarrative={Boolean(
           selectedDefeatedBoss && generatingBossId === selectedDefeatedBoss.id
         )}
       />
+      {showRankShareSheet && (
+        <ShareCardSheet
+          isOpen={showRankShareSheet}
+          onClose={() => setShowRankShareSheet(false)}
+          payload={buildLevelUpShareCardData({
+            ranking,
+            athlete: buildAthleteSignature({
+              name: user?.name,
+              ranking,
+            }),
+          })}
+        />
+      )}
         </>
       )}
     </div>

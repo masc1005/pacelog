@@ -29,8 +29,17 @@ import {
 } from '../../components/sessions/EditRunningSplitsSheet';
 import { SPORT_META } from '../../config/sportMeta';
 import { emitBossDefeatedEvent } from '../../features/ranking/components/BossDefeatedModal';
-import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
+import {
+  invalidateFrontendRankingCache,
+  useRankingSummary,
+} from '../../features/ranking/hooks/useRankingSummary';
 import { invalidateSwrByPrefix } from '../../lib/swrCache';
+import { ShareCardButton } from '../../features/share-cards/components/ShareCardButton';
+import { ShareCardSheet } from '../../features/share-cards/components/ShareCardSheet';
+import {
+  buildAthleteSignature,
+  buildWorkoutShareCardData,
+} from '../../features/share-cards/utils/shareCardMappers';
 
 const sportMeta = SPORT_META;
 
@@ -40,7 +49,9 @@ export const SessionDetailPage: React.FC = () => {
   const { success, error: toastError, addToast } = useToast();
   const { user } = useAuth();
   const { enqueue } = useSyncQueue();
-  const { formatDistance, formatSpeed, formatWeight, formatTime } = useSettings();
+  const { formatDistance, formatSpeed, formatWeight, formatTime, userSports } = useSettings();
+  const { ranking } = useRankingSummary();
+  const [showShareSheet, setShowShareSheet] = useState(false);
   const [session, setSession] = useState<SessionDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -253,6 +264,11 @@ export const SessionDetailPage: React.FC = () => {
           Histórico
         </Link>
         <div className="flex gap-2">
+          <ShareCardButton
+            variant="pill"
+            label="Compartilhar"
+            onClick={() => setShowShareSheet(true)}
+          />
           <Link to={`/sessions/${id}/edit`}>
             <Button variant="secondary" size="sm" leftIcon={<Pencil className="h-3.5 w-3.5" />}>Editar</Button>
           </Link>
@@ -828,6 +844,17 @@ export const SessionDetailPage: React.FC = () => {
             </div>
           </Card>
         </div>
+      )}
+
+      {showShareSheet && (
+        <ShareCardSheet
+          isOpen={showShareSheet}
+          onClose={() => setShowShareSheet(false)}
+          payload={buildWorkoutShareCardData(session, {
+            athlete: buildAthleteSignature({ name: user?.name, ranking }),
+            userSports,
+          })}
+        />
       )}
     </div>
   );
