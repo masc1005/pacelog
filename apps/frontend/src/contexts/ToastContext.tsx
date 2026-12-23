@@ -101,3 +101,7 @@ export function useToast(): ToastContextType {
   if (!ctx) throw new Error('useToast deve ser usado dentro de um ToastProvider');
   return ctx;
 }
+
+export function useOptionalToast(): ToastContextType | null {
+  return useContext(ToastContext) ?? null;
+}

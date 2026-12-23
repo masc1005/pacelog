@@ -1,22 +1,29 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
   Loader2,
   RefreshCw,
   ScrollText,
+  Share2,
   Trophy,
   Vault,
 } from 'lucide-react';
 import { VelocityAiIcon } from '../../../components/brand/BrandIcons';
 import type { DefeatedBossSummaryDTO } from '@pacelog/shared';
 import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
+import { ShareCardSheet } from '../../share-cards/components/ShareCardSheet';
+import {
+  buildAthleteSignature,
+  buildBossChronicleShareCardData,
+} from '../../share-cards/utils/shareCardMappers';
 
 interface DefeatedBossDetailSheetProps {
   boss: DefeatedBossSummaryDTO | null;
   onClose: () => void;
   onGenerateNarrative?: (bossId: string) => Promise<void> | void;
   isGeneratingNarrative?: boolean;
+  athleteName?: string | null;
 }
 
 function formatShortDate(iso: string): string {
@@ -41,7 +48,10 @@ export const DefeatedBossDetailSheet: React.FC<DefeatedBossDetailSheetProps> = (
   onClose,
   onGenerateNarrative,
   isGeneratingNarrative = false,
+  athleteName,
 }) => {
+  const [showShareSheet, setShowShareSheet] = useState(false);
+
   if (!boss) return null;
 
   const hasNarrative = Boolean(boss.defeatNarrative && boss.defeatNarrative.trim());
@@ -139,6 +149,15 @@ export const DefeatedBossDetailSheet: React.FC<DefeatedBossDetailSheetProps> = (
                       IA
                     </span>
                   )}
+                <button
+                  type="button"
+                  onClick={() => setShowShareSheet(true)}
+                  aria-label="Compartilhar crônica da vitória"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#C8FF47]/15 hover:bg-[#C8FF47]/25 border border-[#C8FF47]/35 font-mono text-[9px] font-bold uppercase text-[#C8FF47] transition-colors cursor-pointer"
+                >
+                  <Share2 className="h-2.5 w-2.5" />
+                  <span>Compartilhar Crônica</span>
+                </button>
                 {onGenerateNarrative && (
                   <button
                     type="button"
@@ -186,7 +205,34 @@ export const DefeatedBossDetailSheet: React.FC<DefeatedBossDetailSheetProps> = (
             )}
           </button>
         ) : null}
+
+        {!hasNarrative && (
+          <button
+            type="button"
+            onClick={() => setShowShareSheet(true)}
+            className="w-full py-2.5 px-4 rounded-xl bg-[#151E2C] hover:bg-[#1C2738] border border-white/[0.08] hover:border-[#C8FF47]/40 font-mono text-xs uppercase font-bold tracking-wider text-[#E2E8F0] hover:text-[#C8FF47] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            <span>Compartilhar Crônica</span>
+          </button>
+        )}
       </div>
+
+      {showShareSheet && (
+        <ShareCardSheet
+          isOpen={showShareSheet}
+          onClose={() => setShowShareSheet(false)}
+          payload={buildBossChronicleShareCardData(
+            boss,
+            buildAthleteSignature({
+              name: athleteName,
+              rankLevel: boss.targetLevel,
+              rankTitle: boss.targetTierTitle,
+              rankAccentColor: '#C8FF47',
+            })
+          )}
+        />
+      )}
     </AppBottomSheet>
   );
 };

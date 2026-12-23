@@ -3,7 +3,15 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { strengthApi } from '../../../services/strength.api';
 import { apiClient } from '../../../lib/api';
 import { useToast } from '../../../contexts/ToastContext';
+import { useAuth } from '../../../contexts/AuthContext';
 import { useSettings } from '../../../hooks/useSettings';
+import { useRankingSummary } from '../../ranking/hooks/useRankingSummary';
+import { ShareCardButton } from '../../share-cards/components/ShareCardButton';
+import { ShareCardSheet } from '../../share-cards/components/ShareCardSheet';
+import {
+  buildAthleteSignature,
+  buildWorkoutShareCardData,
+} from '../../share-cards/utils/shareCardMappers';
 import { useActiveStrengthSession } from '../hooks/useActiveStrengthSession';
 import { formatDuration } from '../hooks/useSessionTimer';
 import { StrengthInsightCard } from '../components/StrengthInsightCard';
@@ -30,7 +38,10 @@ export const StrengthSessionDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
+  const { user } = useAuth();
+  const { ranking } = useRankingSummary();
   const { formatWeight, formatTime } = useSettings();
+  const [showShareSheet, setShowShareSheet] = useState(false);
   const { setSession: setActiveSession, refreshSession } = useActiveStrengthSession();
   const [session, setSession] = useState<CompletedStrengthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -390,6 +401,12 @@ export const StrengthSessionDetailsPage: React.FC = () => {
         </button>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <ShareCardButton
+            variant="pill"
+            label="Compartilhar"
+            onClick={() => setShowShareSheet(true)}
+          />
+
           <Button
             variant="secondary"
             size="sm"
@@ -754,6 +771,16 @@ export const StrengthSessionDetailsPage: React.FC = () => {
             </div>
           </Card>
         </div>
+      )}
+
+      {showShareSheet && (
+        <ShareCardSheet
+          isOpen={showShareSheet}
+          onClose={() => setShowShareSheet(false)}
+          payload={buildWorkoutShareCardData(session, {
+            athlete: buildAthleteSignature({ name: user?.name, ranking }),
+          })}
+        />
       )}
     </div>
   );
