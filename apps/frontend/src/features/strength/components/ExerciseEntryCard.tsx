@@ -15,7 +15,7 @@ interface ExerciseEntryCardProps {
   onCompleteSet: (
     exerciseId: string,
     setId: string,
-    data: { reps?: number; load?: number }
+    data: { reps?: number; load?: number; rpe?: number }
   ) => void;
   onEditSet: (
     exerciseId: string,
@@ -25,6 +25,7 @@ interface ExerciseEntryCardProps {
   onRemoveSet: (exerciseId: string, setId: string) => void;
   onRemoveExercise: (exerciseId: string) => void;
   onToggleRole?: (exerciseId: string, nextRole: ExerciseEntryRole) => void;
+  onOpenRpePicker?: (exerciseId: string, exerciseName: string, set: StrengthSet) => void;
 }
 
 export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
@@ -35,6 +36,7 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
   onRemoveSet,
   onRemoveExercise,
   onToggleRole,
+  onOpenRpePicker,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
   const isStimulus = isStimulusExercise(exercise);
@@ -114,10 +116,11 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
 
       <div className="flex flex-col p-2 gap-1">
         {/* Linha de cabeçalho */}
-        <div className="grid grid-cols-[4.5rem_1fr_1fr_3.5rem] gap-2 px-2 py-1 mb-1 font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]" aria-hidden="true">
-          <span className="text-center">Série / Tipo</span>
+        <div className="grid grid-cols-[4.2rem_1fr_1fr_3rem_3.4rem] gap-1.5 px-2 py-1 mb-1 font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]" aria-hidden="true">
+          <span className="text-center">Série</span>
           <span className="text-center">Reps</span>
           <span className="text-center">Carga</span>
+          <span className="text-center">RPE</span>
           <span></span>
         </div>
 
@@ -132,6 +135,12 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
             }
             onEdit={(setId, data) => onEditSet(exercise.id, setId, data)}
             onRemove={(setId) => onRemoveSet(exercise.id, setId)}
+            onOpenRpePicker={
+              onOpenRpePicker
+                ? (targetSet) =>
+                    onOpenRpePicker(exercise.id, exercise.exerciseNameSnapshot, targetSet)
+                : undefined
+            }
           />
         ))}
       </div>

@@ -16,6 +16,8 @@ import { randomUUID, toLocalInputDateTime } from '../../../lib/utils';
 import {
   calcSessionVolumeBreakdown,
   calcValidSetsBreakdown,
+  computeStrengthSessionRpeMetrics,
+  formatRpePtBr,
   isStimulusOnlySession,
   partitionExercisesByRole,
   type CompletedStrengthSession,
@@ -108,6 +110,8 @@ export const StrengthSessionDetailsPage: React.FC = () => {
               durationSeconds: (updated as CompletedStrengthSession).durationSeconds ?? prev.durationSeconds,
               finishedAt: (updated as any).finishedAt ?? prev.finishedAt,
               rpe: (updated as any).rpe ?? prev.rpe,
+              rpeSource: (updated as any).rpeSource ?? prev.rpeSource,
+              sRPE: (updated as any).sRPE ?? prev.sRPE,
             }
           : null
       );
@@ -277,6 +281,19 @@ export const StrengthSessionDetailsPage: React.FC = () => {
   const stimulusOnly = isStimulusOnlySession(session.exercises);
   const volumeBreakdown = calcSessionVolumeBreakdown(session.exercises);
   const validSetsBreakdown = calcValidSetsBreakdown(session.exercises);
+  const detailsRpeMetrics = computeStrengthSessionRpeMetrics(
+    session.exercises,
+    session.durationSeconds / 60,
+    session.rpe
+  );
+  const effectiveDetailsRpe = detailsRpeMetrics.effectiveSessionRpe ?? session.rpe ?? null;
+  const effectiveDetailsSrpe =
+    session.sRPE ??
+    detailsRpeMetrics.calculatedSrpe ??
+    (effectiveDetailsRpe != null
+      ? Math.round(effectiveDetailsRpe * (session.durationSeconds / 60))
+      : null);
+  const effectiveDetailsRpeSource = session.rpeSource ?? detailsRpeMetrics.rpeSource;
 
   const renderExerciseCard = (exercise: StrengthExerciseEntry, isStimulus = false) => (
     <div
@@ -520,11 +537,21 @@ export const StrengthSessionDetailsPage: React.FC = () => {
               </span>
             </>
           )}
-          {session.rpe != null && (
+          {effectiveDetailsRpe != null && effectiveDetailsSrpe != null && (
             <>
               <span className="text-[#1C2738]">/</span>
-              <span className="text-[#9B7BFF] font-semibold">
-                Carga: {Math.round(session.rpe * (session.durationSeconds / 60))} UA
+              <span className="text-[#9B7BFF] font-semibold normal-case tabular-nums">
+                Carga: {effectiveDetailsSrpe} AU (RPE{' '}
+                {formatRpePtBr(
+                  effectiveDetailsRpe,
+                  effectiveDetailsRpeSource === 'valid_sets_avg'
+                )}
+                {effectiveDetailsRpeSource === 'valid_sets_avg'
+                  ? ' • média VL'
+                  : effectiveDetailsRpeSource === 'manual_fallback'
+                    ? ' • manual'
+                    : ''}
+                )
               </span>
             </>
           )}

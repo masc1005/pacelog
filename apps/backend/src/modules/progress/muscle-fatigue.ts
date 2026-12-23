@@ -252,7 +252,7 @@ export function computeMuscleFatigueRegions(params: {
     exercises?: Array<{
       exerciseKey: string;
       primaryMuscleGroup?: string;
-      sets?: Array<{ status?: string }>;
+      sets?: Array<{ status?: string; type?: string; rpe?: number | null }>;
     }>;
   }>;
   generalSessions: Array<{
@@ -303,10 +303,23 @@ export function computeMuscleFatigueRegions(params: {
     const factor = decay(timestamp);
 
     for (const exercise of session.exercises ?? []) {
-      const completedSets = (exercise.sets ?? []).filter(
+      const completedSetsList = (exercise.sets ?? []).filter(
         (set) => set.status === 'completed'
-      ).length;
-      if (!completedSets) continue;
+      );
+      if (completedSetsList.length === 0) continue;
+
+      // Pondera cada série pelo tipo (AQ/PR têm menor fadiga local) e pelo RPE individual da série VL (fallback seguro = 1.0)
+      const effectiveSetUnits = completedSetsList.reduce((acc, set) => {
+        if (set.type === 'warmup') return acc + 0.2;
+        if (set.type === 'prep') return acc + 0.45;
+        const setRpe =
+          typeof set.rpe === 'number' && Number.isFinite(set.rpe) && set.rpe >= 1 && set.rpe <= 10
+            ? set.rpe
+            : null;
+        // RPE 8 -> 1.0x | RPE 6 -> 0.85x | RPE 10 -> 1.15x | sem RPE -> 1.0x
+        const rpeMultiplier = setRpe != null ? 0.4 + setRpe * 0.075 : 1;
+        return acc + rpeMultiplier;
+      }, 0);
 
       const definition = exerciseMap.get(exercise.exerciseKey);
       const primary = normalizeFatigueRegion(
@@ -340,7 +353,7 @@ export function computeMuscleFatigueRegions(params: {
       }
 
       for (const [region, weight] of exerciseWeights.entries()) {
-        add(region, completedSets * weight * factor, 'musculação');
+        add(region, effectiveSetUnits * weight * factor, 'musculação');
       }
     }
   }

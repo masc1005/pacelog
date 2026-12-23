@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   calcSessionVolumeBreakdown,
   calcValidSetsBreakdown,
+  computeStrengthSessionRpeMetrics,
   detectTemplateSessionDiff,
+  formatRpePtBr,
   partitionExercisesByRole,
   type CompletedStrengthSession,
   type StrengthExerciseEntry,
@@ -16,10 +18,11 @@ import { useSettings } from '../../../hooks/useSettings';
 import { Bookmark, Check, Clock, Zap } from 'lucide-react';
 import { detectForgottenTimer } from '../utils/strengthOptimistic.utils';
 import { normalizePrimarySetType } from './SetRow';
+import { SessionRpeCard } from './SessionRpeCard';
 
 interface SessionSummaryProps {
   session: CompletedStrengthSession;
-  onSave: (customDurationMinutes?: number) => void;
+  onSave: (customDurationMinutes?: number, fallbackRpe?: number | null) => void;
   onEdit: () => void;
   isSaving?: boolean;
 }
@@ -111,6 +114,20 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
   };
   const [durationMinutes, setDurationMinutes] = useState<number>(() =>
     Math.max(1, Math.round(session.durationSeconds / 60))
+  );
+  const [fallbackRpe, setFallbackRpe] = useState<number | null>(() => {
+    if (session.rpeSource === 'manual_fallback') {
+      return session.rpe ?? null;
+    }
+    if (!session.rpeSource && session.rpe != null) {
+      return session.rpe;
+    }
+    return null;
+  });
+
+  const rpeMetrics = useMemo(
+    () => computeStrengthSessionRpeMetrics(session.exercises, durationMinutes, fallbackRpe),
+    [session.exercises, durationMinutes, fallbackRpe]
   );
 
   const { primary: primaryExercises, stimulus: stimulusExercises } = useMemo(
@@ -353,6 +370,15 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
         <SummaryStat label="Término" value={endTime} />
       </div>
 
+      {/* RPE Automático da Sessão (média VL) ou Fallback 1-10 */}
+      <SessionRpeCard
+        metrics={rpeMetrics}
+        durationMinutes={durationMinutes}
+        fallbackRpe={fallbackRpe}
+        onChangeFallbackRpe={setFallbackRpe}
+        onBackToSets={onEdit}
+      />
+
       {hasStimulus && (
         <div className="px-3.5 py-2 rounded-[4px] bg-[#0E1520] border border-white/[0.06] font-mono text-[11px] text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
@@ -418,11 +444,20 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
         </button>
         <button
           id="btn-save-session"
-          className="flex items-center justify-center gap-2 py-4 px-4 bg-[#C8FF47] text-[#0A0D14] hover:bg-[#bce65c] font-mono text-sm uppercase font-bold tracking-widest rounded-[2px] transition-colors shadow-[0_0_20px_rgba(212,246,132,0.2)] hover:shadow-[0_0_30px_rgba(212,246,132,0.4)] disabled:opacity-50 disabled:cursor-not-allowed"
-          onClick={() => onSave(durationMinutes)}
+          className="flex items-center justify-center gap-2 py-4 px-4 bg-[#C8FF47] text-[#0A0D14] hover:bg-[#bce65c] font-mono text-xs sm:text-sm uppercase font-bold tracking-wider rounded-[2px] transition-colors shadow-[0_0_20px_rgba(212,246,132,0.2)] hover:shadow-[0_0_30px_rgba(212,246,132,0.4)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          onClick={() =>
+            onSave(
+              durationMinutes,
+              rpeMetrics.rpeSource === 'manual_fallback' ? fallbackRpe : undefined
+            )
+          }
           disabled={isSaving}
         >
-          {isSaving ? 'Salvando…' : 'Salvar sessão'}
+          {isSaving
+            ? 'Salvando…'
+            : rpeMetrics.calculatedSrpe !== null && rpeMetrics.effectiveSessionRpe !== null
+              ? `Salvar Sessão • ${rpeMetrics.calculatedSrpe} AU (RPE ${formatRpePtBr(rpeMetrics.effectiveSessionRpe, rpeMetrics.rpeSource === 'valid_sets_avg')})`
+              : 'Salvar Sessão'}
         </button>
       </div>
     </div>

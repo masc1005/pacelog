@@ -27,7 +27,10 @@ import type {
   PatchSessionInput,
   StrengthRoutineExerciseTemplate,
 } from '@pacelog/shared';
-import { reorderExercises } from '@pacelog/shared';
+import {
+  computeStrengthSessionRpeMetrics,
+  reorderExercises,
+} from '@pacelog/shared';
 import type { IActiveStrengthSessionDocument } from './strength-session.model.js';
 import type { ListStrengthSessionsQuery } from './strength-session.schemas.js';
 
@@ -502,7 +505,7 @@ export class StrengthSessionService {
       loadUnit: input.loadUnit ?? 'kg',
       restSeconds: input.restSeconds,
       rir: input.rir,
-      rpe: input.rpe,
+      rpe: input.rpe ?? undefined,
       notes: input.notes,
     });
 
@@ -534,7 +537,7 @@ export class StrengthSessionService {
     if (input.reps != null) set.reps = input.reps;
     if (input.load != null) set.load = input.load;
     if (input.loadUnit) set.loadUnit = input.loadUnit;
-    if (input.rpe != null) set.rpe = input.rpe;
+    if (input.rpe !== undefined) set.rpe = input.rpe ?? undefined;
     if (input.rir != null) set.rir = input.rir;
     if (input.notes != null) set.notes = input.notes;
 
@@ -563,7 +566,7 @@ export class StrengthSessionService {
     if (input.load != null) set.load = input.load;
     if (input.loadUnit) set.loadUnit = input.loadUnit;
     if (input.type) set.type = input.type;
-    if (input.rpe != null) set.rpe = input.rpe;
+    if (input.rpe !== undefined) set.rpe = input.rpe ?? undefined;
     if (input.rir != null) set.rir = input.rir;
     if (input.restSeconds != null) set.restSeconds = input.restSeconds;
     if (input.notes != null) set.notes = input.notes;
@@ -619,18 +622,38 @@ export class StrengthSessionService {
         session.durationSeconds = Math.round(input.durationMinutes * 60);
         updated = true;
       }
-      if (input.rpe != null) {
-        session.rpe = input.rpe;
-        updated = true;
-      }
       if (input.notes != null) {
         session.notes = input.notes;
         updated = true;
       }
+
+      const effectiveDurationMin = (session.durationSeconds ?? 0) / 60;
+      const fallbackCandidate =
+        input.rpe !== undefined
+          ? input.rpe
+          : session.rpeSource === 'manual_fallback' || !session.rpeSource
+            ? session.rpe
+            : null;
+      const rpeMetrics = computeStrengthSessionRpeMetrics(
+        session.exercises as any,
+        effectiveDurationMin,
+        fallbackCandidate
+      );
+      if (
+        session.rpe !== (rpeMetrics.effectiveSessionRpe ?? undefined) ||
+        session.rpeSource !== rpeMetrics.rpeSource ||
+        session.sRPE !== rpeMetrics.calculatedSrpe
+      ) {
+        session.rpe = rpeMetrics.effectiveSessionRpe ?? undefined;
+        session.rpeSource = rpeMetrics.rpeSource;
+        session.sRPE = rpeMetrics.calculatedSrpe;
+        updated = true;
+      }
+
       if (updated) {
         await session.save();
       }
-      await this.syncToMainSessions(session, session.rpe ?? input.rpe);
+      await this.syncToMainSessions(session, session.rpe);
       await this.invalidateUserCache(userId);
       return session; // Idempotente
     }
@@ -673,7 +696,16 @@ export class StrengthSessionService {
       session.estimatedOneRepMax = metrics.estimatedOneRepMax;
     }
     if (input.notes != null) session.notes = input.notes;
-    session.rpe = input.rpe ?? this.calculateAverageRpe(session) ?? 6;
+
+    const finalDurationMinutes = (session.durationSeconds ?? 0) / 60;
+    const rpeMetrics = computeStrengthSessionRpeMetrics(
+      session.exercises as any,
+      finalDurationMinutes,
+      input.rpe
+    );
+    session.rpe = rpeMetrics.effectiveSessionRpe ?? undefined;
+    session.rpeSource = rpeMetrics.rpeSource;
+    session.sRPE = rpeMetrics.calculatedSrpe;
     session.lastActivityAt = new Date();
 
     const savedSession = await session.save();
@@ -748,7 +780,6 @@ export class StrengthSessionService {
     }
 
     if (input.notes != null) session.notes = input.notes;
-    if (input.rpe != null) session.rpe = input.rpe;
 
     if (input.durationSeconds != null && input.durationSeconds > 0) {
       session.durationSeconds = Math.round(input.durationSeconds);
@@ -768,13 +799,34 @@ export class StrengthSessionService {
         session.finishedAt = new Date(session.startedAt.getTime() + session.durationSeconds * 1000);
       }
     }
+
+    if (session.status === 'completed') {
+      const effectiveDurationMin = (session.durationSeconds ?? 0) / 60;
+      const fallbackCandidate =
+        input.rpe !== undefined
+          ? input.rpe
+          : session.rpeSource === 'manual_fallback' || !session.rpeSource
+            ? session.rpe
+            : null;
+      const rpeMetrics = computeStrengthSessionRpeMetrics(
+        session.exercises as any,
+        effectiveDurationMin,
+        fallbackCandidate
+      );
+      session.rpe = rpeMetrics.effectiveSessionRpe ?? undefined;
+      session.rpeSource = rpeMetrics.rpeSource;
+      session.sRPE = rpeMetrics.calculatedSrpe;
+    } else if (input.rpe !== undefined) {
+      session.rpe = input.rpe ?? undefined;
+    }
+
     session.lastActivityAt = new Date();
 
     const saved = await session.save();
 
     // Se já foi finalizada, sincroniza com SessionModel para atualizar o histórico e recalcular sRPE
     if (saved.status === 'completed') {
-      await this.syncToMainSessions(saved, saved.rpe ?? input.rpe);
+      await this.syncToMainSessions(saved, saved.rpe);
       await this.invalidateUserCache(userId);
     }
 
@@ -853,10 +905,17 @@ export class StrengthSessionService {
     session.primaryMuscleGroups = metrics.primaryMuscleGroups;
     session.estimatedOneRepMax = metrics.estimatedOneRepMax ?? undefined;
 
-    const avgRpe = this.calculateAverageRpe(session);
-    if (avgRpe != null) {
-      session.rpe = avgRpe;
-    }
+    const effectiveDurationMin = (session.durationSeconds ?? metrics.durationSeconds ?? 0) / 60;
+    const existingManualFallback =
+      session.rpeSource === 'manual_fallback' ? session.rpe : null;
+    const rpeMetrics = computeStrengthSessionRpeMetrics(
+      session.exercises as any,
+      effectiveDurationMin,
+      existingManualFallback
+    );
+    session.rpe = rpeMetrics.effectiveSessionRpe ?? undefined;
+    session.rpeSource = rpeMetrics.rpeSource;
+    session.sRPE = rpeMetrics.calculatedSrpe;
 
     session.lastActivityAt = now;
     const saved = await session.save();
@@ -882,9 +941,21 @@ export class StrengthSessionService {
       const { notificationService } = await import('../notifications/notification.service.js');
       const { progressService } = await import('../progress/progress.service.js');
 
-      const rpe = customRpe ?? session.rpe ?? this.calculateAverageRpe(session) ?? 6;
       const durationSeconds = session.durationSeconds || 60;
-      const loadPayload = buildSessionLoad(rpe, durationSeconds, 'completed');
+      const durationMinutes = durationSeconds / 60;
+      const fallbackCandidate =
+        customRpe !== undefined
+          ? customRpe
+          : session.rpeSource === 'manual_fallback' || !session.rpeSource
+            ? session.rpe
+            : null;
+      const rpeMetrics = computeStrengthSessionRpeMetrics(
+        session.exercises as any,
+        durationMinutes,
+        fallbackCandidate
+      );
+      const effectiveRpe = rpeMetrics.effectiveSessionRpe ?? undefined;
+      const loadPayload = buildSessionLoad(effectiveRpe, durationSeconds, 'completed');
 
       const mappedExercises = (session.exercises || []).map((e) => ({
         exerciseName: e.exerciseNameSnapshot,
@@ -915,7 +986,7 @@ export class StrengthSessionService {
             startedAt: session.startedAt,
             endedAt: session.finishedAt || new Date(session.startedAt.getTime() + durationSeconds * 1000),
             durationSeconds,
-            rpe,
+            ...(effectiveRpe != null ? { rpe: effectiveRpe } : {}),
             sessionalLoad: loadPayload.sessionalLoad ?? 0,
             load: loadPayload.load,
             status: 'completed',
@@ -926,6 +997,8 @@ export class StrengthSessionService {
               primaryValidSets: session.primaryValidSets ?? 0,
               stimulusValidSets: session.stimulusValidSets ?? 0,
               primaryMuscleGroups: session.primaryMuscleGroups ?? [],
+              rpeSource: rpeMetrics.rpeSource,
+              sRPE: rpeMetrics.calculatedSrpe,
               totalSets: session.totalSets ?? 0,
               completedSets: session.completedSets ?? 0,
               totalReps: session.totalReps ?? 0,
@@ -934,6 +1007,7 @@ export class StrengthSessionService {
             },
             notes: session.notes,
           },
+          ...(effectiveRpe == null ? { $unset: { rpe: 1 } } : {}),
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
       );
@@ -956,17 +1030,8 @@ export class StrengthSessionService {
   }
 
   calculateAverageRpe(session: IActiveStrengthSessionDocument): number | null {
-    const rpes: number[] = [];
-    for (const ex of session.exercises || []) {
-      for (const set of ex.sets || []) {
-        if (set.status === 'completed' && set.rpe != null && set.rpe >= 1 && set.rpe <= 10) {
-          rpes.push(set.rpe);
-        }
-      }
-    }
-    if (rpes.length === 0) return null;
-    const avg = rpes.reduce((a, b) => a + b, 0) / rpes.length;
-    return Math.max(1, Math.min(10, Math.round(avg)));
+    const durationMin = (session.durationSeconds ?? 0) / 60;
+    return computeStrengthSessionRpeMetrics(session.exercises as any, durationMin).avgValidSetRpe;
   }
 
   // ==========================================

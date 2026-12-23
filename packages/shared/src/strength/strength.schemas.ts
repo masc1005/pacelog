@@ -6,7 +6,22 @@ import {
   STRENGTH_SESSION_STATUSES,
   EXERCISE_ENTRY_ROLES,
   STIMULUS_GOALS,
+  STRENGTH_RPE_SOURCES,
 } from './strength.enums.js';
+
+const setRpeSchema = z
+  .number()
+  .min(1)
+  .max(10)
+  .refine((val) => Math.round(val * 2) === val * 2, {
+    message: 'RPE da série deve estar em incrementos de 0,5 (1 a 10).',
+  });
+
+const sessionRpeSchema = z
+  .number()
+  .min(1)
+  .max(10)
+  .transform((val) => Math.round(val * 10) / 10);
 
 // ==========================================
 // SÉRIE
@@ -71,6 +86,7 @@ export const activeStrengthSessionSchema = z.object({
 
   clientVersion: z.number().int().nonnegative().default(0),
   rpe: z.number().min(1).max(10).optional(),
+  rpeSource: z.enum(STRENGTH_RPE_SOURCES).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -179,7 +195,7 @@ export const addSetInputSchema = z.object({
   loadUnit: z.enum(LOAD_UNITS).default('kg'),
   restSeconds: z.number().nonnegative().optional(),
   rir: z.number().int().min(0).max(20).optional(),
-  rpe: z.number().min(1).max(10).optional(),
+  rpe: setRpeSchema.nullable().optional(),
   notes: z.string().max(500).optional(),
 });
 export type AddSetInput = z.infer<typeof addSetInputSchema>;
@@ -191,7 +207,7 @@ export const completeSetInputSchema = z.object({
   reps: z.number().int().positive().optional(),
   load: z.number().nonnegative().optional(),
   loadUnit: z.enum(LOAD_UNITS).optional(),
-  rpe: z.number().min(1).max(10).optional(),
+  rpe: setRpeSchema.nullable().optional(),
   rir: z.number().int().min(0).max(20).optional(),
   notes: z.string().max(500).optional(),
 });
@@ -202,7 +218,7 @@ export const editSetInputSchema = z.object({
   load: z.number().nonnegative().optional(),
   loadUnit: z.enum(LOAD_UNITS).optional(),
   type: z.enum(STRENGTH_SET_TYPES).optional(),
-  rpe: z.number().min(1).max(10).optional(),
+  rpe: setRpeSchema.nullable().optional(),
   rir: z.number().int().min(0).max(20).optional(),
   restSeconds: z.number().nonnegative().optional(),
   notes: z.string().max(500).optional(),
@@ -215,7 +231,7 @@ export const completedExerciseSetItemSchema = z.object({
   reps: z.number().int().min(1).max(200),
   load: z.number().min(0).max(1000),
   loadUnit: z.enum(LOAD_UNITS).default('kg'),
-  rpe: z.number().min(1).max(10).nullable().optional(),
+  rpe: setRpeSchema.nullable().optional(),
   notes: z.string().max(500).optional(),
   completed: z.boolean().optional().default(true),
 });
@@ -230,7 +246,8 @@ export type UpdateCompletedExerciseSetsInput = z.infer<typeof updateCompletedExe
 
 export const finishSessionInputSchema = z.object({
   operationId: z.string().uuid().optional(),
-  rpe: z.number().int().min(1).max(10).optional(),
+  rpe: sessionRpeSchema.nullable().optional(),
+  rpeSource: z.enum(STRENGTH_RPE_SOURCES).optional(),
   notes: z.string().max(1000).optional(),
   finishedAt: z.string().datetime().optional(),
   durationMinutes: z.number().positive().max(1440).optional(),
@@ -249,7 +266,8 @@ export const patchSessionInputSchema = z.object({
   clientVersion: z.number().int().nonnegative().optional(),
   startedAt: z.string().datetime().optional(),
   finishedAt: z.string().datetime().optional(),
-  rpe: z.number().int().min(1).max(10).optional(),
+  rpe: sessionRpeSchema.nullable().optional(),
+  rpeSource: z.enum(STRENGTH_RPE_SOURCES).optional(),
   durationMinutes: z.number().positive().max(1440).optional(),
   durationSeconds: z.number().positive().max(86400).optional(),
 });

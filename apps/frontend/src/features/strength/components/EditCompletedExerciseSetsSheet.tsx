@@ -447,12 +447,13 @@ export const EditCompletedExerciseSetsSheet: React.FC<EditCompletedExerciseSetsS
                   >
                     <option value="">—</option>
                     <option value="6">6</option>
+                    <option value="6.5">6,5</option>
                     <option value="7">7</option>
-                    <option value="7.5">7.5</option>
+                    <option value="7.5">7,5</option>
                     <option value="8">8</option>
-                    <option value="8.5">8.5</option>
+                    <option value="8.5">8,5</option>
                     <option value="9">9</option>
-                    <option value="9.5">9.5</option>
+                    <option value="9.5">9,5</option>
                     <option value="10">10</option>
                   </select>
                 </label>

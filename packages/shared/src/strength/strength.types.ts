@@ -6,6 +6,7 @@ import type {
   StrengthSessionStatus,
   ExerciseEntryRole,
   StimulusGoal,
+  StrengthRpeSource,
 } from './strength.enums.js';
 
 // ==========================================
@@ -84,6 +85,7 @@ export type ActiveStrengthSession = {
    */
   clientVersion: number;
   rpe?: number;
+  rpeSource?: StrengthRpeSource;
   createdAt: string;
   updatedAt: string;
 };
@@ -122,6 +124,8 @@ export type CompletedStrengthSession = {
   /** 1RM estimado mais alto da sessão */
   estimatedOneRepMax?: number;
   rpe?: number;
+  rpeSource?: StrengthRpeSource;
+  sRPE?: number | null;
 
   notes?: string;
   templateId?: string;

@@ -67,17 +67,26 @@ export const StrengthSessionReviewPage: React.FC = () => {
     }
   }
 
-  async function handleSave(durationMinutes?: number) {
-    if (session && durationMinutes && durationMinutes !== Math.round(session.durationSeconds / 60)) {
-      setIsSaving(true);
-      try {
-        await strengthApi.patchSession(session.id, {
-          durationMinutes,
-        });
-      } catch (err) {
-        console.error('Erro ao atualizar duração customizada:', err);
-      } finally {
-        setIsSaving(false);
+  async function handleSave(durationMinutes?: number, fallbackRpe?: number | null) {
+    if (session) {
+      const durationChanged =
+        durationMinutes != null &&
+        durationMinutes !== Math.round(session.durationSeconds / 60);
+      const fallbackRpeChanged =
+        fallbackRpe != null && fallbackRpe !== session.rpe;
+
+      if (durationChanged || fallbackRpeChanged) {
+        setIsSaving(true);
+        try {
+          await strengthApi.patchSession(session.id, {
+            ...(durationChanged ? { durationMinutes } : {}),
+            ...(fallbackRpeChanged ? { rpe: fallbackRpe, rpeSource: 'manual_fallback' } : {}),
+          });
+        } catch (err) {
+          console.error('Erro ao atualizar métricas da sessão:', err);
+        } finally {
+          setIsSaving(false);
+        }
       }
     }
 
