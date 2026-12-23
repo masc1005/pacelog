@@ -224,7 +224,7 @@ export const CreateGoalPage: React.FC = () => {
       });
 
       addToast('Meta tática criada com sucesso!', 'success');
-      navigate('/goals');
+      navigate('/progress?tab=goals');
     } catch (networkErr) {
       const isNetworkError = networkErr instanceof ApiError && networkErr.status === 0;
 
@@ -237,7 +237,7 @@ export const CreateGoalPage: React.FC = () => {
           method: 'POST',
         });
         addToast('Meta salva offline. Sincronizando quando a conexão voltar.', 'info');
-        navigate('/goals');
+        navigate('/progress?tab=goals');
       } else {
         addToast('Erro ao criar meta. Verifique os dados e tente novamente.', 'error');
       }
@@ -258,7 +258,7 @@ export const CreateGoalPage: React.FC = () => {
             Defina seu próximo marco tático de desempenho
           </p>
         </div>
-        <Link to="/goals">
+        <Link to="/progress?tab=goals">
           <Badge variant="neutral" size="sm" className="cursor-pointer hover:opacity-80 flex items-center gap-1">
             <ArrowLeft className="w-3 h-3" /> Cancelar
           </Badge>

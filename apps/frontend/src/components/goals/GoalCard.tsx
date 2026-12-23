@@ -71,7 +71,7 @@ export const GoalCard: React.FC<GoalCardProps> = ({ goal }) => {
     <Card
       variant="simple"
       className="p-4 flex flex-col gap-2.5 bg-[#0E1520] hover:bg-[#151E2C] border-white/[0.06] cursor-pointer transition-colors rounded-2xl"
-      onClick={() => navigate(`/goals/${goal.id}`)}
+      onClick={() => navigate(`/progress/goals/${goal.id}`)}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">

@@ -6,13 +6,9 @@ import { GoalFilters, type GoalStatusFilter } from '../../components/goals/GoalF
 import { EmptyGoals } from '../../components/goals/EmptyGoals';
 import { apiClient } from '../../lib/api';
 import type { GoalDTO, SportKey } from '@pacelog/shared';
-import { Plus, Target, CheckCircle2, TrendingUp } from 'lucide-react';
+import { Plus, CheckCircle2, TrendingUp } from 'lucide-react';
 
-interface GoalsPageProps {
-  embedded?: boolean;
-}
-
-export const GoalsPage: React.FC<GoalsPageProps> = ({ embedded = false }) => {
+export const GoalsPage: React.FC = () => {
   const navigate = useNavigate();
   const [goals, setGoals] = useState<GoalDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -75,53 +71,30 @@ export const GoalsPage: React.FC<GoalsPageProps> = ({ embedded = false }) => {
   }, [goals, statusFilter, sportFilter]);
 
   return (
-    <div
-      className={`flex flex-col gap-4 font-sans ${
-        embedded ? 'w-full' : 'max-w-5xl mx-auto w-full'
-      }`}
-    >
-      {!embedded ? (
-        <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
-          <div className="flex items-center gap-2">
-            <Target className="w-5 h-5 text-[#C8FF47]" />
-            <h1 className="font-sans text-xl sm:text-2xl font-bold text-[#F1F5F9]">Metas</h1>
-          </div>
-
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => navigate('/progress/goals/new')}
-            leftIcon={<Plus className="h-4 w-4" />}
-            className="shrink-0"
-          >
-            Nova Meta
-          </Button>
+    <div className="flex flex-col gap-4 font-sans w-full">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 font-mono text-[11px] text-[#94A3B8]">
+          <span className="inline-flex items-center gap-1">
+            <TrendingUp className="w-3.5 h-3.5 text-[#C8FF47]" />
+            <strong className="text-[#F1F5F9]">{counts.active}</strong> ativas
+          </span>
+          <span>•</span>
+          <span className="inline-flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399]" />
+            <strong className="text-[#34D399]">{counts.completed}</strong> concluídas
+          </span>
         </div>
-      ) : (
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 font-mono text-[11px] text-[#94A3B8]">
-            <span className="inline-flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5 text-[#C8FF47]" />
-              <strong className="text-[#F1F5F9]">{counts.active}</strong> ativas
-            </span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399]" />
-              <strong className="text-[#34D399]">{counts.completed}</strong> concluídas
-            </span>
-          </div>
 
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => navigate('/progress/goals/new')}
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            className="shrink-0"
-          >
-            Nova Meta
-          </Button>
-        </div>
-      )}
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => navigate('/progress/goals/new')}
+          leftIcon={<Plus className="h-3.5 w-3.5" />}
+          className="shrink-0"
+        >
+          Nova Meta
+        </Button>
+      </div>
 
       <GoalFilters
         statusFilter={statusFilter}

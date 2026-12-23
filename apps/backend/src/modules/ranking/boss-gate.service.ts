@@ -679,6 +679,28 @@ function areBossConditionsEqual(
   return true;
 }
 
+export function buildRecentBossSportsCooldownHistory(params: {
+  defeatedBosses?: readonly Pick<DefeatedBossSummaryDTO, 'drawnSports'>[];
+  lastDrawnSports?: readonly string[];
+  extraMostRecentSports?: readonly string[];
+}): string[][] {
+  const history: string[][] = [];
+  if (params.extraMostRecentSports && params.extraMostRecentSports.length > 0) {
+    history.push([...params.extraMostRecentSports]);
+  }
+  for (const boss of params.defeatedBosses ?? []) {
+    if (history.length >= 2) break;
+    const sports = boss?.drawnSports ?? [];
+    if (sports.length > 0) {
+      history.push([...sports]);
+    }
+  }
+  if (history.length === 0 && params.lastDrawnSports && params.lastDrawnSports.length > 0) {
+    history.push([...params.lastDrawnSports]);
+  }
+  return history.slice(0, 2);
+}
+
 export class BossGateService {
   private readonly reconcileQueueByUser = new Map<string, Promise<unknown>>();
 
@@ -822,6 +844,10 @@ export class BossGateService {
       const targetTier = getRankingTierByLevel(level + 1);
 
       try {
+        const recentBossSportsHistory = buildRecentBossSportsCooldownHistory({
+          defeatedBosses: doc!.defeatedBosses,
+          lastDrawnSports: doc!.lastDrawnSports,
+        });
         const generated = await generateBossGateChallenge({
           lockedTier: currentTier,
           targetTier,
@@ -830,6 +856,7 @@ export class BossGateService {
           sessions,
           injuries,
           lastDrawnSports: doc!.lastDrawnSports ?? [],
+          recentBossSportsHistory,
           rankingContext,
         });
         doc!.activeBoss = toStoredActiveBoss(generated, new Date());
@@ -1117,6 +1144,10 @@ export class BossGateService {
     const targetTier = getRankingTierByLevel(doc.highestUnlockedLevel + 1);
 
     try {
+      const recentBossSportsHistory = buildRecentBossSportsCooldownHistory({
+        defeatedBosses: doc.defeatedBosses,
+        lastDrawnSports: doc.lastDrawnSports,
+      });
       const generated = await generateBossGateChallenge({
         lockedTier: currentTier,
         targetTier,
@@ -1125,6 +1156,7 @@ export class BossGateService {
         sessions,
         injuries,
         lastDrawnSports: doc.lastDrawnSports ?? [],
+        recentBossSportsHistory,
         rankingContext,
       });
       doc.activeBoss = toStoredActiveBoss(generated, new Date());
@@ -1193,6 +1225,11 @@ export class BossGateService {
     const targetTier = getRankingTierByLevel(Math.max(2, doc.activeBoss.targetLevel));
 
     const previousSports = doc.activeBoss.drawnSports;
+    const recentBossSportsHistory = buildRecentBossSportsCooldownHistory({
+      defeatedBosses: doc.defeatedBosses,
+      lastDrawnSports: doc.lastDrawnSports,
+      extraMostRecentSports: previousSports,
+    });
     try {
       const generated = await generateBossGateChallenge({
         lockedTier,
@@ -1202,6 +1239,7 @@ export class BossGateService {
         sessions,
         injuries,
         lastDrawnSports: previousSports,
+        recentBossSportsHistory,
         rankingContext,
       });
 

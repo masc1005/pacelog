@@ -467,7 +467,7 @@ export const ProgressPage: React.FC = () => {
       {/* ==========================================
           ABA 3: METAS
       ========================================== */}
-      {activeTab === 'goals' && <GoalsPage embedded />}
+      {activeTab === 'goals' && <GoalsPage />}
 
       {/* ==========================================
           ABA 4: RANK
