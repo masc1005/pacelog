@@ -1,15 +1,25 @@
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useCallback, useState } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 
 import { Header } from './Header';
 import { BottomNav } from './BottomNav';
 import { ActiveStrengthFloatingBar } from './ActiveStrengthFloatingBar';
-import { House, ListChecks, ChartNoAxesCombined, CircleUserRound, Plus } from 'lucide-react';
+import {
+  House,
+  ListChecks,
+  ChartNoAxesCombined,
+  CircleUserRound,
+  Plus,
+  RefreshCw,
+} from 'lucide-react';
 import { clsx } from 'clsx';
 import { SessionCreatorSheet } from '../navigation/SessionCreatorSheet';
 import { BossVictoryHost } from '../../features/ranking/components/BossDefeatedModal';
 import { LevelUpHost } from '../../features/ranking/components/LevelUpHost';
 import { ReadinessAutoPromptHost } from '../readiness/ReadinessAutoPromptHost';
+import { clearAllSwrCache } from '../../lib/swrCache';
+import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
+import { isPullToRefreshEnabledPath, usePullToRefresh } from './usePullToRefresh';
 
 const DESKTOP_NAV = [
   { to: '/', label: 'Início', icon: House, end: true },
@@ -34,7 +44,29 @@ const OutletModuleLoader: React.FC = () => (
 
 export const MainLayout: React.FC = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const location = useLocation();
+
+  const pullToRefreshEnabled = isPullToRefreshEnabledPath(location.pathname);
+
+  const handlePullRefresh = useCallback(async () => {
+    clearAllSwrCache();
+    invalidateFrontendRankingCache();
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => reg?.update())
+        .catch(() => {});
+    }
+    setRefreshKey((prev) => prev + 1);
+  }, []);
+
+  const { pullDistance, isRefreshing, isReadyToRelease, progress } = usePullToRefresh({
+    enabled: pullToRefreshEnabled,
+    onRefresh: handlePullRefresh,
+  });
+
+  const showPullIndicator = pullDistance > 6 || isRefreshing;
 
   const isDesktopItemActive = (to: string, isNavActive: boolean) => {
     if (isNavActive) return true;
@@ -51,11 +83,47 @@ export const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col font-sans selection:bg-[#C8FF47]/25 selection:text-[#C8FF47]">
+    <div className="flex-1 min-h-dvh bg-[#070B11] text-[#F1F5F9] flex flex-col font-sans selection:bg-[#C8FF47]/25 selection:text-[#C8FF47] pt-[calc(2.75rem+1px+max(0.75rem,env(safe-area-inset-top,0px)))]">
       <Header onOpenSessionCreator={() => setSheetOpen(true)} />
 
+      {/* Indicador visual de Pull-to-Refresh logo abaixo do Header fixo */}
+      <div
+        aria-live="polite"
+        aria-hidden={!showPullIndicator}
+        className="fixed top-[calc(2.75rem+1px+max(0.75rem,env(safe-area-inset-top,0px)))] inset-x-0 z-30 flex justify-center pointer-events-none transition-opacity duration-200"
+        style={{
+          opacity: showPullIndicator ? Math.min(1, Math.max(0.25, progress)) : 0,
+          transform: `translate3d(0, ${Math.min(52, Math.max(6, pullDistance * 0.55))}px, 0)`,
+        }}
+      >
+        <div
+          className={clsx(
+            'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0E1520]/95 backdrop-blur-md border shadow-xl transition-colors',
+            isReadyToRelease || isRefreshing
+              ? 'border-[#C8FF47]/45 text-[#C8FF47]'
+              : 'border-white/[0.08] text-[#94A3B8]'
+          )}
+        >
+          <RefreshCw
+            className={clsx('h-3.5 w-3.5 shrink-0', isRefreshing && 'animate-spin')}
+            style={
+              isRefreshing
+                ? undefined
+                : { transform: `rotate(${Math.round(progress * 210)}deg)` }
+            }
+          />
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider">
+            {isRefreshing
+              ? 'Atualizando…'
+              : isReadyToRelease
+                ? 'Solte para atualizar'
+                : 'Puxe para atualizar'}
+          </span>
+        </div>
+      </div>
+
       {/* Desktop Sub-Nav */}
-      <div className="hidden md:block border-b border-white/[0.06] bg-[#070B11]/95 backdrop-blur-sm px-8">
+      <div className="hidden md:block sticky top-[calc(2.75rem+1px+max(0.75rem,env(safe-area-inset-top,0px)))] z-30 border-b border-white/[0.06] bg-[#070B11]/95 backdrop-blur-sm px-8">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <nav className="flex items-center gap-1" aria-label="Navegação principal">
             {DESKTOP_NAV.map((item) => {
@@ -98,9 +166,21 @@ export const MainLayout: React.FC = () => {
       </div>
 
       {/* Conteúdo da página com espaçamento inferior seguro centralizado (pb-28 + safe-area) */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-4 sm:p-6 lg:p-8 pb-28 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] md:pb-12 animate-fadeIn">
+      <main
+        className={clsx(
+          'flex-1 max-w-6xl w-full mx-auto px-4 py-4 sm:p-6 lg:p-8 pb-28 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] md:pb-12 animate-fadeIn',
+          (pullDistance === 0 || isRefreshing) && 'transition-transform duration-200 ease-out'
+        )}
+        style={
+          pullDistance > 0
+            ? { transform: `translate3d(0, ${Math.round(pullDistance * 0.45)}px, 0)` }
+            : undefined
+        }
+      >
         <Suspense fallback={<OutletModuleLoader />}>
-          <Outlet />
+          <React.Fragment key={refreshKey}>
+            <Outlet />
+          </React.Fragment>
         </Suspense>
       </main>
 

@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Gauge, User, Settings, LogOut, Wrench } from 'lucide-react';
 import { SyncStatusIndicator } from '../../pwa/components/SyncStatusIndicator';
 import { RankingBadgePill } from '../../features/ranking/components/RankingBadgePill';
+import { detectDynamicIslandIphoneRuntime } from '../../lib/device';
 
 interface HeaderProps {
   onOpenSessionCreator?: () => void;
@@ -12,7 +13,15 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = () => {
   const { user, signOut } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [hasDynamicIsland, setHasDynamicIsland] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const update = () => setHasDynamicIsland(detectDynamicIslandIphoneRuntime());
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
   const getInitials = (name?: string) => {
     if (!name) return 'AT';
@@ -45,29 +54,49 @@ export const Header: React.FC<HeaderProps> = () => {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#070B11]/92 backdrop-blur-md border-b border-white/[0.06] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 transition-all">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 min-w-0">
-        {/* Brand */}
-        <Link to="/" className="flex items-center gap-2.5 group shrink-0">
-          <div className="h-8 w-8 rounded-xl bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#C8FF47] group-hover:bg-[#151E2C] transition-colors shrink-0">
-            <Gauge className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-sans text-lg font-extrabold tracking-tight text-[#F1F5F9] leading-none lowercase">
-              pacelog
-            </span>
-            <span className="hidden min-[350px]:block font-mono text-[9px] tracking-[0.16em] text-[#64748B] uppercase leading-none mt-1">
-              PRECISION TELEMETRY
-            </span>
-          </div>
-        </Link>
+    <header className="fixed top-0 inset-x-0 z-40 w-full bg-[#070B11]/95 backdrop-blur-md border-b border-white/[0.06] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 transition-all transform-gpu">
+      {/* Ponte visual preta que funde a Dynamic Island diretamente à pílula de ranking no iPhone */}
+      {user && hasDynamicIsland && (
+        <div
+          aria-hidden="true"
+          data-testid="dynamic-island-bridge"
+          className="pointer-events-none absolute top-[11px] left-1/2 -translate-x-1/2 w-[126px] h-[54px] rounded-t-[19px] bg-black z-0"
+        />
+      )}
 
-        {/* Sync + Patente Compacta + Avatar Circular */}
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="relative z-10 max-w-6xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-w-0">
+        {/* Esquerda: Marca minimalista (apenas ícone) + status de sync */}
+        <div className="flex items-center gap-2 justify-self-start min-w-0">
+          <Link
+            to="/"
+            aria-label="PaceLog — Início"
+            className="flex items-center justify-center group shrink-0"
+          >
+            <div className="h-8 w-8 rounded-xl bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#C8FF47] group-hover:bg-[#151E2C] transition-colors shrink-0">
+              <Gauge className="h-4 w-4" aria-hidden="true" />
+            </div>
+          </Link>
           <SyncStatusIndicator />
+        </div>
 
-          {user && <RankingBadgePill compact />}
+        {/* Centro: Pílula de Ranking centralizada (conectada à Dynamic Island no iPhone) */}
+        <div
+          className={
+            hasDynamicIsland
+              ? 'justify-self-center -mt-3.5 relative z-10'
+              : 'justify-self-center min-w-0'
+          }
+        >
+          {user && (
+            <RankingBadgePill
+              compact
+              dockedToDynamicIsland={hasDynamicIsland}
+            />
+          )}
+        </div>
 
+        {/* Direita: Avatar Circular + menu da conta */}
+        <div className="flex items-center gap-2 justify-self-end min-w-0">
           {user && (
             <div className="relative shrink-0" ref={dropdownRef}>
               <button
