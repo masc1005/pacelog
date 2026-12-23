@@ -172,6 +172,7 @@ export const RankingSummarySchema = z.object({
   pendingSpawnReason: z.string().nullable().optional(),
   bankedXp: z.number().int().nonnegative().optional(),
   recentDefeatedBoss: DefeatedBossSummarySchema.nullable().optional(),
+  defeatedBosses: z.array(DefeatedBossSummarySchema).optional(),
 });
 
 export type RankingSummaryInput = z.infer<typeof RankingSummarySchema>;

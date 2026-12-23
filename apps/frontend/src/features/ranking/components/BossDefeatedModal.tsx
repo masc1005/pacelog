@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
-import { ArrowRight, Swords, Trophy, Vault, X } from 'lucide-react';
+import { ArrowRight, ScrollText, Swords, Trophy, Vault, X } from 'lucide-react';
 import type { BossDefeatedEventDTO } from '@pacelog/shared';
 import { RankArchetypeEmblem } from './RankArchetypeEmblem';
+import { suppressLevelUpForPromotion } from './LevelUpModal';
 
 const BOSS_VICTORY_CUSTOM_EVENT = 'pacelog:boss-defeated';
 const SEEN_BOSS_STORAGE_PREFIX = 'pacelog:seen-boss-victory:';
@@ -29,6 +30,9 @@ export function markBossVictorySeen(bossId: string): void {
 export function emitBossDefeatedEvent(event: BossDefeatedEventDTO): void {
   if (!event?.bossId || hasSeenBossVictory(event.bossId)) return;
   markBossVictorySeen(event.bossId);
+  if (event.promoted && Number.isFinite(event.newLevel)) {
+    suppressLevelUpForPromotion(null, event.newLevel);
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(BOSS_VICTORY_CUSTOM_EVENT, { detail: event }));
   }
@@ -65,7 +69,7 @@ export const BossDefeatedModal: React.FC<BossDefeatedModalProps> = ({ event, onC
       aria-modal="true"
       aria-label={`Guardião derrotado: ${event.bossName}`}
     >
-      <div className="w-full max-w-md rounded-2xl bg-[#0E1520] border border-[#C8FF47]/45 p-5 sm:p-6 flex flex-col gap-4 shadow-[0_0_40px_rgba(200,255,71,0.16)] relative overflow-hidden">
+      <div className="w-full max-w-md rounded-2xl bg-[#0E1520] border border-[#C8FF47]/45 p-5 sm:p-6 flex flex-col gap-4 shadow-[0_0_40px_rgba(200,255,71,0.16)] relative overflow-hidden level-up-card-enter">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -91,7 +95,7 @@ export const BossDefeatedModal: React.FC<BossDefeatedModalProps> = ({ event, onC
 
         <div className="relative flex flex-col items-center text-center gap-3 py-1">
           <div
-            className="w-20 h-20 rounded-2xl flex items-center justify-center border border-white/[0.08]"
+            className="w-20 h-20 rounded-2xl flex items-center justify-center border border-white/[0.08] level-up-emblem-pop"
             style={{ backgroundColor: `${event.accentColor}18` }}
           >
             <RankArchetypeEmblem
@@ -132,6 +136,21 @@ export const BossDefeatedModal: React.FC<BossDefeatedModalProps> = ({ event, onC
               </>
             )}
           </div>
+
+          {event.defeatNarrative && (
+            <div
+              className="w-full rounded-xl bg-[#151E2C]/90 border border-[#9B7BFF]/30 px-3.5 py-3 text-left flex flex-col gap-1"
+              data-testid="boss-defeated-modal-narrative"
+            >
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#9B7BFF]">
+                <ScrollText className="h-3 w-3" />
+                Crônica da Vitória
+              </span>
+              <p className="font-sans text-xs text-[#E2E8F0] leading-relaxed">
+                {event.defeatNarrative}
+              </p>
+            </div>
+          )}
 
           {event.promoted && event.unlockedBankedXp > 0 && (
             <div className="w-full rounded-xl bg-[#151E2C] border border-[#C8FF47]/25 px-3.5 py-2.5 flex items-center justify-center gap-2">

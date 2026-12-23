@@ -127,6 +127,24 @@ const defeatedBossSubSchema = new Schema<DefeatedBossSummaryDTO>(
     isEraMilestone: { type: Boolean, required: true, default: false },
     drawnSports: { type: [String], required: true },
     drawnSportNames: { type: [String], required: true },
+    lore: { type: String },
+    defeatNarrative: { type: String, default: null },
+    defeatNarrativeModelUsed: { type: String, default: null },
+    completedConditions: {
+      type: [
+        new Schema(
+          {
+            label: { type: String, required: true },
+            sportName: { type: String, required: true },
+            targetValue: { type: Number, required: true },
+            currentValue: { type: Number, required: true },
+            unit: { type: String, required: true },
+          },
+          { _id: false }
+        ),
+      ],
+      default: undefined,
+    },
     defeatedAt: { type: String, required: true },
     decisiveSessionIds: { type: [String], default: [] },
     unlockedBankedXp: { type: Number, required: true, default: 0 },

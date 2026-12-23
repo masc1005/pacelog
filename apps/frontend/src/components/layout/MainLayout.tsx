@@ -8,6 +8,7 @@ import { House, ListChecks, ChartNoAxesCombined, CircleUserRound, Plus } from 'l
 import { clsx } from 'clsx';
 import { SessionCreatorSheet } from '../navigation/SessionCreatorSheet';
 import { BossVictoryHost } from '../../features/ranking/components/BossDefeatedModal';
+import { LevelUpHost } from '../../features/ranking/components/LevelUpHost';
 
 const DESKTOP_NAV = [
   { to: '/', label: 'Início', icon: House, end: true },
@@ -109,6 +110,7 @@ export const MainLayout: React.FC = () => {
 
       <SessionCreatorSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)} />
       <BossVictoryHost />
+      <LevelUpHost />
     </div>
   );
 };

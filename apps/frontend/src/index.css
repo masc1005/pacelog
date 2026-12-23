@@ -526,3 +526,171 @@ input[type='time'] {
     animation: none !important;
   }
 }
+
+/* Level Up Celebration Animations */
+@keyframes level-up-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes level-up-card-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.88);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes level-up-emblem-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.32) rotate(-14deg);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.13) rotate(3deg);
+  }
+  80% {
+    transform: scale(0.97) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes level-up-shockwave {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.45);
+  }
+}
+
+@keyframes level-up-aura-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes level-up-number-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes level-up-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  30% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+@keyframes level-up-spark-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.5);
+  }
+  35% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -22px, 0) scale(0.4);
+  }
+}
+
+.level-up-backdrop-in {
+  animation: level-up-backdrop-in 260ms ease-out both;
+}
+
+.level-up-card-enter {
+  animation: level-up-card-enter 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.level-up-emblem-pop {
+  animation: level-up-emblem-pop 640ms 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.level-up-shockwave-1 {
+  animation: level-up-shockwave 900ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.level-up-shockwave-2 {
+  animation: level-up-shockwave 1050ms 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.level-up-aura-spin {
+  animation: level-up-aura-spin 12s linear infinite;
+}
+
+.level-up-number-rise {
+  animation: level-up-number-rise 460ms 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.level-up-details-rise {
+  animation: level-up-number-rise 460ms 310ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.level-up-sheen {
+  animation: level-up-sheen 950ms 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.level-up-spark-1 {
+  animation: level-up-spark-float 1500ms 220ms ease-out infinite;
+}
+
+.level-up-spark-2 {
+  animation: level-up-spark-float 1700ms 520ms ease-out infinite;
+}
+
+.level-up-spark-3 {
+  animation: level-up-spark-float 1600ms 840ms ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-up-backdrop-in,
+  .level-up-card-enter,
+  .level-up-emblem-pop,
+  .level-up-shockwave-1,
+  .level-up-shockwave-2,
+  .level-up-aura-spin,
+  .level-up-number-rise,
+  .level-up-details-rise,
+  .level-up-sheen,
+  .level-up-spark-1,
+  .level-up-spark-2,
+  .level-up-spark-3 {
+    animation: none !important;
+  }
+}

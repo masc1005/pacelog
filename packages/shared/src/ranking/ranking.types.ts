@@ -188,6 +188,7 @@ export interface RankingSummary {
   pendingSpawnReason?: string | null;
   bankedXp?: number;
   recentDefeatedBoss?: DefeatedBossSummaryDTO | null;
+  defeatedBosses?: DefeatedBossSummaryDTO[];
 }
 
 export interface RankingDetailsSummary {

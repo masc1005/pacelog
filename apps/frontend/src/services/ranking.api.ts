@@ -1,5 +1,6 @@
 import { apiClient } from '../lib/api';
 import type {
+  DefeatedBossSummaryDTO,
   RankingSummary,
   RankingDetails,
   TalentTreeDTO,
@@ -32,6 +33,11 @@ export const rankingApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  generateBossDefeatNarrative: (bossId: string) =>
+    apiClient<DefeatedBossSummaryDTO>(
+      `/api/ranking/boss/${encodeURIComponent(bossId)}/narrative`,
+      { method: 'POST' }
+    ),
 };
 
 /** Alias semântico usado pela tela de auditoria do patamar. */

@@ -18,6 +18,7 @@ import {
   GitBranch,
   Award,
   Swords,
+  Trophy,
 } from 'lucide-react';
 import {
   BASE_RANKING_MAX_LEVEL,
@@ -32,6 +33,8 @@ import { RankArchetypeEmblem } from './RankArchetypeEmblem';
 import { TalentTreeView } from './TalentTreeView';
 import { DomainDetailSheet } from './DomainDetailSheet';
 import { BossGateCard } from './BossGateCard';
+import { BossBestiarySection } from './BossBestiarySection';
+import { rankingApi } from '../../../services/ranking.api';
 import { useRankingSummary } from '../hooks/useRankingSummary';
 
 function renderTrendBadge(trend: SportRankTrend) {
@@ -63,12 +66,14 @@ interface LadderTierRowProps {
   tier: RankingTier;
   currentLevel: number;
   currentPoints: number;
+  defeatedBossName?: string | null;
 }
 
 const LadderTierRow: React.FC<LadderTierRowProps> = ({
   tier,
   currentLevel,
   currentPoints,
+  defeatedBossName,
 }) => {
   const isCurrent = tier.level === currentLevel;
   const isUnlocked = tier.level <= currentLevel;
@@ -134,6 +139,12 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
           </div>
 
           <p className="font-sans text-xs text-[#94A3B8] line-clamp-1">{tier.tagline}</p>
+          {defeatedBossName && (
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#C8FF47] truncate mt-0.5">
+              <Trophy className="h-3 w-3 shrink-0" />
+              <span className="truncate">Guardião derrotado: {defeatedBossName}</span>
+            </span>
+          )}
         </div>
       </div>
 
@@ -187,6 +198,7 @@ export const RankingTabView: React.FC = () => {
   const [selectedDomain, setSelectedDomain] = useState<DomainProgressDTO | null>(null);
   const [isRerolling, setIsRerolling] = useState(false);
   const [isSpawning, setIsSpawning] = useState(false);
+  const [generatingBossId, setGeneratingBossId] = useState<string | null>(null);
   const [rerollFeedback, setRerollFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -209,6 +221,18 @@ export const RankingTabView: React.FC = () => {
       });
     } finally {
       setIsSpawning(false);
+    }
+  };
+
+  const handleGenerateBossNarrative = async (bossId: string) => {
+    setGeneratingBossId(bossId);
+    try {
+      await rankingApi.generateBossDefeatNarrative(bossId);
+      await refresh();
+    } catch {
+      // silencioso — estado permanece estável
+    } finally {
+      setGeneratingBossId(null);
     }
   };
 
@@ -362,6 +386,9 @@ export const RankingTabView: React.FC = () => {
         ]
       : []),
   ];
+
+  const defeatedBosses = ranking.defeatedBosses ?? [];
+  const defeatedBossByLevel = new Map(defeatedBosses.map((b) => [b.lockedLevel, b]));
 
   return (
     <div className="flex flex-col gap-4">
@@ -798,6 +825,7 @@ export const RankingTabView: React.FC = () => {
                 tier={tier}
                 currentLevel={currentTier.level}
                 currentPoints={overall.points}
+                defeatedBossName={defeatedBossByLevel.get(tier.level)?.bossName ?? null}
               />
             ))}
           </Card>
@@ -824,6 +852,7 @@ export const RankingTabView: React.FC = () => {
                         tier={tier}
                         currentLevel={currentTier.level}
                         currentPoints={overall.points}
+                        defeatedBossName={defeatedBossByLevel.get(tier.level)?.bossName ?? null}
                       />
                     ))}
                   </Card>
@@ -848,6 +877,7 @@ export const RankingTabView: React.FC = () => {
                     tier={tier}
                     currentLevel={currentTier.level}
                     currentPoints={overall.points}
+                    defeatedBossName={defeatedBossByLevel.get(tier.level)?.bossName ?? null}
                   />
                 ))}
               </Card>
@@ -874,6 +904,17 @@ export const RankingTabView: React.FC = () => {
           )}
         </button>
       </section>
+
+      {/* ==========================================
+          BESTIÁRIO POR NÍVEL (GUARDIÕES DERROTADOS + CRÔNICA IA)
+      ========================================== */}
+      {defeatedBosses.length > 0 && (
+        <BossBestiarySection
+          defeatedBosses={defeatedBosses}
+          onGenerateNarrative={handleGenerateBossNarrative}
+          generatingBossId={generatingBossId}
+        />
+      )}
 
       <DomainDetailSheet domain={selectedDomain} onClose={() => setSelectedDomain(null)} />
         </>
