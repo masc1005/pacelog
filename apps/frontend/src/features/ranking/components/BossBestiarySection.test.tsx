@@ -129,6 +129,7 @@ describe('BossBestiarySection & BossDefeatedModal — Guardiões por Nível + Na
     expect(htmlWithNarrative).toContain('Sentinela do Pátio');
     expect(htmlWithNarrative).toContain('NV 1 Superado');
     expect(htmlWithNarrative).toContain('Crônica da Vitória');
+    expect(htmlWithNarrative).toContain('Reescrever');
     expect(htmlWithNarrative).toContain('5.200 / 5.000 kg');
 
     const htmlLegacy = renderToStaticMarkup(

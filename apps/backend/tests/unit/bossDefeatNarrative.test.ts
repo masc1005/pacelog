@@ -36,7 +36,7 @@ describe('Boss Defeat Narrative — AI Prompt & Deterministic Fallback', () => {
     },
   ];
 
-  it('envia os dados reais das sessões decisivas e metas no prompt do Gemini e retorna a narrativa validada', async () => {
+  it('envia nome do herói, dados reais sem jargão de planilha e proibições de clichê no prompt do Gemini', async () => {
     let capturedPrompt = '';
     const fakeAiClient = {
       models: {
@@ -45,7 +45,7 @@ describe('Boss Defeat Narrative — AI Prompt & Deterministic Fallback', () => {
           return {
             text: JSON.stringify({
               narrative:
-                'Na arena de ferro, você enfrentou o Colosso de Ferro com 6.450 kg de volume em 50 minutos (RPE 8,5), quebrando a meta de 6.000 kg e selando sua ascensão para o Nv. 4 (Gladiador).',
+                'O Colosso de Ferro entrou na arena rindo, convencido de que a prova acabaria antes do aquecimento. Mal sabia ele que Leoni tinha acordado disposto a mover 6.450 kg de ferro ao longo de 50 minutos sem baixar o olhar uma única vez. Quando a última anilha bateu no chão, o gigante ficou sem discurso — e as portas do título de Gladiador se abriram com reverência.',
             }),
           };
         }),
@@ -53,6 +53,7 @@ describe('Boss Defeat Narrative — AI Prompt & Deterministic Fallback', () => {
     } as any;
 
     const result = await generateBossDefeatNarrative({
+      athleteName: 'Leoni Mascarenhas',
       boss: sampleBoss,
       decisiveSessions: sampleSessions,
       promoted: true,
@@ -61,15 +62,19 @@ describe('Boss Defeat Narrative — AI Prompt & Deterministic Fallback', () => {
     });
 
     expect(capturedPrompt).toContain('Colosso de Ferro');
-    expect(capturedPrompt).toContain('Nv. 3 (Guerreiro) → Nv. 4 (Gladiador)');
+    expect(capturedPrompt).toContain('Herói: Leoni');
+    expect(capturedPrompt).toContain('Guerreiro → Gladiador');
     expect(capturedPrompt).toContain('6450');
-    expect(capturedPrompt).toContain('425');
+    expect(capturedPrompt).toContain('PALAVRAS E CLICHÊS ESTRITAMENTE PROIBIDOS');
+    expect(capturedPrompt).not.toContain('"sRpeAu"');
+    expect(result.narrative).toContain('Leoni');
     expect(result.narrative).toContain('6.450 kg');
     expect(result.modelUsed).not.toBe('deterministic-fallback');
   });
 
-  it('usa fallback determinístico factual sem quebrar quando a IA está indisponível', async () => {
+  it('usa fallback determinístico narrativo sem quebrar quando a IA está indisponível', async () => {
     const result = await generateBossDefeatNarrative({
+      athleteName: 'Leoni',
       boss: sampleBoss,
       decisiveSessions: sampleSessions,
       promoted: false,
@@ -80,7 +85,8 @@ describe('Boss Defeat Narrative — AI Prompt & Deterministic Fallback', () => {
 
     expect(result.modelUsed).toBe('deterministic-fallback');
     expect(result.narrative).toContain('Colosso de Ferro');
-    expect(result.narrative).toContain('6450 kg');
-    expect(result.narrative).toContain('Nv. 4 (Gladiador)');
+    expect(result.narrative).toContain('Leoni');
+    expect(result.narrative).toContain('6.450 kg');
+    expect(result.narrative).toContain('Gladiador');
   });
 });

@@ -16,6 +16,7 @@ import {
 import { HttpError } from '../../utils/httpError.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { InjuryModel } from '../injuries/injury.model.js';
+import { ProfileModel } from '../profile/profile.model.js';
 import {
   BossGateProgressModel,
   type IBossGateProgressDocument,
@@ -774,6 +775,15 @@ export class BossGateService {
     }));
   }
 
+  private async loadAthleteName(userId: string): Promise<string | null> {
+    try {
+      const profile = await ProfileModel.findOne({ userId }).select('name').lean();
+      return typeof profile?.name === 'string' && profile.name.trim() ? profile.name.trim() : null;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Reconcilia o Ciclo de Vida de 2 Chaves (XP + Guardião do Patamar Atual):
    * - O Guardião nasce ativo desde o 1º dia do nível atual (100% gerado pela IA).
@@ -915,7 +925,9 @@ export class BossGateService {
         const decisiveSet = new Set(evaluation.decisiveSessionIds);
         const decisiveSessions = sessions.filter((s) => decisiveSet.has(s.id));
 
+        const athleteName = await this.loadAthleteName(userId);
         const narrativeResult = await generateBossDefeatNarrative({
+          athleteName,
           boss: {
             bossName: defeatedBoss.bossName,
             bossTitle: defeatedBoss.bossTitle,
@@ -1297,7 +1309,9 @@ export class BossGateService {
       const decisiveSet = new Set(target.decisiveSessionIds ?? []);
       const decisiveSessions = sessions.filter((s) => decisiveSet.has(s.id));
 
+      const athleteName = await this.loadAthleteName(userId);
       const narrativeResult = await generateBossDefeatNarrative({
+        athleteName,
         boss: {
           bossName: target.bossName,
           bossTitle: target.bossTitle,
