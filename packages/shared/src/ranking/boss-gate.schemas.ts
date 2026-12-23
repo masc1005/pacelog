@@ -116,7 +116,7 @@ export const BossDefeatedEventSchema = z.object({
 });
 
 export const AIBossDefeatNarrativeResponseSchema = z.object({
-  narrative: z.string().trim().min(20).max(520),
+  narrative: z.string().trim().min(40).max(950),
 });
 export type AIBossDefeatNarrativeResponse = z.infer<typeof AIBossDefeatNarrativeResponseSchema>;
 

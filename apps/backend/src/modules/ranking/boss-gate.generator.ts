@@ -1078,6 +1078,7 @@ export interface BossDefeatNarrativeSessionContext {
 }
 
 export interface GenerateBossDefeatNarrativeParams {
+  athleteName?: string | null;
   boss: {
     bossName: string;
     bossTitle: string;
@@ -1098,74 +1099,104 @@ export interface GenerateBossDefeatNarrativeParams {
   aiClientOverride?: GoogleGenAI | null;
 }
 
+function describeEffortIntensity(rpe?: number | null): string | null {
+  if (typeof rpe !== 'number' || !Number.isFinite(rpe)) return null;
+  if (rpe >= 9.5) return 'no limite absoluto da exaustão';
+  if (rpe >= 8.5) return 'em intensidade brutal, quase sem ar';
+  if (rpe >= 7.5) return 'em ritmo sufocante e implacável';
+  if (rpe >= 6) return 'com controle firme e cadência pesada';
+  return 'com sangue-frio e domínio técnico';
+}
+
 function summarizeSessionForNarrative(s: BossDefeatNarrativeSessionContext): Record<string, unknown> {
   const m = s.metrics ?? {};
   const durationMinutes = s.durationSeconds ? Math.round(s.durationSeconds / 60) : null;
   const distanceKm =
-    typeof m.distanceMeters === 'number' && m.distanceMeters > 0
-      ? Math.round((m.distanceMeters / 1000) * 100) / 100
-      : null;
+    typeof m.distanceKm === 'number' && m.distanceKm > 0
+      ? Math.round(m.distanceKm * 100) / 100
+      : typeof m.distanceMeters === 'number' && m.distanceMeters > 0
+        ? Math.round((m.distanceMeters / 1000) * 100) / 100
+        : null;
   const totalVolumeKg =
     typeof m.totalVolumeKg === 'number' && m.totalVolumeKg > 0
       ? Math.round(m.totalVolumeKg)
       : null;
+  const completedSets =
+    typeof m.completedSets === 'number' && m.completedSets > 0
+      ? m.completedSets
+      : typeof m.totalSets === 'number' && m.totalSets > 0
+        ? m.totalSets
+        : null;
   const roundsCount =
     typeof m.roundsCount === 'number' && m.roundsCount > 0 ? m.roundsCount : null;
+  const techniques = Array.isArray(m.techniquesFocus)
+    ? m.techniquesFocus.filter((t: unknown): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 4)
+    : [];
+  const effortMood = describeEffortIntensity(s.rpe);
 
   return {
     sportKey: s.sportKey,
     date: new Date(s.startedAt).toISOString().slice(0, 10),
-    durationMinutes,
-    rpe: s.rpe ?? null,
-    sRpeAu: s.sessionalLoad ?? null,
+    ...(durationMinutes != null ? { durationMinutes } : {}),
+    ...(effortMood ? { effortMood } : {}),
     ...(totalVolumeKg != null ? { totalVolumeKg } : {}),
+    ...(completedSets != null ? { completedSets } : {}),
     ...(distanceKm != null ? { distanceKm } : {}),
     ...(roundsCount != null ? { roundsCount } : {}),
+    ...(techniques.length > 0 ? { techniques } : {}),
+    ...(typeof m.courtType === 'string' && m.courtType ? { courtType: m.courtType } : {}),
+    ...(typeof m.partnerName === 'string' && m.partnerName.trim()
+      ? { partnerName: m.partnerName.trim() }
+      : {}),
+    ...(m.sparring === true ? { hadSparring: true } : {}),
   };
 }
 
 function buildDeterministicDefeatNarrative(
   params: GenerateBossDefeatNarrativeParams
 ): string {
-  const { boss, decisiveSessions, promoted } = params;
+  const { athleteName, boss, decisiveSessions, promoted } = params;
+  const hero = athleteName?.trim() || 'O desafiante';
   const sportsLabel = boss.drawnSportNames.join(' e ');
-  const condHighlights = (boss.completedConditions ?? [])
-    .slice(0, 2)
-    .map(
-      (c) =>
-        `${c.label} (${Math.round(c.currentValue * 10) / 10} ${c.unit})`
-    )
-    .join(' e ');
-
-  const sessionCount = decisiveSessions.length;
   const totalMinutes = decisiveSessions.reduce(
     (sum, s) => sum + Math.round((s.durationSeconds ?? 0) / 60),
     0
   );
+  const totalKg = decisiveSessions.reduce(
+    (sum, s) => sum + (typeof s.metrics?.totalVolumeKg === 'number' ? Math.round(s.metrics.totalVolumeKg) : 0),
+    0
+  );
 
-  const featClause = condHighlights
-    ? `cumprindo ${condHighlights}`
-    : sessionCount > 0
-      ? `em ${sessionCount} ${sessionCount === 1 ? 'sessão decisiva' : 'sessões decisivas'} (${totalMinutes} min acumulados) de ${sportsLabel}`
-      : `no desafio de ${sportsLabel}`;
+  const featDetail =
+    totalKg > 0 && totalMinutes > 0
+      ? `movimentando ${totalKg.toLocaleString('pt-BR')} kg ao longo de ${totalMinutes} minutos sem recuar um centímetro`
+      : totalMinutes > 0
+        ? `sustentando ${totalMinutes} minutos de pressão implacável em ${sportsLabel}`
+        : `impondo um ritmo impossível de acompanhar em ${sportsLabel}`;
 
-  const outcomeClause = promoted
-    ? `derrubando o guardião do Nv. ${boss.lockedLevel} e selando a ascensão para o Nv. ${boss.targetLevel} (${boss.targetTierTitle})`
-    : `zerando o HP do guardião do Nv. ${boss.lockedLevel} e abrindo o portão rumo ao Nv. ${boss.targetLevel} (${boss.targetTierTitle})`;
+  const ending = promoted
+    ? `Quando a poeira baixou, ${boss.bossName} já não tinha resposta — e ${hero} cruzou os portões rumo ao título de ${boss.targetTierTitle}.`
+    : `Quando a poeira baixou, ${boss.bossName} cedeu a passagem — deixando o portão de ${boss.targetTierTitle} escancarado à frente de ${hero}.`;
 
-  return `Em ${sportsLabel}, você superou ${boss.bossName} ${featClause}, ${outcomeClause}.`;
+  return `${boss.bossName} assumiu sua posição na provação de ${boss.sourceTierTitle}, impondo o peso do seu estilo em combate. ${hero} respondeu à altura ${featDetail}. ${ending}`;
 }
 
 /**
- * Gera via Gemini (com fallback determinístico seguro) uma narrativa épica e factual
- * descrevendo como o atleta derrotou o Guardião do nível, usando apenas os dados reais
- * das sessões decisivas e condições cumpridas.
+ * Gera via Gemini (com fallback determinístico seguro) uma crônica lendária, bem-escrita
+ * e cinematográfica narrando como o atleta derrotou o Guardião do nível — sem jargão seco
+ * de telemetria e integrando de forma orgânica os feitos reais das sessões decisivas.
  */
 export async function generateBossDefeatNarrative(
   params: GenerateBossDefeatNarrativeParams
 ): Promise<{ narrative: string; modelUsed: string }> {
-  const { boss, decisiveSessions, promoted, unlockedBankedXp, allowAI = true, aiClientOverride } =
-    params;
+  const {
+    athleteName,
+    boss,
+    decisiveSessions,
+    promoted,
+    allowAI = true,
+    aiClientOverride,
+  } = params;
 
   const fallbackNarrative = buildDeterministicDefeatNarrative(params);
   const aiClient = aiClientOverride !== undefined ? aiClientOverride : getSharedGeminiClient();
@@ -1176,28 +1207,40 @@ export async function generateBossDefeatNarrative(
 
   const universeLabel = RANK_UNIVERSE_LABELS[boss.universe] ?? boss.universe;
   const sessionPayloads = decisiveSessions.slice(0, 6).map(summarizeSessionForNarrative);
+  const heroFirstName = athleteName?.trim().split(/\s+/)[0] || null;
 
-  const prompt = `Você é o Cronista Épico de Telemetria Esportiva do PACELOG.
-Escreva uma crônica curta, marcante e cinematográfica (2 a 3 frases, máximo 420 caracteres) narrando COMO o atleta derrotou o Guardião de Patamar abaixo.
+  const prompt = `Você é um escritor talentoso de crônicas lendárias, com alma de narrador de anime clássico + cronista medieval bem-humorado e dramático (pense em uma mistura épica e espirituosa entre narrador de Cavaleiros do Zodíaco/Demon Slayer/Vikings e um bardo exageradamente reverente contando a lenda de um amigo).
 
-REGRAS INVIOLÁVEIS:
-- Use EXCLUSIVAMENTE os números, esportes e feitos presentes nos dados reais abaixo. NUNCA invente cargas, distâncias, tempos ou métricas ausentes.
-- Misture a atmosfera épica do universo "${universeLabel}" com os feitos reais das sessões decisivas (volume, distância, rounds, duração, RPE/sRPE ou metas cumpridas).
-- Fale em segunda pessoa ("você") em português do Brasil, tom vibrante e técnico (estilo Precision Telemetry), sem clichês genéricos e sem diagnósticos médicos.
+Escreva uma CRÔNICA DA VITÓRIA inesquecível, vívida e envolvente (1 parágrafo de 4 a 5 frases, entre 380 e 720 caracteres) narrando a cena de como ${heroFirstName ? heroFirstName : 'o atleta'} derrotou o Guardião abaixo.
 
-DADOS DO GUARDIÃO DERROTADO:
-- Guardião: ${boss.bossName} (${boss.bossTitle})
-- Transição de Nível: Nv. ${boss.lockedLevel} (${boss.sourceTierTitle}) → Nv. ${boss.targetLevel} (${boss.targetTierTitle})
-- Universo / Dificuldade: ${universeLabel} • ${boss.difficultyBadge}
-- Lore original: ${boss.lore || 'Guardião da passagem de patamar'}
-- Modalidades do desafio: ${boss.drawnSportNames.join(', ')}
-- Resultado imediato: ${promoted ? `Ascensão concluída para Nv. ${boss.targetLevel} (+${unlockedBankedXp} XP liberados)` : `Portão do Nv. ${boss.targetLevel} aberto (HP 0%)`}
-- Metas cumpridas pelo atleta: ${JSON.stringify(boss.completedConditions ?? [])}
-- Sessões decisivas que zeraram o HP do Guardião: ${JSON.stringify(sessionPayloads)}
+DIRETRIZES DE ESTILO (OBRIGATÓRIAS):
+1. CONTE UMA CENA DE VERDADE com começo, virada e desfecho memorável:
+   - Comece retratando a essência, a personalidade e o estilo de combate próprios de "${boss.bossName}" no universo "${universeLabel}" (respeitando fielmente quem esse personagem realmente é — seja disciplinado, resiliente, honrado, silencioso, vaidoso ou feroz — sem forçar arrogância nem "subestimar o desafiante" se isso não combinar com ele).
+   - Transforme o esporte real (${boss.drawnSportNames.join(', ')}) e os feitos concretos das sessões em uma batalha épica e divertida de imaginar — ex.: o Guardião usando sua técnica ou postura característica e sendo superado pelo ritmo, peso movido, tempo de batalha ou fundamentos reais do treino.
+   - Feche com uma frase de impacto selando a queda do Guardião e a passagem para "${boss.targetTierTitle}".
+2. ${heroFirstName ? `Narre em 3ª pessoa épica chamando o herói de "${heroFirstName}" (pode dar um toque lendário de cronista sem ficar cafona).` : 'Narre em 3ª pessoa épica ("o desafiante") ou 2ª pessoa envolvente.'}
+3. USE DADOS REAIS DE FORMA ORGÂNICA E NUNCA INVENTE NÚMEROS:
+   - Se houver carga (ex.: 6.290 kg), duração (ex.: 60 ou 85 minutos), distância, rounds, fundamentos praticados ou dupla, encaixe 1 ou 2 desses fatos naturalmente na narrativa (ex.: "mais de seis toneladas de ferro", "uma hora inteira de areia voando").
+   - Se algum dado não existir no JSON abaixo, NÃO invente.
+4. PALAVRAS E CLICHÊS ESTRITAMENTE PROIBIDOS (NUNCA escreva nada disso):
+   - PROIBIDO citar siglas/jargão de app: "sRPE", "AU", "Au", "RPE", "HP", "XP", "telemetria", "zerou o HP", "ascendeu seu patamar", "Nv.", "nível".
+   - PROIBIDO clichês robóticos: "desferiu o golpe definitivo", "pura intensidade", "pura precisão", "volume total de", "Sob o cosmo implacável de", "Você enfrentou a Provação de".
+5. Português do Brasil fluente, criativo, gostoso de ler em voz alta e digno de virar print para mandar pros amigos.
+
+FATOS DA BATALHA:
+- Herói: ${heroFirstName ?? 'O Desafiante'}
+- Guardião derrotado: ${boss.bossName} (${boss.bossTitle})
+- Universo do Guardião: ${universeLabel}
+- Lore do Guardião: ${boss.lore || 'Guardião da passagem de patamar'}
+- Patamar superado → Novo título: ${boss.sourceTierTitle} → ${boss.targetTierTitle}
+- Modalidade(s) da batalha: ${boss.drawnSportNames.join(', ')}
+- Desfecho: ${promoted ? `Guardião derrotado e título "${boss.targetTierTitle}" conquistado` : `Guardião derrotado e portão rumo a "${boss.targetTierTitle}" escancarado`}
+- Condições cumpridas: ${JSON.stringify(boss.completedConditions ?? [])}
+- Detalhes reais das sessões decisivas: ${JSON.stringify(sessionPayloads)}
 
 Retorne APENAS JSON válido no formato:
 {
-  "narrative": "Crônica de 2 a 3 frases descrevendo como você derrotou o Guardião usando os números reais."
+  "narrative": "Texto da crônica aqui"
 }`;
 
   try {
@@ -1205,8 +1248,8 @@ Retorne APENAS JSON válido no formato:
       primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
       fallbackModel: FALLBACK_GEMINI_MODEL,
       contents: prompt,
-      config: { responseMimeType: 'application/json', temperature: 0.65 },
-      timeoutMs: 10_000,
+      config: { responseMimeType: 'application/json', temperature: 0.92 },
+      timeoutMs: 12_000,
       traceLabel: `BossDefeatNarrative(lv${boss.lockedLevel}_to_${boss.targetLevel})`,
     });
 

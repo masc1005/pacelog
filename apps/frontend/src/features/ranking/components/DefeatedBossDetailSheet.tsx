@@ -3,6 +3,7 @@ import {
   Calendar,
   CheckCircle2,
   Loader2,
+  RefreshCw,
   ScrollText,
   Sparkles,
   Trophy,
@@ -130,13 +131,36 @@ export const DefeatedBossDetailSheet: React.FC<DefeatedBossDetailSheetProps> = (
                 <ScrollText className="h-3.5 w-3.5" />
                 Crônica da Vitória
               </span>
-              {boss.defeatNarrativeModelUsed &&
-                boss.defeatNarrativeModelUsed !== 'deterministic-fallback' && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#9B7BFF]/15 font-mono text-[9px] font-semibold uppercase text-[#C4B5FD]">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    IA
-                  </span>
+              <div className="flex items-center gap-1.5">
+                {boss.defeatNarrativeModelUsed &&
+                  boss.defeatNarrativeModelUsed !== 'deterministic-fallback' && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#9B7BFF]/15 font-mono text-[9px] font-semibold uppercase text-[#C4B5FD]">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      IA
+                    </span>
+                  )}
+                {onGenerateNarrative && (
+                  <button
+                    type="button"
+                    disabled={isGeneratingNarrative}
+                    onClick={() => void onGenerateNarrative(boss.id)}
+                    aria-label="Reescrever crônica da vitória com IA"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0E1520] hover:bg-[#1C2738] border border-[#9B7BFF]/25 font-mono text-[9px] font-semibold uppercase text-[#C4B5FD] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isGeneratingNarrative ? (
+                      <>
+                        <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                        <span>Reescrevendo…</span>
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-2.5 w-2.5" />
+                        <span>Reescrever</span>
+                      </>
+                    )}
+                  </button>
                 )}
+              </div>
             </div>
             <p className="font-sans text-xs sm:text-sm text-[#E2E8F0] leading-relaxed">
               {boss.defeatNarrative}
