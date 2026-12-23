@@ -4,9 +4,9 @@ import { Card } from '../../components/ui/Card';
 import {
   AlertTriangle,
   ScanLine,
-  Sparkles,
 } from 'lucide-react';
 import {
+  VelocityAiIcon,
   VelocityHeartIcon,
   VelocityProgressIcon,
   VelocityRunningIcon,
@@ -455,7 +455,7 @@ export const ProgressPage: React.FC = () => {
               onClick={() => setShowPhysiqueModal(true)}
               className="shrink-0 px-3.5 py-2 rounded-xl bg-[#9B7BFF]/15 hover:bg-[#9B7BFF]/25 text-[#9B7BFF] font-sans text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <VelocityAiIcon className="h-3.5 w-3.5" />
               <span>Avaliar</span>
             </button>
           </Card>

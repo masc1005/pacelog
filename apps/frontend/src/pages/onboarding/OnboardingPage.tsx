@@ -29,12 +29,12 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
   User,
   X,
 } from 'lucide-react';
 import {
   VELOCITY_SPORT_ICONS,
+  VelocityAiIcon,
   VelocityTargetIcon,
   type VelocityIconComponent,
 } from '../../components/brand/BrandIcons';
@@ -1128,7 +1128,7 @@ export const OnboardingPage: React.FC = () => {
                     size="lg"
                     isLoading={isSubmitting}
                     onClick={() => handleSubmitOnboarding(injuries)}
-                    rightIcon={<Sparkles className="h-4 w-4" />}
+                    rightIcon={<VelocityAiIcon className="h-4 w-4" variant="mono" />}
                     className="w-full justify-center"
                   >
                     {injuries.length > 0
@@ -1148,7 +1148,7 @@ export const OnboardingPage: React.FC = () => {
           <div className="flex flex-col gap-5">
             <div className="text-center sm:text-left">
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#C8FF47]/12 text-[#C8FF47] font-mono text-[10px] font-bold uppercase tracking-wider">
-                <Sparkles className="h-3 w-3" />
+                <VelocityAiIcon className="h-3.5 w-3.5" variant="mono" />
                 Build Forjada
                 {forgedConvergence
                   ? ` • Nv. ${forgedConvergence.level} / ${forgedConvergence.maxLevel}`
@@ -1206,7 +1206,7 @@ export const OnboardingPage: React.FC = () => {
                 variant="ai"
                 size="lg"
                 onClick={() => setIsScheduleModalOpen(true)}
-                leftIcon={<Sparkles className="h-4 w-4" />}
+                leftIcon={<VelocityAiIcon className="h-4 w-4" variant="mono" />}
                 className="w-full justify-center"
               >
                 Gerar Minha 1ª Agenda com IA

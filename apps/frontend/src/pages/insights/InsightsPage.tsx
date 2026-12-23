@@ -7,7 +7,8 @@ import {
   parseTelemetryInsightContent,
   type AIInsightDTO,
 } from '@pacelog/shared';
-import { Sparkles, ArrowRight, BrainCircuit, LineChart, Target } from 'lucide-react';
+import { ArrowRight, BrainCircuit, LineChart, Target } from 'lucide-react';
+import { VelocityAiIcon } from '../../components/brand/BrandIcons';
 import { Link } from 'react-router-dom';
 
 const RenderInsight: React.FC<{ content: string }> = ({ content }) => {
@@ -78,7 +79,7 @@ export const InsightsPage: React.FC = () => {
       case 'session_analysis': return <LineChart className="h-5 w-5 text-[#5CA9E6]" />;
       case 'daily_coach': return <BrainCircuit className="h-5 w-5 text-[#9B7BFF]" />;
       case 'milestone_celebration': return <Target className="h-5 w-5 text-[#C8FF47]" />;
-      default: return <Sparkles className="h-5 w-5 text-[#FF6B35]" />;
+      default: return <VelocityAiIcon className="h-5 w-5" />;
     }
   };
 
@@ -110,7 +111,7 @@ export const InsightsPage: React.FC = () => {
       <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
         <div>
           <h1 className="font-sans text-2xl font-bold text-[#F1F5F9] flex items-center gap-2">
-            <Sparkles className="h-6 w-6 text-[#9B7BFF]" />
+            <VelocityAiIcon className="h-6 w-6" />
             Inteligência
           </h1>
           <p className="font-mono text-xs text-[#94A3B8] mt-1 uppercase">

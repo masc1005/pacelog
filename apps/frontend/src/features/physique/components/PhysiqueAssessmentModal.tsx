@@ -10,12 +10,12 @@ import {
   Scale,
   ScanLine,
   ShieldCheck,
-  Sparkles,
   Target,
   Trash2,
   TrendingUp,
   UserCheck,
 } from 'lucide-react';
+import { VelocityAiIcon } from '../../../components/brand/BrandIcons';
 import type {
   BiologicalSex,
   BodybuildingPose,
@@ -508,7 +508,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
                 variant="tactile"
                 isLoading={isSubmitting}
                 disabled={selectedCount === 0 || !!compressingPose}
-                leftIcon={<Sparkles className="h-4 w-4" />}
+                leftIcon={<VelocityAiIcon className="h-4 w-4" variant="mono" />}
               >
                 {isSubmitting ? 'Calibrando & Analisando…' : `Avaliar ${selectedCount} Foto(s)`}
               </Button>

@@ -4,6 +4,7 @@ import { SPORT_KEYS } from '@pacelog/shared';
 import { PaceLogLogo, PaceLogMark } from './PaceLogBrand';
 import {
   VELOCITY_SPORT_ICONS,
+  VelocityAiIcon,
   VelocityCalendarIcon,
   VelocityChronoIcon,
   VelocityDeviceIcon,
@@ -95,5 +96,17 @@ describe('PaceLog Brand System V1.0 — vetores e iconografia Velocity Gradient'
     );
     expect(monoHtml).toContain('currentColor');
     expect(monoHtml).not.toContain('linearGradient');
+  });
+
+  it('renderiza VelocityAiIcon com gradiente violeta exclusivo de IA e variante mono', () => {
+    const aiHtml = renderToStaticMarkup(<VelocityAiIcon />);
+    expect(aiHtml).toContain('<svg');
+    expect(aiHtml).toContain('#E9D5FF');
+    expect(aiHtml).toContain('#9B7BFF');
+    expect(aiHtml).toContain('#6366F1');
+
+    const aiMonoHtml = renderToStaticMarkup(<VelocityAiIcon variant="mono" />);
+    expect(aiMonoHtml).toContain('currentColor');
+    expect(aiMonoHtml).not.toContain('linearGradient');
   });
 });

@@ -2,11 +2,11 @@ import React, { useId } from 'react';
 import { clsx } from 'clsx';
 import type { SportKey } from '@pacelog/shared';
 
-export type VelocityIconVariant = 'velocity' | 'mono';
+export type VelocityIconVariant = 'velocity' | 'mono' | 'ai';
 
 export interface VelocityIconProps extends React.SVGProps<SVGSVGElement> {
   className?: string;
-  /** 'velocity' usa o gradiente assinatura (#A6F61A -> #00DFFC -> #0088A8); 'mono' usa currentColor (ideal sobre botões #C8FF47 ou estados inativos) */
+  /** 'velocity' usa o gradiente assinatura (#A6F61A -> #00DFFC -> #0088A8); 'ai' usa o gradiente exclusivo IA (#E9D5FF -> #9B7BFF -> #6366F1); 'mono' usa currentColor */
   variant?: VelocityIconVariant;
 }
 
@@ -15,11 +15,13 @@ export type VelocityIconComponent = React.FC<VelocityIconProps>;
 function useVelocityPaint(prefix: string, variant: VelocityIconVariant = 'velocity') {
   const uid = useId().replace(/:/g, '');
   const id = `${prefix}-${uid}`;
+  const useGradient = variant === 'velocity' || variant === 'ai';
   return {
     id,
-    useGradient: variant === 'velocity',
-    stroke: variant === 'velocity' ? `url(#${id})` : 'currentColor',
-    fill: variant === 'velocity' ? `url(#${id})` : 'currentColor',
+    variant,
+    useGradient,
+    stroke: useGradient ? `url(#${id})` : 'currentColor',
+    fill: useGradient ? `url(#${id})` : 'currentColor',
   };
 }
 
@@ -29,6 +31,16 @@ const VelocityStrokeDefs: React.FC<{ id: string }> = ({ id }) => (
       <stop offset="0%" stopColor="#A6F61A" />
       <stop offset="55%" stopColor="#00DFFC" />
       <stop offset="100%" stopColor="#0088A8" />
+    </linearGradient>
+  </defs>
+);
+
+const AiStrokeDefs: React.FC<{ id: string }> = ({ id }) => (
+  <defs>
+    <linearGradient id={id} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stopColor="#E9D5FF" />
+      <stop offset="52%" stopColor="#9B7BFF" />
+      <stop offset="100%" stopColor="#6366F1" />
     </linearGradient>
   </defs>
 );
@@ -925,6 +937,51 @@ export const VelocityDeviceIcon: VelocityIconComponent = ({
         strokeWidth="1.65"
         strokeLinecap="round"
       />
+    </svg>
+  );
+};
+
+/** Inteligência Artificial: Sparkle Neural de Telemetria (exclusivo IA #9B7BFF) */
+export const VelocityAiIcon: VelocityIconComponent = ({
+  className = 'h-4 w-4',
+  variant = 'ai',
+  ...props
+}) => {
+  const paint = useVelocityPaint('vt-ai', variant);
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={clsx('shrink-0', className)}
+      aria-hidden="true"
+      {...props}
+    >
+      {paint.useGradient &&
+        (paint.variant === 'velocity' ? (
+          <VelocityStrokeDefs id={paint.id} />
+        ) : (
+          <AiStrokeDefs id={paint.id} />
+        ))}
+      {/* Estrela neural principal com contorno geométrico de telemetria */}
+      <path
+        d="M10.4 3.6C11.1 8.4 12.4 11.1 17.2 12C12.4 12.9 11.1 15.6 10.4 20.4C9.7 15.6 8.4 12.9 3.6 12C8.4 11.1 9.7 8.4 10.4 3.6Z"
+        stroke={paint.stroke}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Núcleo diamante interno (assinatura neural PaceLog) */}
+      <path d="M10.4 10.3L12.1 12L10.4 13.7L8.7 12L10.4 10.3Z" fill={paint.fill} />
+      {/* Centelha orbital superior direita */}
+      <path
+        d="M18.3 2.8C18.6 4.5 19.3 5.2 21 5.5C19.3 5.8 18.6 6.5 18.3 8.2C18 6.5 17.3 5.8 15.6 5.5C17.3 5.2 18 4.5 18.3 2.8Z"
+        stroke={paint.stroke}
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Micro-pulso orbital inferior direito */}
+      <circle cx="18.4" cy="17.8" r="1.25" fill={paint.fill} />
     </svg>
   );
 };

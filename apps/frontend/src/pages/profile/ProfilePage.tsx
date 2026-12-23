@@ -9,11 +9,11 @@ import {
   ChevronRight,
   Pencil,
   Check,
-  Sparkles,
   ArrowRight,
   X,
 } from 'lucide-react';
 import {
+  VelocityAiIcon,
   VelocityDeviceIcon,
   VelocityGearIcon,
   VelocityProfileIcon,
@@ -172,7 +172,7 @@ export const ProfilePage: React.FC = () => {
       to: '/progress/insights',
       label: 'Insights IA',
       description: 'Histórico de análises táticas e recomendações',
-      icon: Sparkles,
+      icon: VelocityAiIcon,
       iconColor: '#9B7BFF',
       iconBg: 'bg-[#9B7BFF]/15',
     },

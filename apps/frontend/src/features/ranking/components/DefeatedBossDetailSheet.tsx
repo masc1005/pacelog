@@ -5,10 +5,10 @@ import {
   Loader2,
   RefreshCw,
   ScrollText,
-  Sparkles,
   Trophy,
   Vault,
 } from 'lucide-react';
+import { VelocityAiIcon } from '../../../components/brand/BrandIcons';
 import type { DefeatedBossSummaryDTO } from '@pacelog/shared';
 import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
 
@@ -135,7 +135,7 @@ export const DefeatedBossDetailSheet: React.FC<DefeatedBossDetailSheetProps> = (
                 {boss.defeatNarrativeModelUsed &&
                   boss.defeatNarrativeModelUsed !== 'deterministic-fallback' && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#9B7BFF]/15 font-mono text-[9px] font-semibold uppercase text-[#C4B5FD]">
-                      <Sparkles className="h-2.5 w-2.5" />
+                      <VelocityAiIcon className="h-3 w-3" />
                       IA
                     </span>
                   )}
@@ -180,7 +180,7 @@ export const DefeatedBossDetailSheet: React.FC<DefeatedBossDetailSheetProps> = (
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4" />
+                <VelocityAiIcon className="h-4 w-4" />
                 <span>Gerar crônica da vitória com IA</span>
               </>
             )}
