@@ -9,6 +9,7 @@ import { clsx } from 'clsx';
 import { SessionCreatorSheet } from '../navigation/SessionCreatorSheet';
 import { BossVictoryHost } from '../../features/ranking/components/BossDefeatedModal';
 import { LevelUpHost } from '../../features/ranking/components/LevelUpHost';
+import { ReadinessAutoPromptHost } from '../readiness/ReadinessAutoPromptHost';
 
 const DESKTOP_NAV = [
   { to: '/', label: 'Início', icon: House, end: true },
@@ -111,6 +112,7 @@ export const MainLayout: React.FC = () => {
       <SessionCreatorSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)} />
       <BossVictoryHost />
       <LevelUpHost />
+      <ReadinessAutoPromptHost />
     </div>
   );
 };

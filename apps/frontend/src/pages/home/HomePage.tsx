@@ -124,10 +124,13 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4 font-sans text-[#F1F5F9] max-w-3xl mx-auto w-full">
-      {/* 1. Topo: Pílula compacta de Prontidão (score% • sono • peso) + micro-badge coral de dor ativa */}
+      {/* 1. Topo: Pílula compacta de Prontidão (score% • sono • peso) + micro-badge coral de dor/lesão ativa */}
       <DailyReadinessCard compact />
 
-      {/* 1.5. Modo Alerta do Guardião no topo apenas quando 100% do XP está bloqueado */}
+      {/* 2. Coach IA logo abaixo de Prontidão e Lesão, acima de todos os demais widgets */}
+      <AICoachWidget compact />
+
+      {/* 2.5. Modo Alerta do Guardião no topo apenas quando 100% do XP está bloqueado */}
       {ranking?.overall.isPromotionLocked && (
         <BossHomeStrip
           boss={ranking.activeBoss ?? null}
@@ -138,7 +141,7 @@ export const HomePage: React.FC = () => {
         />
       )}
 
-      {/* 2 & 3. Mini-Strip Interativo da Agenda Semanal + Card Hero "Treino de Hoje" */}
+      {/* 3. Card Unificado: Agenda da Semana + Dropdown animado do Treino de Hoje / Dia Selecionado */}
       <WeeklyScheduleCard recentSessions={sessions} compact />
 
       {/* 4. Linha de 3 Minicards Tonais: Carga Sem. | Ofensiva | Meta Principal */}
@@ -191,10 +194,7 @@ export const HomePage: React.FC = () => {
         />
       )}
 
-      {/* 5. Coach IA recolhido por padrão em 1 linha violeta clicável */}
-      <AICoachWidget compact />
-
-      {/* 6. Resumo discreto da última sessão no rodapé */}
+      {/* 5. Resumo discreto da última sessão no rodapé */}
       {lastSession && (
         <button
           type="button"
