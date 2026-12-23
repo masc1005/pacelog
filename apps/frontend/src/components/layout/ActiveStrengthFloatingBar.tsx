@@ -13,8 +13,13 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
 
-  // Não exibe se não houver sessão ativa ou se o usuário já estiver na tela de treino/revisão
-  if (!session || location.pathname.startsWith('/strength')) {
+  // Não exibe se não houver sessão ativa, se já estiver na tela de treino/revisão
+  // ou na aba Musculação de Sessões (que já exibe o banner dedicado "Sessão em andamento")
+  const isStrengthSessionsTab =
+    location.pathname === '/sessions' &&
+    new URLSearchParams(location.search).get('tab') === 'strength';
+
+  if (!session || location.pathname.startsWith('/strength') || isStrengthSessionsTab) {
     return null;
   }
 
@@ -38,43 +43,42 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
   return (
     <>
       <div
-        className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-8 md:w-96 z-40 bg-[#151E2C]/95 backdrop-blur-md border border-[#9B7BFF]/40 shadow-[0_8px_30px_rgba(168,85,247,0.25)] rounded-xl p-3 flex items-center justify-between transition-all animate-in slide-in-from-bottom-5"
+        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-4 md:left-auto md:right-8 md:w-96 z-[45] bg-[#0E1520]/95 backdrop-blur-md border border-[#C8FF47]/35 shadow-[0_10px_30px_rgba(0,0,0,0.55)] rounded-2xl p-3 flex items-center justify-between gap-2 transition-all animate-in slide-in-from-bottom-5"
         role="complementary"
         aria-label="Sessão de musculação em andamento"
       >
         <div
-          className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
+          className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0"
           onClick={() => navigate('/strength/active')}
         >
-          <div className="relative flex items-center justify-center w-10 h-10 rounded-lg bg-[#9B7BFF]/20 border border-[#9B7BFF]/40 text-[#9B7BFF] shrink-0">
-            <Dumbbell className="w-5 h-5 animate-pulse" />
+          <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-[#C8FF47]/15 border border-[#C8FF47]/35 text-[#C8FF47] shrink-0">
+            <Dumbbell className="w-4 h-4" />
             <span
-              className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${
-                isPaused ? 'bg-[#FFB800]' : 'bg-[#C8FF47]'
-              } ring-2 ring-[#151E2C] animate-ping`}
+              className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${
+                isPaused ? 'bg-[#F59E0B]' : 'bg-[#C8FF47]'
+              } ring-2 ring-[#0E1520] animate-ping`}
             />
           </div>
 
           <div className="flex flex-col min-w-0">
-            <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-[#9B7BFF]">
+            <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-[#C8FF47] truncate">
               {isPaused ? 'Treino Pausado' : 'Treino em Andamento'}
             </span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono tabular-nums text-sm font-bold text-[#F1F5F9]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-mono tabular-nums text-sm font-bold text-[#F1F5F9] shrink-0">
                 {formatDuration(elapsedSeconds)}
               </span>
               <span className="font-mono text-[10px] text-[#94A3B8] truncate">
-                · {session.exercises.length}{' '}
-                {session.exercises.length === 1 ? 'exercício' : 'exercícios'}
+                · {session.exercises.length} exerc.
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 ml-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            className="flex items-center justify-center w-8 h-8 rounded-full text-[#94A3B8] hover:text-[#FF6B35] hover:bg-[#FF6B35]/10 transition-colors"
+            className="flex items-center justify-center w-8 h-8 rounded-full text-[#94A3B8] hover:text-[#FF6B4A] hover:bg-[#FF6B4A]/10 transition-colors cursor-pointer"
             onClick={(e) => {
               e.stopPropagation();
               setShowDiscardModal(true);
@@ -87,7 +91,7 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
 
           <button
             type="button"
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#9B7BFF] hover:bg-[#9333ea] text-white font-mono text-xs uppercase font-bold tracking-wider rounded-lg transition-all shadow-md active:scale-95"
+            className="flex items-center gap-1 px-3 py-1.5 bg-[#C8FF47] hover:bg-[#d4ff6b] text-[#070B11] font-sans text-xs font-bold rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
             onClick={() => navigate('/strength/active')}
           >
             <span>Retomar</span>

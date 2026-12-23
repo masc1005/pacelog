@@ -22,6 +22,7 @@ import {
 } from '../../src/modules/ranking/boss-gate.generator.js';
 import {
   BossGateService,
+  buildRecentBossSportsCooldownHistory,
   evaluateBossConditionsAgainstSessions,
   normalizeDefeatedSummary,
   resolveRerollEligibility,
@@ -59,6 +60,60 @@ describe('Boss Gate Guardians v2 — 2 Chaves, 100% IA, Retry Corretivo e Dano n
 
     expect(counts.boxing ?? 0).toBeGreaterThan(counts.strength ?? 0);
     expect(counts.crossfit_custom ?? 0).toBeGreaterThan(counts.strength ?? 0);
+    expect(counts.strength ?? 0).toBe(0);
+  });
+
+  it('aplica cooldown de 2 bosses: não repete a modalidade do último nem do penúltimo boss quando há 3+ modalidades ativas', () => {
+    const userSports: ActiveSportCandidate[] = [
+      { sportKey: 'strength', displayName: 'Musculação', isActive: true },
+      { sportKey: 'futevolei', displayName: 'Futevôlei', isActive: true },
+      { sportKey: 'running', displayName: 'Corrida', isActive: true },
+      { sportKey: 'boxing', displayName: 'Boxe', isActive: true },
+    ];
+
+    // Penúltimo boss = musculação, último boss = futevôlei -> próximo só pode ser corrida ou boxe
+    const recentHistory = buildRecentBossSportsCooldownHistory({
+      defeatedBosses: [
+        { drawnSports: ['futevolei'] },
+        { drawnSports: ['strength'] },
+        { drawnSports: ['boxing'] },
+      ],
+    });
+    expect(recentHistory).toEqual([['futevolei'], ['strength']]);
+
+    for (let i = 0; i < 40; i++) {
+      const { drawn } = drawActiveSportsForBoss({
+        userSports,
+        recentBossSportsHistory: recentHistory,
+        count: 1,
+        rng: () => i / 40,
+      });
+      expect(drawn).toHaveLength(1);
+      expect(['running', 'boxing']).toContain(drawn[0].sportKey);
+      expect(['strength', 'futevolei']).not.toContain(drawn[0].sportKey);
+    }
+
+    // Fallback elegante quando o usuário possui apenas 2 modalidades ativas: alterna evitando o último boss
+    const twoSports: ActiveSportCandidate[] = [
+      { sportKey: 'strength', displayName: 'Musculação', isActive: true },
+      { sportKey: 'futevolei', displayName: 'Futevôlei', isActive: true },
+    ];
+    for (let i = 0; i < 10; i++) {
+      const { drawn } = drawActiveSportsForBoss({
+        userSports: twoSports,
+        recentBossSportsHistory: [['futevolei'], ['strength']],
+        count: 1,
+        rng: () => i / 10,
+      });
+      expect(drawn[0].sportKey).toBe('strength');
+    }
+
+    // Reroll inclui o boss atual + último derrotado no histórico de cooldown
+    const rerollHistory = buildRecentBossSportsCooldownHistory({
+      defeatedBosses: [{ drawnSports: ['futevolei'] }, { drawnSports: ['boxing'] }],
+      extraMostRecentSports: ['strength'],
+    });
+    expect(rerollHistory).toEqual([['strength'], ['futevolei']]);
   });
 
   it('filtra modalidades conflitantes com lesão grave (>= 7/10) e gera nota tática para lesão moderada (3–6/10)', () => {

@@ -61,7 +61,7 @@ export const GoalDetailsPage: React.FC = () => {
       }
     } catch {
       addToast('Meta não encontrada.', 'error');
-      navigate('/goals');
+      navigate('/progress?tab=goals');
     } finally {
       setIsLoading(false);
     }
@@ -140,7 +140,7 @@ export const GoalDetailsPage: React.FC = () => {
       {/* Header com Navegação e Status */}
       <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
         <Link
-          to="/goals"
+          to="/progress?tab=goals"
           className="flex items-center gap-2 font-mono text-xs text-[#94A3B8] hover:text-[#F1F5F9] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -465,7 +465,7 @@ export const GoalDetailsPage: React.FC = () => {
         <DeleteGoalModal
           goal={goal}
           onClose={() => setShowDeleteModal(false)}
-          onSuccess={() => navigate('/goals')}
+          onSuccess={() => navigate('/progress?tab=goals')}
         />
       )}
     </div>

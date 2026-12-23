@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { MainLayout } from './components/layout/MainLayout';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { PublicOnlyRoute } from './components/auth/PublicOnlyRoute';
@@ -53,9 +53,6 @@ const EditSessionPage = React.lazy(() =>
   import('./pages/sessions/EditSessionPage').then((m) => ({
     default: m.EditSessionPage,
   }))
-);
-const GoalsPage = React.lazy(() =>
-  import('./pages/goals/GoalsPage').then((m) => ({ default: m.GoalsPage }))
 );
 const CreateGoalPage = React.lazy(() =>
   import('./pages/goals/CreateGoalPage').then((m) => ({
@@ -174,7 +171,7 @@ export const AppRoutes: React.FC = () => {
         />
 
         {/* Redirects de rotas antigas para novas */}
-        <Route path="/goals" element={<Navigate to="/progress/goals" replace />} />
+        <Route path="/goals" element={<Navigate to="/progress?tab=goals" replace />} />
         <Route
           path="/goals/new"
           element={<Navigate to="/progress/goals/new" replace />}
@@ -209,7 +206,10 @@ export const AppRoutes: React.FC = () => {
             path="progress/sports/:sportKey"
             element={<EvolutionBySportPage />}
           />
-          <Route path="progress/goals" element={<GoalsPage />} />
+          <Route
+            path="progress/goals"
+            element={<Navigate to="/progress?tab=goals" replace />}
+          />
           <Route path="progress/goals/new" element={<CreateGoalPage />} />
           <Route path="progress/goals/:id" element={<GoalDetailsPage />} />
           <Route path="progress/insights" element={<InsightsPage />} />
@@ -243,7 +243,10 @@ export const AppRoutes: React.FC = () => {
  * Redirect dinâmico para /goals/:id → /progress/goals/:id
  */
 function GoalDetailsRedirect() {
-  const id = window.location.pathname.split('/goals/')[1];
+  const { id } = useParams<{ id: string }>();
+  if (!id) {
+    return <Navigate to="/progress?tab=goals" replace />;
+  }
   return <Navigate to={`/progress/goals/${id}`} replace />;
 }
 

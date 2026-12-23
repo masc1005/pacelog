@@ -66,19 +66,29 @@ export interface CalibratedConditionOption {
  * 1. Sorteio Aleatório Estrito nas Atividades Ativas com:
  *    - Exclusão de esportes inativos
  *    - Filtro pré-sorteio contra lesões graves (severidade >= 7/10)
- *    - Peso reduzido (0.18x) para modalidades sorteadas no último Boss (anti-repetição)
+ *    - Cooldown rígido de 2 bosses (rotatividade): uma modalidade sorteada não pode
+ *      voltar nem no próximo boss nem no próximo do próximo quando houver 3+ modalidades elegíveis;
+ *      com 2 modalidades elegíveis, evita repetir a imediatamente anterior (alternância limpa).
  */
 export function drawActiveSportsForBoss(params: {
   userSports: readonly ActiveSportCandidate[];
   injuries?: readonly BossInjuryContextItem[];
   lastDrawnSports?: readonly string[];
+  recentBossSportsHistory?: readonly (readonly string[])[];
   count: number;
   rng?: () => number;
 }): {
   drawn: ActiveSportCandidate[];
   hadSevereFallback: boolean;
 } {
-  const { userSports, injuries = [], lastDrawnSports = [], count, rng = Math.random } = params;
+  const {
+    userSports,
+    injuries = [],
+    lastDrawnSports = [],
+    recentBossSportsHistory,
+    count,
+    rng = Math.random,
+  } = params;
   const activeOnly = userSports.filter((s) => s.isActive);
 
   if (activeOnly.length === 0) {
@@ -101,30 +111,42 @@ export function drawActiveSportsForBoss(params: {
   const pool = [...(safeCandidates.length > 0 ? safeCandidates : activeOnly)];
 
   const targetCount = Math.max(1, Math.min(count, pool.length));
-  const lastSet = new Set(lastDrawnSports);
+  const normalizedHistory: readonly (readonly string[])[] =
+    recentBossSportsHistory && recentBossSportsHistory.length > 0
+      ? recentBossSportsHistory
+      : lastDrawnSports.length > 0
+        ? [lastDrawnSports]
+        : [];
+
+  const lastBossSet = new Set(normalizedHistory[0] ?? []);
+  const penultimateBossSet = new Set(normalizedHistory[1] ?? []);
+  const lastTwoBossesSet = new Set([...lastBossSet, ...penultimateBossSet]);
   const selected: ActiveSportCandidate[] = [];
 
   while (selected.length < targetCount && pool.length > 0) {
-    const weights = pool.map((item) => {
-      // Se há alternativas inéditas disponíveis, reduz fortemente o peso da última modalidade sorteada
-      const hasFreshAlternative = pool.some((p) => !lastSet.has(p.sportKey));
-      return hasFreshAlternative && lastSet.has(item.sportKey) ? 0.15 : 1.0;
-    });
+    // 1. Prioridade máxima: modalidades fora dos últimos 2 bosses (cooldown de 2 níveis)
+    const outsideLastTwo = pool.filter((item) => !lastTwoBossesSet.has(item.sportKey));
+    // 2. Fallback suave (ex.: usuário com apenas 2 esportes ativos): fora pelo menos do último boss
+    const outsideLastOne = pool.filter((item) => !lastBossSet.has(item.sportKey));
 
-    const totalWeight = weights.reduce((acc, w) => acc + w, 0);
-    let pick = rng() * totalWeight;
-    let chosenIdx = 0;
+    const eligibleTier =
+      outsideLastTwo.length > 0
+        ? outsideLastTwo
+        : outsideLastOne.length > 0
+          ? outsideLastOne
+          : pool;
 
-    for (let i = 0; i < pool.length; i++) {
-      pick -= weights[i];
-      if (pick <= 0) {
-        chosenIdx = i;
-        break;
-      }
+    const pickedIdx = Math.min(
+      eligibleTier.length - 1,
+      Math.max(0, Math.floor(rng() * eligibleTier.length))
+    );
+    const chosen = eligibleTier[pickedIdx];
+    selected.push(chosen);
+
+    const poolIdx = pool.findIndex((p) => p.sportKey === chosen.sportKey);
+    if (poolIdx !== -1) {
+      pool.splice(poolIdx, 1);
     }
-
-    selected.push(pool[chosenIdx]);
-    pool.splice(chosenIdx, 1);
   }
 
   return { drawn: selected, hadSevereFallback };
@@ -800,6 +822,7 @@ export async function generateBossGateChallenge(params: {
   sessions: readonly BossCalibrationSessionItem[];
   injuries?: readonly BossInjuryContextItem[];
   lastDrawnSports?: readonly string[];
+  recentBossSportsHistory?: readonly (readonly string[])[];
   rankingContext?: BossRankingContextInput;
   rng?: () => number;
   aiClientOverride?: GoogleGenAI | null;
@@ -813,6 +836,7 @@ export async function generateBossGateChallenge(params: {
     sessions,
     injuries = [],
     lastDrawnSports = [],
+    recentBossSportsHistory,
     rankingContext,
     rng = Math.random,
     aiClientOverride,
@@ -824,6 +848,7 @@ export async function generateBossGateChallenge(params: {
     userSports,
     injuries,
     lastDrawnSports,
+    recentBossSportsHistory,
     count: profile.sportsToDrawCount,
     rng,
   });

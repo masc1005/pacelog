@@ -51,7 +51,7 @@ export const EmptyGoals: React.FC<EmptyGoalsProps> = ({ variant, onResetFilters 
       <Button
         variant="tactile"
         size="sm"
-        onClick={() => navigate('/goals/new')}
+        onClick={() => navigate('/progress/goals/new')}
         leftIcon={<Plus className="w-4 h-4" />}
         className="mt-1 font-mono text-xs uppercase tracking-wider"
       >
