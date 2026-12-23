@@ -162,6 +162,9 @@ export const EditSessionPage: React.FC = () => {
   };
 
   const handleSubmit = async () => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     setIsSubmitting(true);
     try {
       const built = buildSessionMetrics({
@@ -1148,6 +1151,7 @@ export const EditSessionPage: React.FC = () => {
               rpe={rpe}
               onChangeRpe={setRpe}
               durationMinutes={durationMinutes}
+              sportSlug={sportKey}
               notes={notes}
               onChangeNotes={setNotes}
             />

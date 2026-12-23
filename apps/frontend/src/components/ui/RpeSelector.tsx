@@ -1,29 +1,36 @@
 import React from 'react';
+import {
+  SESSION_RPE_GLOBAL_SCALE,
+  SESSION_RPE_LEVELS,
+  getSessionRpeDescriptor,
+  type SessionRpeTone,
+} from '@pacelog/shared';
 
-export const RPE_LABELS: Record<number, string> = {
-  1: '1 · Muito Leve / Recuperação',
-  2: '2 · Leve / Fácil',
-  3: '3 · Moderado / Confortável',
-  4: '4 · Relativamente Difícil',
-  5: '5 · Difícil / Ritmo Firme',
-  6: '6 · Intenso',
-  7: '7 · Muito Difícil (2-3 reps na reserva)',
-  8: '8 · Pesado (1-2 reps na reserva)',
-  9: '9 · Extremo (Limite da falha)',
-  10: '10 · Exaustão Máxima / Falha Total',
+const RPE_TONE_HEX: Record<SessionRpeTone, string> = {
+  emerald: '#34D399',
+  sky: '#38BDF8',
+  amber: '#F59E0B',
+  coral: '#FF6B4A',
 };
 
-export function getRpeColor(val: number): string {
-  if (val <= 4) return '#39FF14';
-  if (val <= 6) return '#FFB800';
-  if (val <= 8) return '#FF6B35';
-  return '#FF6B4A';
+export function getRpeToneColor(tone: SessionRpeTone): string {
+  return RPE_TONE_HEX[tone];
 }
+
+export function getRpeColor(val: number): string {
+  const { tone } = getSessionRpeDescriptor(val);
+  return RPE_TONE_HEX[tone];
+}
+
+export const RPE_LABELS: Record<number, string> = Object.fromEntries(
+  SESSION_RPE_LEVELS.map((lvl) => [lvl, `${lvl} • ${SESSION_RPE_GLOBAL_SCALE[lvl].label}`])
+);
 
 interface RpeSelectorProps {
   rpe: number;
   onChangeRpe: (rpe: number) => void;
   durationMinutes: number;
+  sportSlug?: string | null;
   notes: string;
   onChangeNotes: (notes: string) => void;
   notesPlaceholder?: string;
@@ -33,73 +40,79 @@ export const RpeSelector: React.FC<RpeSelectorProps> = ({
   rpe,
   onChangeRpe,
   durationMinutes,
+  sportSlug,
   notes,
   onChangeNotes,
-  notesPlaceholder = 'Como sentiu o treino? Sensações, dor articular, ajustes ou observações táticas...',
+  notesPlaceholder = 'Como sentiu o treino? Ritmo, sensações, ajustes técnicos ou observações da sessão...',
 }) => {
-  const estimatedSrpe = rpe * Math.max(1, durationMinutes);
-  const currentColor = getRpeColor(rpe);
+  const descriptor = getSessionRpeDescriptor(rpe, sportSlug);
+  const effectiveDurationMinutes = Math.max(1, Math.round(durationMinutes || 0));
+  const estimatedSrpe = Math.round(descriptor.level * effectiveDurationMinutes);
+  const currentColor = getRpeToneColor(descriptor.tone);
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Percepção Subjetiva de Esforço (RPE) */}
+      {/* Percepção Subjetiva de Esforço (CR-10) */}
       <div className="flex flex-col gap-3.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <label className="font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
             Esforço Percebido (RPE)
           </label>
           <span
-            className="font-sans text-2xl font-bold transition-colors"
+            className="font-mono tabular-nums text-2xl font-bold transition-colors"
             style={{ color: currentColor }}
           >
-            {rpe} / 10
+            {descriptor.level} / 10
           </span>
         </div>
 
-        {/* Rótulo descritivo da Escala Borg */}
+        {/* Box tonal de destaque com rótulo global + descrição específica da modalidade */}
         <div
-          className="p-3 rounded-lg border font-mono text-xs font-semibold text-center transition-all"
+          data-testid="rpe-descriptor-box"
+          className="px-4 py-3.5 rounded-xl bg-[#151E2C] border flex flex-col gap-1 transition-colors"
           style={{
-            backgroundColor: `${currentColor}15`,
-            borderColor: `${currentColor}40`,
-            color: currentColor,
+            borderColor: `${currentColor}55`,
           }}
         >
-          {RPE_LABELS[rpe] || `${rpe} / 10`}
+          <span
+            className="font-mono tabular-nums text-xs sm:text-sm font-bold tracking-tight"
+            style={{ color: currentColor }}
+          >
+            {descriptor.level} • {descriptor.label}
+          </span>
+          <p className="font-sans text-xs sm:text-sm text-[#E2E8F0] leading-snug">
+            {descriptor.description}
+          </p>
         </div>
 
-        {/* Slider interativo */}
-        <input
-          type="range"
-          min="1"
-          max="10"
-          step="1"
-          value={rpe}
-          onChange={(e) => onChangeRpe(Number(e.target.value))}
-          className="w-full h-2.5 bg-[#0E1520] rounded-lg cursor-pointer transition-all"
-          style={{ accentColor: currentColor }}
-        />
-
-        {/* Botões numéricos rápidos 1-10 */}
-        <div className="grid grid-cols-10 gap-1.5 mt-1">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
-            const isSelected = rpe === num;
-            const btnColor = getRpeColor(num);
+        {/* Grade tátil 5×2 (1–5 e 6–10) com alvo mínimo de 44px */}
+        <div
+          role="radiogroup"
+          aria-label="Selecionar esforço percebido de 1 a 10"
+          className="grid grid-cols-5 gap-2"
+        >
+          {SESSION_RPE_LEVELS.map((num) => {
+            const isSelected = descriptor.level === num;
+            const numDescriptor = getSessionRpeDescriptor(num, sportSlug);
+            const btnColor = getRpeToneColor(numDescriptor.tone);
             return (
               <button
                 key={num}
                 type="button"
+                role="radio"
+                aria-checked={isSelected}
+                aria-label={`RPE ${num} — ${numDescriptor.label}: ${numDescriptor.description}`}
                 onClick={() => onChangeRpe(num)}
-                className={`py-2 rounded-[4px] text-xs font-mono font-bold transition-all ${
+                className={`h-11 rounded-xl text-sm font-mono tabular-nums font-bold transition-all active:scale-95 touch-manipulation cursor-pointer ${
                   isSelected
-                    ? 'text-[#0E1520] font-black shadow-lg scale-105'
-                    : 'bg-[#0E1520] text-[#94A3B8] border border-white/[0.06] hover:text-[#F1F5F9] hover:border-[#454839]'
+                    ? 'text-[#070B11] font-black'
+                    : 'bg-[#0E1520] text-[#94A3B8] border border-white/[0.06] hover:text-[#F1F5F9] hover:border-white/[0.14]'
                 }`}
                 style={
                   isSelected
                     ? {
                         backgroundColor: btnColor,
-                        boxShadow: `0 0 14px ${btnColor}60`,
+                        boxShadow: `0 0 14px ${btnColor}45`,
                       }
                     : undefined
                 }
@@ -110,17 +123,17 @@ export const RpeSelector: React.FC<RpeSelectorProps> = ({
           })}
         </div>
 
-        {/* Card de Carga Sessional Calculada (Foster TRIMP) */}
-        <div className="p-3.5 bg-[#0E1520] border border-white/[0.06] rounded-lg flex items-center justify-between mt-1">
-          <div className="flex flex-col">
-            <span className="font-mono text-[10px] text-[#CBD5E1] uppercase">
-              Carga Sessional Prevista
+        {/* Card de Carga Interna Prevista (sRPE em AU) */}
+        <div className="p-3.5 bg-[#0E1520] border border-white/[0.06] rounded-xl flex items-center justify-between gap-3 mt-1">
+          <div className="flex flex-col min-w-0">
+            <span className="font-mono text-[10px] text-[#CBD5E1] uppercase tracking-wider font-semibold">
+              CARGA INTERNA PREVISTA
             </span>
-            <span className="font-mono text-[9px] text-[#94A3B8]">
-              Foster TRIMP ({durationMinutes} min × RPE {rpe})
+            <span className="font-mono tabular-nums text-[11px] text-[#94A3B8] mt-0.5">
+              sRPE ({effectiveDurationMinutes} min × RPE {descriptor.level})
             </span>
           </div>
-          <span className="font-mono text-base font-bold text-[#C8FF47]">
+          <span className="font-mono tabular-nums text-base sm:text-lg font-bold text-[#C8FF47] shrink-0">
             {estimatedSrpe} AU
           </span>
         </div>
@@ -132,7 +145,7 @@ export const RpeSelector: React.FC<RpeSelectorProps> = ({
           Notas do Treino (Opcional)
         </label>
         <textarea
-          className="w-full input-precision min-h-[85px] p-3 text-xs rounded-lg border border-white/[0.06] bg-[#0E1520] text-[#F1F5F9] placeholder-[#94A3B8] focus:border-[#C8FF47] outline-none resize-y"
+          className="w-full input-precision min-h-[85px] p-3 text-xs rounded-xl border border-white/[0.06] bg-[#0E1520] text-[#F1F5F9] placeholder-[#94A3B8] focus:border-[#C8FF47] outline-none resize-y"
           placeholder={notesPlaceholder}
           value={notes}
           onChange={(e) => onChangeNotes(e.target.value)}

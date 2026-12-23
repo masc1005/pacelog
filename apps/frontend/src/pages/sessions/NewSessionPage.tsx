@@ -15,6 +15,8 @@ import {
   calculateFitDanceIntensityIndex,
   buildSessionMetrics,
   getDefaultSessionMetrics,
+  getSessionRpeDescriptor,
+  SESSION_RPE_LEVELS,
   type SportKey,
   type SessionDTO,
   type FitDanceClassFormat,
@@ -26,7 +28,7 @@ import { GearPicker } from '../../components/gear/GearPicker';
 import { TechniqueSelector } from '../../components/sessions/TechniqueSelector';
 import { RunningSplitsEditor } from '../../components/sessions/RunningSplitsEditor';
 import { toLocalInputDateTime } from '../../lib/utils';
-import { RpeSelector } from '../../components/ui/RpeSelector';
+import { RpeSelector, getRpeColor } from '../../components/ui/RpeSelector';
 import { useSyncQueue } from '../../pwa/hooks/useSyncQueue';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -142,6 +144,9 @@ export const NewSessionPage: React.FC = () => {
   };
 
   const handleSubmit = async () => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     if (!sportKey) return;
     setIsSubmitting(true);
     try {
@@ -935,30 +940,44 @@ export const NewSessionPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-2 p-3 rounded bg-[#0E1520] border border-white/[0.06]">
-                    <div className="flex items-center justify-between">
+                  <div className="flex flex-col gap-2.5 p-3 rounded-xl bg-[#0E1520] border border-white/[0.06]">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8]">
                         Esforço (RPE)
                       </span>
-                      <span className="font-mono text-xs font-bold text-[#C8FF47]">
+                      <span className="font-mono tabular-nums text-xs font-bold text-[#C8FF47]">
                         RPE {rpe}/10 • {Math.round(durationMinutes * rpe)} AU
                       </span>
                     </div>
-                    <div className="grid grid-cols-5 gap-1">
-                      {[4, 5, 6, 7, 8, 9, 10, 1, 2, 3].sort((a, b) => a - b).map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() => setRpe(lvl)}
-                          className={`py-1.5 rounded font-mono text-xs font-bold transition-colors cursor-pointer ${
-                            rpe === lvl
-                              ? 'bg-[#C8FF47] text-[#070B11]'
-                              : 'bg-[#151E2C] text-[#94A3B8] hover:text-[#F1F5F9]'
-                          }`}
-                        >
-                          {lvl}
-                        </button>
-                      ))}
+                    <p className="font-sans text-xs text-[#CBD5E1] leading-snug">
+                      <span
+                        className="font-mono font-bold mr-1.5"
+                        style={{ color: getRpeColor(rpe) }}
+                      >
+                        {getSessionRpeDescriptor(rpe, 'fitdance').label}
+                      </span>
+                      — {getSessionRpeDescriptor(rpe, 'fitdance').description}
+                    </p>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {SESSION_RPE_LEVELS.map((lvl) => {
+                        const isSelected = rpe === lvl;
+                        const btnColor = getRpeColor(lvl);
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() => setRpe(lvl)}
+                            className={`h-11 rounded-lg font-mono tabular-nums text-xs font-bold transition-all active:scale-95 touch-manipulation cursor-pointer ${
+                              isSelected
+                                ? 'text-[#070B11] font-black'
+                                : 'bg-[#151E2C] text-[#94A3B8] hover:text-[#F1F5F9]'
+                            }`}
+                            style={isSelected ? { backgroundColor: btnColor } : undefined}
+                          >
+                            {lvl}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -1226,6 +1245,7 @@ export const NewSessionPage: React.FC = () => {
               rpe={rpe}
               onChangeRpe={setRpe}
               durationMinutes={durationMinutes}
+              sportSlug={sportKey}
               notes={notes}
               onChangeNotes={setNotes}
             />
