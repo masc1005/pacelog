@@ -6,12 +6,14 @@ import {
   STRENGTH_SESSION_STATUSES,
   EXERCISE_ENTRY_ROLES,
   STIMULUS_GOALS,
+  STRENGTH_RPE_SOURCES,
   type StrengthSessionStatus,
   type SetStatus,
   type StrengthSetType,
   type LoadUnit,
   type ExerciseEntryRole,
   type StimulusGoal,
+  type StrengthRpeSource,
 } from '@pacelog/shared';
 
 export interface IStrengthSetDocument {
@@ -118,6 +120,8 @@ export interface IActiveStrengthSessionDocument extends Document {
   primaryMuscleGroups?: string[];
   estimatedOneRepMax?: number;
   rpe?: number;
+  rpeSource?: StrengthRpeSource;
+  sRPE?: number | null;
 
   createdAt: Date;
   updatedAt: Date;
@@ -160,6 +164,8 @@ const activeStrengthSessionSchema = new Schema<IActiveStrengthSessionDocument>(
     primaryMuscleGroups: { type: [String], default: undefined },
     estimatedOneRepMax: { type: Number },
     rpe: { type: Number, min: 1, max: 10 },
+    rpeSource: { type: String, enum: STRENGTH_RPE_SOURCES },
+    sRPE: { type: Number, min: 0, default: null },
   },
   {
     timestamps: true,

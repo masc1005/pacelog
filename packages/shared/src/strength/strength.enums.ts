@@ -30,3 +30,6 @@ export type ExerciseEntryRole = (typeof EXERCISE_ENTRY_ROLES)[number];
 
 export const STIMULUS_GOALS = ['weak_point', 'frequency', 'pump_finisher', 'rehab'] as const;
 export type StimulusGoal = (typeof STIMULUS_GOALS)[number];
+
+export const STRENGTH_RPE_SOURCES = ['valid_sets_avg', 'manual_fallback', 'none'] as const;
+export type StrengthRpeSource = (typeof STRENGTH_RPE_SOURCES)[number];

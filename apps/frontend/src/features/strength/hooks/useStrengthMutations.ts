@@ -273,7 +273,7 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
       loadUnit: input.loadUnit ?? 'kg',
       restSeconds: input.restSeconds,
       rir: input.rir,
-      rpe: input.rpe,
+      rpe: input.rpe ?? undefined,
     };
 
     applyUpdate((prev) => (prev ? addSetLocally(prev, input.exerciseId, optimisticSet) : prev));
@@ -323,7 +323,7 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
             status: 'completed',
             reps: input.reps,
             load: input.load,
-            rpe: input.rpe,
+            rpe: input.rpe ?? undefined,
             rir: input.rir,
             completedAt: new Date().toISOString(),
           })
@@ -350,8 +350,13 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
     if (!sessionId) return;
     const snapshot = latestOptimisticSession ?? deps.getCurrentSession();
 
+    const optimisticPatch: Partial<StrengthSet> = {
+      ...(input as Partial<StrengthSet>),
+      ...(input.rpe === null ? { rpe: undefined } : {}),
+    };
+
     applyUpdate((prev) =>
-      prev ? patchSetLocally(prev, exerciseId, setId, input as Partial<StrengthSet>) : prev
+      prev ? patchSetLocally(prev, exerciseId, setId, optimisticPatch) : prev
     );
 
     await enqueueMutation(

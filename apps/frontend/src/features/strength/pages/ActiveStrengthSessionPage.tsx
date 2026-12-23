@@ -14,19 +14,22 @@ import { ExerciseEntryCard } from '../components/ExerciseEntryCard';
 import { ExerciseSearch } from '../components/ExerciseSearch';
 import { RestTimer } from '../components/RestTimer';
 import { AIWorkoutBuilderCard } from '../components/AIWorkoutBuilderCard';
+import { SetRpePickerSheet } from '../components/SetRpePickerSheet';
+import { SessionRpeCard } from '../components/SessionRpeCard';
 import { strengthApi } from '../../../services/strength.api';
-import { RpeSelector } from '../../../components/ui/RpeSelector';
 import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
 import { useAuth } from '../../../contexts/AuthContext';
 import { toLocalInputDateTime } from '../../../lib/utils';
 import { Clock, Zap } from 'lucide-react';
 import { detectForgottenTimer } from '../utils/strengthOptimistic.utils';
-import type {
-  Exercise,
-  ExerciseEntryRole,
-  StrengthSet,
-  StrengthSetType,
-  GeneratedStrengthWorkoutDTO,
+import {
+  computeStrengthSessionRpeMetrics,
+  formatRpePtBr,
+  type Exercise,
+  type ExerciseEntryRole,
+  type StrengthSet,
+  type StrengthSetType,
+  type GeneratedStrengthWorkoutDTO,
 } from '@pacelog/shared';
 
 export const ActiveStrengthSessionPage: React.FC = () => {
@@ -42,13 +45,20 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   const [isDiscarding, setIsDiscarding] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
 
-  // Modal de Finalização (RPE + Notas)
+  // Modal de Finalização (RPE Automático + Notas)
   const [showFinishModal, setShowFinishModal] = useState(false);
-  const [finishRpe, setFinishRpe] = useState<number>(7);
+  const [fallbackSessionRpe, setFallbackSessionRpe] = useState<number | null>(null);
   const [finishNotes, setFinishNotes] = useState<string>('');
   const [finishStartedAt, setFinishStartedAt] = useState<string>('');
   const [finishDurationMinutes, setFinishDurationMinutes] = useState<number>(1);
   const [isFinishing, setIsFinishing] = useState(false);
+
+  // Picker rápido de RPE por série (1 mão)
+  const [rpePickerTarget, setRpePickerTarget] = useState<{
+    exerciseId: string;
+    exerciseName: string;
+    setId: string;
+  } | null>(null);
 
   const handleMutationError = useCallback((err: Error) => {
     setMutationError(err.message);
@@ -91,6 +101,22 @@ export const ActiveStrengthSessionPage: React.FC = () => {
       0
     );
   }, [session?.exercises]);
+
+  const finishRpeMetrics = useMemo(
+    () =>
+      computeStrengthSessionRpeMetrics(
+        session?.exercises ?? [],
+        finishDurationMinutes,
+        fallbackSessionRpe
+      ),
+    [session?.exercises, finishDurationMinutes, fallbackSessionRpe]
+  );
+
+  const activeRpePickerSet = useMemo(() => {
+    if (!rpePickerTarget || !session) return null;
+    const ex = session.exercises.find((e) => e.id === rpePickerTarget.exerciseId);
+    return ex?.sets.find((s) => s.id === rpePickerTarget.setId) ?? null;
+  }, [rpePickerTarget, session]);
 
   if (isLoading) {
     return (
@@ -156,7 +182,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   async function handleCompleteSet(
     exerciseId: string,
     setId: string,
-    data: { reps?: number; load?: number }
+    data: { reps?: number; load?: number; rpe?: number }
   ) {
     setMutationError(null);
     const targetExercise = session?.exercises.find((e) => e.id === exerciseId);
@@ -177,24 +203,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
       return;
     }
 
-    const completedSetsWithRpe: number[] = [];
-    session.exercises.forEach((ex) => {
-      ex.sets.forEach((s) => {
-        if (s.status === 'completed' && s.rpe != null && s.rpe >= 1 && s.rpe <= 10) {
-          completedSetsWithRpe.push(s.rpe);
-        }
-      });
-    });
-
-    if (completedSetsWithRpe.length > 0) {
-      const avg = Math.round(
-        completedSetsWithRpe.reduce((a, b) => a + b, 0) / completedSetsWithRpe.length
-      );
-      setFinishRpe(Math.max(1, Math.min(10, avg)));
-    } else {
-      setFinishRpe(7);
-    }
-
+    setFallbackSessionRpe(null);
     setFinishStartedAt(toLocalInputDateTime(session.startedAt));
     setFinishDurationMinutes(durationMinutes);
     setShowFinishModal(true);
@@ -212,8 +221,18 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         }
       }
 
+      const currentFinishRpeMetrics = computeStrengthSessionRpeMetrics(
+        session.exercises,
+        finishDurationMinutes,
+        fallbackSessionRpe
+      );
+
       const completed = await mutations.finish({
-        rpe: finishRpe,
+        rpe:
+          currentFinishRpeMetrics.rpeSource === 'valid_sets_avg'
+            ? currentFinishRpeMetrics.effectiveSessionRpe ?? undefined
+            : fallbackSessionRpe ?? undefined,
+        rpeSource: currentFinishRpeMetrics.rpeSource,
         durationMinutes: finishDurationMinutes,
         notes: finishNotes.trim() || undefined,
       });
@@ -347,6 +366,13 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               onToggleRole={(exerciseId, nextRole) =>
                 mutations.patchExercise(exerciseId, { role: nextRole })
               }
+              onOpenRpePicker={(exerciseId, exerciseName, targetSet) =>
+                setRpePickerTarget({
+                  exerciseId,
+                  exerciseName,
+                  setId: targetSet.id,
+                })
+              }
             />
           ))}
 
@@ -402,6 +428,20 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           document.body
         )}
 
+      {/* Picker rápido de RPE por série */}
+      <SetRpePickerSheet
+        isOpen={Boolean(rpePickerTarget && activeRpePickerSet)}
+        exerciseName={rpePickerTarget?.exerciseName ?? ''}
+        set={activeRpePickerSet}
+        onSelectRpe={(nextRpe) => {
+          if (!rpePickerTarget) return;
+          void mutations.editSet(rpePickerTarget.exerciseId, rpePickerTarget.setId, {
+            rpe: nextRpe,
+          });
+        }}
+        onClose={() => setRpePickerTarget(null)}
+      />
+
       {/* Modal de Finalização do Treino padronizado no AppBottomSheet */}
       <AppBottomSheet
         isOpen={showFinishModal}
@@ -409,12 +449,12 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           if (!isFinishing) setShowFinishModal(false);
         }}
         title="Finalizar Treino"
-        subtitle="Revise o tempo e registre a percepção de esforço"
+        subtitle="Revise a duração e o sRPE calculado das séries válidas"
         footer={
           <div className="flex gap-3">
             <button
               type="button"
-              className="flex-1 py-2.5 px-3 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
+              className="py-2.5 px-4 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
               onClick={() => setShowFinishModal(false)}
               disabled={isFinishing}
             >
@@ -422,17 +462,20 @@ export const ActiveStrengthSessionPage: React.FC = () => {
             </button>
             <button
               type="button"
-              className="flex-1 py-2.5 px-3 bg-gradient-to-r from-[#9B7BFF] to-[#7B2CBF] text-white hover:opacity-90 font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-all shadow-[0_0_15px_rgba(168,85,247,0.3)] disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 py-2.5 px-3 bg-[#C8FF47] text-[#0A0D14] hover:bg-[#bce65c] font-mono text-xs uppercase font-bold tracking-wider rounded-lg transition-all shadow-[0_0_15px_rgba(200,255,71,0.2)] disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               onClick={handleConfirmFinish}
               disabled={isFinishing}
             >
               {isFinishing ? (
                 <>
-                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span className="w-3.5 h-3.5 border-2 border-[#0A0D14] border-t-transparent rounded-full animate-spin" />
                   Salvando…
                 </>
+              ) : finishRpeMetrics.calculatedSrpe !== null &&
+                finishRpeMetrics.effectiveSessionRpe !== null ? (
+                `Salvar Sessão • ${finishRpeMetrics.calculatedSrpe} AU (RPE ${formatRpePtBr(finishRpeMetrics.effectiveSessionRpe, finishRpeMetrics.rpeSource === 'valid_sets_avg')})`
               ) : (
-                'Concluir Treino'
+                'Salvar Sessão'
               )}
             </button>
           </div>
@@ -520,14 +563,31 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               )}
           </div>
 
-          <RpeSelector
-            rpe={finishRpe}
-            onChangeRpe={setFinishRpe}
+          <SessionRpeCard
+            metrics={finishRpeMetrics}
             durationMinutes={finishDurationMinutes}
-            notes={finishNotes}
-            onChangeNotes={setFinishNotes}
-            notesPlaceholder="Como sentiu o treino? Dor articular, bom pump, ajuste de carga..."
+            fallbackRpe={fallbackSessionRpe}
+            onChangeFallbackRpe={setFallbackSessionRpe}
+            onBackToSets={() => setShowFinishModal(false)}
           />
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="finish-session-notes"
+              className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-widest"
+            >
+              Observações (opcional)
+            </label>
+            <textarea
+              id="finish-session-notes"
+              rows={2}
+              maxLength={1000}
+              value={finishNotes}
+              onChange={(e) => setFinishNotes(e.target.value)}
+              placeholder="Como sentiu o treino? Dor articular, bom pump, ajuste de carga..."
+              className="w-full bg-[#0E1520] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-sans text-xs rounded-lg px-3 py-2 outline-none resize-none placeholder:text-[#64748B]"
+            />
+          </div>
         </div>
       </AppBottomSheet>
 

@@ -1,5 +1,5 @@
 import type { StrengthSet, StrengthExerciseEntry } from './strength.types.js';
-import type { ExerciseEntryRole } from './strength.enums.js';
+import type { ExerciseEntryRole, StrengthRpeSource } from './strength.enums.js';
 
 // ==========================================
 // PAPEL DO EXERCÍCIO (PRINCIPAL vs ESTÍMULO)
@@ -330,4 +330,146 @@ export function calcSessionDuration(
   const net = elapsed - totalPausedSeconds - currentPauseSeconds;
 
   return Math.max(0, Math.round(net));
+}
+
+// ==========================================
+// RPE AUTOMÁTICO DA SESSÃO (MÉDIA DAS SÉRIES VL) & sRPE
+// ==========================================
+
+export interface StrengthSessionRpeMetrics {
+  /** Média com 1 casa decimal das séries válidas (VL) concluídas com RPE preenchido */
+  avgValidSetRpe: number | null;
+  /** RPE efetivo da sessão (precedência absoluta para avgValidSetRpe sobre fallback manual) */
+  effectiveSessionRpe: number | null;
+  /** Origem do RPE efetivo */
+  rpeSource: StrengthRpeSource;
+  /** Carga interna calculada: Math.round(effectiveSessionRpe * durationMinutes) */
+  calculatedSrpe: number | null;
+  /** Quantidade de séries VL concluídas que possuem RPE válido (1..10) */
+  validSetsWithRpeCount: number;
+  /** Quantidade total de séries VL concluídas na sessão */
+  totalValidCompletedSetsCount: number;
+  /** Quantidade de séries não válidas (AQ / PR / feeder) concluídas que tinham RPE e foram ignoradas */
+  ignoredNonValidSetsWithRpeCount: number;
+}
+
+type RpeEligibleSetLike = {
+  status?: string;
+  completed?: boolean;
+  type?: string;
+  rpe?: number | null;
+};
+
+type RpeEligibleExerciseLike = {
+  sets?: RpeEligibleSetLike[];
+};
+
+function isNonValidSetType(type?: string): boolean {
+  return type === 'warmup' || type === 'prep' || type === 'feeder';
+}
+
+function isSetCompleted(set: RpeEligibleSetLike): boolean {
+  if (set.status !== undefined) return set.status === 'completed';
+  return set.completed === true;
+}
+
+function isValidRpeValue(rpe: unknown): rpe is number {
+  return typeof rpe === 'number' && Number.isFinite(rpe) && rpe >= 1 && rpe <= 10;
+}
+
+/**
+ * Regra determinística única para calcular o RPE da sessão de musculação e o sRPE (AU):
+ * - Considera apenas séries válidas (working / VL) concluídas com RPE numérico válido (1..10).
+ * - Ignora explicitamente séries AQ (warmup), PR (prep / feeder), séries não concluídas e RPE nulo.
+ * - Quando validSetsWithRpeCount > 0, trava o RPE efetivo na média com 1 casa decimal (rpeSource: 'valid_sets_avg'),
+ *   ignorando qualquer fallbackSessionRpe manual.
+ * - Somente quando validSetsWithRpeCount === 0, usa fallbackSessionRpe se válido ('manual_fallback'), ou null ('none').
+ * - sRPE (AU) = Math.round(effectiveSessionRpe * durationMinutes).
+ */
+export function computeStrengthSessionRpeMetrics(
+  exercises: RpeEligibleExerciseLike[] | undefined | null,
+  durationMinutes: number,
+  fallbackSessionRpe?: number | null
+): StrengthSessionRpeMetrics {
+  let validRpeSum = 0;
+  let validSetsWithRpeCount = 0;
+  let totalValidCompletedSetsCount = 0;
+  let ignoredNonValidSetsWithRpeCount = 0;
+
+  for (const exercise of exercises ?? []) {
+    for (const set of exercise.sets ?? []) {
+      if (!isSetCompleted(set)) continue;
+
+      if (isNonValidSetType(set.type)) {
+        if (isValidRpeValue(set.rpe)) {
+          ignoredNonValidSetsWithRpeCount += 1;
+        }
+        continue;
+      }
+
+      totalValidCompletedSetsCount += 1;
+      if (isValidRpeValue(set.rpe)) {
+        validRpeSum += set.rpe;
+        validSetsWithRpeCount += 1;
+      }
+    }
+  }
+
+  let avgValidSetRpe: number | null = null;
+  let effectiveSessionRpe: number | null = null;
+  let rpeSource: StrengthRpeSource = 'none';
+
+  if (validSetsWithRpeCount > 0) {
+    avgValidSetRpe = Math.round((validRpeSum / validSetsWithRpeCount) * 10) / 10;
+    effectiveSessionRpe = avgValidSetRpe;
+    rpeSource = 'valid_sets_avg';
+  } else if (isValidRpeValue(fallbackSessionRpe)) {
+    effectiveSessionRpe = Math.round(fallbackSessionRpe * 10) / 10;
+    rpeSource = 'manual_fallback';
+  }
+
+  const safeDuration =
+    typeof durationMinutes === 'number' && Number.isFinite(durationMinutes) && durationMinutes > 0
+      ? durationMinutes
+      : 0;
+
+  const calculatedSrpe =
+    effectiveSessionRpe !== null && safeDuration > 0
+      ? Math.round(effectiveSessionRpe * safeDuration)
+      : null;
+
+  return {
+    avgValidSetRpe,
+    effectiveSessionRpe,
+    rpeSource,
+    calculatedSrpe,
+    validSetsWithRpeCount,
+    totalValidCompletedSetsCount,
+    ignoredNonValidSetsWithRpeCount,
+  };
+}
+
+/**
+ * Retorna rótulo descritivo de intensidade para um RPE (1..10).
+ */
+export function getStrengthRpeIntensityLabel(rpe: number): string {
+  if (rpe <= 4) return 'Leve';
+  if (rpe <= 5.5) return 'Moderado';
+  if (rpe <= 6.5) return 'Firme';
+  if (rpe <= 7.5) return 'Forte';
+  if (rpe <= 8.5) return 'Pesado';
+  if (rpe < 9.5) return 'Muito pesado';
+  if (rpe < 10) return 'Quase falha';
+  return 'Falha';
+}
+
+/**
+ * Formata RPE em pt-BR (ex: 8.5 -> "8,5", 8 -> "8,0" quando fixedDecimal=true ou "8").
+ */
+export function formatRpePtBr(rpe: number, fixedDecimal = false): string {
+  const rounded = Math.round(rpe * 10) / 10;
+  if (fixedDecimal) {
+    return rounded.toFixed(1).replace('.', ',');
+  }
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',');
 }

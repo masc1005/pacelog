@@ -21,7 +21,7 @@ export interface ISessionDocument extends Document {
   startedAt: Date;
   endedAt?: Date;
   durationSeconds: number;
-  rpe: number;             // 1 a 10 (Borg CR10)
+  rpe?: number;            // 1 a 10 (Borg CR10, suporta 1 casa decimal para média VL)
   sessionalLoad: number;   // LEGADO — mantido para retrocompatibilidade. Mesmo valor de load.srpe.
   load?: ISessionLoad;     // OFICIAL — campo estruturado. Use este em novos endpoints.
   status: SessionStatus;
@@ -66,7 +66,7 @@ const sessionSchema = new Schema<ISessionDocument>(
     },
     rpe: {
       type: Number,
-      required: true,
+      required: false,
       min: 1,
       max: 10,
     },

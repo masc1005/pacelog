@@ -49,12 +49,13 @@ export function calculateSrpeLoadSafe(
   durationSeconds: number | undefined | null
 ): number | null {
   if (rpe == null || durationSeconds == null) return null;
+  if (!Number.isFinite(rpe) || !Number.isFinite(durationSeconds)) return null;
 
-  const rpeInt = Math.round(rpe);
+  const rpeNormalized = Math.round(rpe * 10) / 10;
   const durInt = Math.round(durationSeconds);
 
-  if (rpeInt < RPE_MIN || rpeInt > RPE_MAX) return null;
+  if (rpeNormalized < RPE_MIN || rpeNormalized > RPE_MAX) return null;
   if (durInt <= 0 || durInt > MAX_DURATION_SECONDS) return null;
 
-  return Math.round(rpeInt * (durInt / 60));
+  return Math.round(rpeNormalized * (durInt / 60));
 }

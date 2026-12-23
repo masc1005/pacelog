@@ -15,6 +15,7 @@ import {
   calcSessionVolumeBreakdown,
   calcValidSetsBreakdown,
   calculateRunningSplitsSummary,
+  computeStrengthSessionRpeMetrics,
   formatAiModelLabel,
   formatSplitDistanceLabel,
   formatSplitDuration,
@@ -907,12 +908,20 @@ AVALIAÇÃO DETERMINÍSTICA DE DELOAD: ${JSON.stringify(deload)}`;
     const durationMinutes = Math.max(1, Math.round((current.durationSeconds ?? 0) / 60));
     const currentVolumeBreakdown = calcSessionVolumeBreakdown(current.exercises ?? []);
     const currentValidSetsBreakdown = calcValidSetsBreakdown(current.exercises ?? []);
+    const currentRpeMetrics = computeStrengthSessionRpeMetrics(
+      current.exercises ?? [],
+      durationMinutes,
+      current.rpe
+    );
     const currentVolume = current.totalVolumeKg ?? currentVolumeBreakdown.totalVolumeKg ?? null;
     const currentPrimaryVolume = current.primaryVolumeKg ?? currentVolumeBreakdown.primaryVolumeKg ?? null;
     const currentStimulusVolume = current.stimulusVolumeKg ?? currentVolumeBreakdown.stimulusVolumeKg ?? null;
     const stimulusOnly = isStimulusOnlySession(current.exercises ?? []);
     const density = currentVolume != null ? currentVolume / durationMinutes : null;
-    const srpe = current.rpe != null ? Math.round(current.rpe * durationMinutes) : null;
+    const srpe =
+      current.sRPE ??
+      currentRpeMetrics.calculatedSrpe ??
+      (current.rpe != null ? Math.round(current.rpe * durationMinutes) : null);
     const previousVolumeBreakdown = previous
       ? calcSessionVolumeBreakdown(previous.exercises ?? [])
       : null;
@@ -1069,7 +1078,8 @@ Retorne somente JSON válido conforme o contrato:
       averageSetRpe: averageRpe,
       totalSets: current.totalSets ?? null,
       estimatedOneRepMax: current.estimatedOneRepMax ?? null,
-      rpe: current.rpe ?? null,
+      rpe: currentRpeMetrics.effectiveSessionRpe ?? current.rpe ?? null,
+      rpeSource: current.rpeSource ?? currentRpeMetrics.rpeSource,
       srpeUa: srpe,
       exercises: currentExercises,
       notes: current.notes ?? null,

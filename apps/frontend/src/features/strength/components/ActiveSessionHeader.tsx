@@ -1,6 +1,10 @@
 import React from 'react';
 import { formatDuration } from '../hooks/useSessionTimer';
-import type { ActiveStrengthSession } from '@pacelog/shared';
+import {
+  computeStrengthSessionRpeMetrics,
+  formatRpePtBr,
+  type ActiveStrengthSession,
+} from '@pacelog/shared';
 import { X, ArrowLeft } from 'lucide-react';
 
 interface ActiveSessionHeaderProps {
@@ -25,9 +29,12 @@ export const ActiveSessionHeader: React.FC<ActiveSessionHeaderProps> = ({
   isLoading = false,
 }) => {
   const isPaused = session.status === 'paused';
+  const durationMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
+  const liveRpeMetrics = computeStrengthSessionRpeMetrics(session.exercises, durationMinutes);
 
   return (
-    <div className="flex items-center justify-between p-4 bg-[#0E1520] border-b border-white/[0.06]">
+    <div className="flex flex-col bg-[#0E1520] border-b border-white/[0.06]">
+      <div className="flex items-center justify-between p-4">
       <div className="flex items-center gap-3">
         {onMinimize && (
           <button
@@ -94,6 +101,33 @@ export const ActiveSessionHeader: React.FC<ActiveSessionHeaderProps> = ({
         >
           Finalizar
         </button>
+      </div>
+      </div>
+
+      {/* Preview discreto em tempo real: Média RPE (VL) + sRPE estimado (AU) */}
+      <div
+        className="px-4 py-1.5 bg-[#151E2C]/60 border-t border-white/[0.05] flex items-center justify-between gap-2 font-mono text-[11px]"
+        data-testid="live-rpe-preview"
+      >
+        <span className="text-[#94A3B8]">
+          Média RPE (VL):{' '}
+          <strong className="tabular-nums text-[#F1F5F9]">
+            {liveRpeMetrics.avgValidSetRpe !== null
+              ? formatRpePtBr(liveRpeMetrics.avgValidSetRpe, true)
+              : '—'}
+          </strong>
+          {liveRpeMetrics.validSetsWithRpeCount > 0 && (
+            <span className="text-[#64748B] ml-1 tabular-nums">
+              ({liveRpeMetrics.validSetsWithRpeCount}/{liveRpeMetrics.totalValidCompletedSetsCount})
+            </span>
+          )}
+        </span>
+        <span className="text-[#94A3B8] tabular-nums">
+          sRPE:{' '}
+          <strong className="text-[#C8FF47]">
+            {liveRpeMetrics.calculatedSrpe !== null ? `${liveRpeMetrics.calculatedSrpe} AU` : '—'}
+          </strong>
+        </span>
       </div>
     </div>
   );

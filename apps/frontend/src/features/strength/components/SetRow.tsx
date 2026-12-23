@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import type { StrengthSet, StrengthSetType } from '@pacelog/shared';
+import { formatRpePtBr, type StrengthSet, type StrengthSetType } from '@pacelog/shared';
+import { blurActiveInput, getSetRpeBadgeStyle } from './SetRpePickerSheet';
 
 interface SetRowProps {
   set: StrengthSet;
   exerciseId: string;
   previousSet?: StrengthSet;
-  onComplete: (setId: string, data: { reps?: number; load?: number }) => void;
+  onComplete: (setId: string, data: { reps?: number; load?: number; rpe?: number }) => void;
   onEdit: (setId: string, data: Partial<StrengthSet>) => void;
   onRemove: (setId: string) => void;
+  onOpenRpePicker?: (set: StrengthSet) => void;
 }
 
 export const SET_TYPE_META: Record<
@@ -56,6 +58,7 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
   onComplete,
   onEdit,
   onRemove,
+  onOpenRpePicker,
 }) => {
   const [reps, setReps] = useState<string>(
     String(set.reps ?? previousSet?.reps ?? '')
@@ -85,9 +88,11 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
   }
 
   function handleComplete() {
+    blurActiveInput();
     onComplete(set.id, {
       reps: reps ? Number(reps) : undefined,
       load: load ? Number(load) : undefined,
+      rpe: set.rpe,
     });
   }
 
@@ -95,9 +100,11 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
     onEdit(set.id, { status: 'planned' });
   }
 
+  const isNonValid = currentTypeKey !== 'working';
+
   return (
     <div
-      className={`grid grid-cols-[4.5rem_1fr_1fr_3.5rem] gap-2 items-center px-2 py-1.5 rounded-[4px] transition-colors ${
+      className={`grid grid-cols-[4.2rem_1fr_1fr_3rem_3.4rem] gap-1.5 items-center px-2 py-1.5 rounded-[4px] transition-colors ${
         isCompleted ? 'bg-[#C8FF47]/10' : isSkipped ? 'opacity-50' : ''
       }`}
       id={`set-${set.id}`}
@@ -166,6 +173,31 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
             inputMode="decimal"
           />
         )}
+      </div>
+
+      {/* Pílula compacta de RPE */}
+      <div className="flex justify-center">
+        <button
+          type="button"
+          id={`btn-rpe-${set.id}`}
+          onClick={() => {
+            blurActiveInput();
+            onOpenRpePicker?.(set);
+          }}
+          title={
+            isNonValid && set.rpe != null
+              ? `RPE ${formatRpePtBr(set.rpe)} (série ${typeMeta.shortLabel} não entra na média do sRPE)`
+              : 'Toque para informar RPE da série'
+          }
+          aria-label={`RPE da série ${set.setNumber}: ${set.rpe != null ? formatRpePtBr(set.rpe) : 'vazio'}`}
+          className={`w-full py-1 px-1 rounded-[3px] border font-mono tabular-nums text-[11px] font-bold transition-colors cursor-pointer ${
+            set.rpe != null
+              ? getSetRpeBadgeStyle(set.rpe, isNonValid)
+              : 'bg-[#0E1520] border-white/[0.08] text-[#64748B] hover:text-[#CBD5E1] hover:border-white/20'
+          }`}
+        >
+          {set.rpe != null ? formatRpePtBr(set.rpe) : '—'}
+        </button>
       </div>
 
       {/* Ação principal */}
