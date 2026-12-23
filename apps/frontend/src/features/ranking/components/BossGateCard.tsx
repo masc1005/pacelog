@@ -3,12 +3,12 @@ import {
   Check,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   Swords,
   Trophy,
   Vault,
   Zap,
 } from 'lucide-react';
+import { VelocityAiIcon } from '../../../components/brand/BrandIcons';
 import {
   RANK_UNIVERSE_LABELS,
   type ActiveBossGateDTO,
@@ -214,8 +214,8 @@ export const BossGateCard: React.FC<BossGateCardProps> = ({
         }`}
       >
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#151E2C] border border-white/[0.06] flex items-center justify-center text-[#9B7BFF] shrink-0">
-            <Sparkles className="h-5 w-5" />
+          <div className="w-10 h-10 rounded-xl bg-[#151E2C] border border-white/[0.06] flex items-center justify-center shrink-0">
+            <VelocityAiIcon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#9B7BFF]">
@@ -238,7 +238,7 @@ export const BossGateCard: React.FC<BossGateCardProps> = ({
             disabled={isSpawning}
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C8FF47] hover:bg-[#d4ff6b] text-[#070B11] font-sans text-xs font-bold shrink-0 transition-colors cursor-pointer disabled:opacity-60"
           >
-            <Sparkles className={`h-3.5 w-3.5 ${isSpawning ? 'animate-spin' : ''}`} />
+            <VelocityAiIcon className={`h-3.5 w-3.5 ${isSpawning ? 'animate-spin' : ''}`} variant="mono" />
             <span>{isSpawning ? 'Invocando…' : 'Invocar Guardião'}</span>
           </button>
         )}
@@ -707,7 +707,7 @@ export const BossGateCard: React.FC<BossGateCardProps> = ({
       {/* Dica Tática da IA + Botão Adaptar Prova */}
       <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-white/[0.06]">
         <div className="flex items-start gap-2 min-w-0 flex-1">
-          <Sparkles className="h-4 w-4 text-[#9B7BFF] shrink-0 mt-0.5" />
+          <VelocityAiIcon className="h-4 w-4 shrink-0 mt-0.5" />
           <p className="font-sans text-xs text-[#CBD5E1] leading-relaxed">{boss.tacticalTip}</p>
         </div>
 

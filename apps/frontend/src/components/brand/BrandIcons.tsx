@@ -2,11 +2,11 @@ import React, { useId } from 'react';
 import { clsx } from 'clsx';
 import type { SportKey } from '@pacelog/shared';
 
-export type VelocityIconVariant = 'velocity' | 'mono';
+export type VelocityIconVariant = 'velocity' | 'mono' | 'ai';
 
 export interface VelocityIconProps extends React.SVGProps<SVGSVGElement> {
   className?: string;
-  /** 'velocity' usa o gradiente assinatura (#A6F61A -> #00DFFC -> #0088A8); 'mono' usa currentColor (ideal sobre botões #C8FF47 ou estados inativos) */
+  /** 'velocity' usa o gradiente assinatura (#A6F61A -> #00DFFC -> #0088A8); 'ai' usa o gradiente exclusivo IA (#E9D5FF -> #9B7BFF -> #6366F1); 'mono' usa currentColor */
   variant?: VelocityIconVariant;
 }
 
@@ -15,11 +15,13 @@ export type VelocityIconComponent = React.FC<VelocityIconProps>;
 function useVelocityPaint(prefix: string, variant: VelocityIconVariant = 'velocity') {
   const uid = useId().replace(/:/g, '');
   const id = `${prefix}-${uid}`;
+  const useGradient = variant === 'velocity' || variant === 'ai';
   return {
     id,
-    useGradient: variant === 'velocity',
-    stroke: variant === 'velocity' ? `url(#${id})` : 'currentColor',
-    fill: variant === 'velocity' ? `url(#${id})` : 'currentColor',
+    variant,
+    useGradient,
+    stroke: useGradient ? `url(#${id})` : 'currentColor',
+    fill: useGradient ? `url(#${id})` : 'currentColor',
   };
 }
 
@@ -29,6 +31,16 @@ const VelocityStrokeDefs: React.FC<{ id: string }> = ({ id }) => (
       <stop offset="0%" stopColor="#A6F61A" />
       <stop offset="55%" stopColor="#00DFFC" />
       <stop offset="100%" stopColor="#0088A8" />
+    </linearGradient>
+  </defs>
+);
+
+const AiStrokeDefs: React.FC<{ id: string }> = ({ id }) => (
+  <defs>
+    <linearGradient id={id} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stopColor="#E9D5FF" />
+      <stop offset="52%" stopColor="#9B7BFF" />
+      <stop offset="100%" stopColor="#6366F1" />
     </linearGradient>
   </defs>
 );
@@ -925,6 +937,61 @@ export const VelocityDeviceIcon: VelocityIconComponent = ({
         strokeWidth="1.65"
         strokeLinecap="round"
       />
+    </svg>
+  );
+};
+
+/** Inteligência Artificial: Reator Arc de Telemetria (exclusivo IA #9B7BFF) */
+export const VelocityAiIcon: VelocityIconComponent = ({
+  className = 'h-4 w-4',
+  variant = 'ai',
+  ...props
+}) => {
+  const paint = useVelocityPaint('vt-ai', variant);
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={clsx('shrink-0', className)}
+      aria-hidden="true"
+      {...props}
+    >
+      {paint.useGradient &&
+        (paint.variant === 'velocity' ? (
+          <VelocityStrokeDefs id={paint.id} />
+        ) : (
+          <AiStrokeDefs id={paint.id} />
+        ))}
+      {/* 3 arcos orbitais segmentados (anéis de telemetria tática) */}
+      <path
+        d="M12 3.2A8.8 8.8 0 0 1 20.4 9.3"
+        stroke={paint.stroke}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M19.8 16.2A8.8 8.8 0 0 1 7.6 19.6"
+        stroke={paint.stroke}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M3.8 15.1A8.8 8.8 0 0 1 7.6 4.4"
+        stroke={paint.stroke}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      {/* Anel interno tracejado de calibração */}
+      <circle
+        cx="12"
+        cy="12"
+        r="4.6"
+        stroke={paint.stroke}
+        strokeWidth="1.5"
+        strokeDasharray="3.8 2.6"
+      />
+      {/* Núcleo vivo do reator */}
+      <circle cx="12" cy="12" r="2.1" fill={paint.fill} />
     </svg>
   );
 };

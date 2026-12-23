@@ -4,11 +4,11 @@ import {
   Loader2,
   RefreshCw,
   ScrollText,
-  Sparkles,
   Swords,
   Trophy,
   Vault,
 } from 'lucide-react';
+import { VelocityAiIcon } from '../../../components/brand/BrandIcons';
 import type { DefeatedBossSummaryDTO } from '@pacelog/shared';
 
 interface BossBestiarySectionProps {
@@ -234,7 +234,7 @@ export const BossBestiarySection: React.FC<BossBestiarySectionProps> = ({
                         {boss.defeatNarrativeModelUsed &&
                           boss.defeatNarrativeModelUsed !== 'deterministic-fallback' && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#9B7BFF]/15 font-mono text-[9px] font-semibold uppercase text-[#C4B5FD]">
-                              <Sparkles className="h-2.5 w-2.5" />
+                              <VelocityAiIcon className="h-3 w-3" />
                               IA
                             </span>
                           )}
@@ -280,7 +280,7 @@ export const BossBestiarySection: React.FC<BossBestiarySectionProps> = ({
                         </>
                       ) : (
                         <>
-                          <Sparkles className="h-3 w-3" />
+                          <VelocityAiIcon className="h-3.5 w-3.5" />
                           <span>Gerar crônica da vitória com IA</span>
                         </>
                       )}

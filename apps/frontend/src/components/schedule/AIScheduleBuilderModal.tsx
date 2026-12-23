@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Sparkles,
   ChevronRight,
   Pin,
   Moon,
@@ -10,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   VELOCITY_SPORT_ICONS,
+  VelocityAiIcon,
   VelocityCalendarIcon,
   type VelocityIconComponent,
 } from '../brand/BrandIcons';
@@ -358,7 +358,7 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
             onClick={() => setOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#9B7BFF]/15 hover:bg-[#9B7BFF]/25 border border-[#9B7BFF]/30 text-[#C4B5FD] hover:text-white font-sans text-xs font-semibold transition-colors shrink-0 cursor-pointer"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#9B7BFF]" />
+            <VelocityAiIcon className="h-3.5 w-3.5" />
             <span>Montar com IA</span>
           </button>
         ) : (
@@ -368,7 +368,7 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
             className="w-full px-4 py-3 rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-[#9B7BFF]/25 hover:border-[#9B7BFF]/45 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <Sparkles className="h-4 w-4 text-[#9B7BFF] shrink-0" />
+              <VelocityAiIcon className="h-4 w-4 shrink-0" />
               <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
                 Montar com IA
               </span>
@@ -391,8 +391,8 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
         closeLabel="Fechar assistente de cronograma"
         maxWidthClassName="sm:max-w-2xl"
         icon={
-          <div className="w-9 h-9 rounded-xl bg-[#9B7BFF]/15 flex items-center justify-center text-[#9B7BFF]">
-            <Sparkles className="h-4 w-4" />
+          <div className="w-9 h-9 rounded-xl bg-[#9B7BFF]/15 flex items-center justify-center">
+            <VelocityAiIcon className="h-4 w-4" />
           </div>
         }
         footer={
@@ -615,7 +615,7 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
               generatedPlan ? (
                 <RefreshCw className="h-4 w-4" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <VelocityAiIcon className="h-4 w-4" variant="mono" />
               )
             }
             className="w-full justify-center"

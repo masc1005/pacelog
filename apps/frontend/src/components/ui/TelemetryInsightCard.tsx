@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, RotateCw, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, RotateCw } from 'lucide-react';
+import { VelocityAiIcon } from '../brand/BrandIcons';
 import {
   formatAiModelLabel,
   parseTelemetryInsightContent,
@@ -61,7 +62,7 @@ export const TelemetryInsightCard: React.FC<TelemetryInsightCardProps> = ({
           onClick={() => setExpanded((value) => !value)}
           className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
         >
-          <Sparkles className="h-4 w-4 shrink-0 text-[#9B7BFF]" />
+          <VelocityAiIcon className="h-4 w-4 shrink-0" />
           <span className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-widest text-[#9B7BFF]">
             {contextLabel}
           </span>

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Sparkles,
   Play,
   Bookmark,
   RefreshCw,
@@ -11,6 +10,7 @@ import {
   ChevronDown,
   Zap,
 } from 'lucide-react';
+import { VelocityAiIcon } from '../../../components/brand/BrandIcons';
 import { clsx } from 'clsx';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
@@ -226,8 +226,8 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
         className="w-full px-4 py-3 rounded-2xl bg-[#0E1520] hover:bg-[#151E2C] border border-[#9B7BFF]/25 hover:border-[#9B7BFF]/45 flex items-center justify-between gap-3 text-left transition-colors disabled:opacity-50 cursor-pointer group"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#9B7BFF]/15 flex items-center justify-center text-[#9B7BFF] shrink-0">
-            <Sparkles className="h-4 w-4" />
+          <div className="w-8 h-8 rounded-xl bg-[#9B7BFF]/15 flex items-center justify-center shrink-0">
+            <VelocityAiIcon className="h-4 w-4" />
           </div>
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -258,8 +258,8 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
         subtitle="Prescrição adaptativa por grupamento, tempo e prontidão"
         closeLabel="Fechar gerador de treino"
         icon={
-          <div className="w-9 h-9 rounded-xl bg-[#9B7BFF]/15 flex items-center justify-center text-[#9B7BFF]">
-            <Sparkles className="h-4 w-4" />
+          <div className="w-9 h-9 rounded-xl bg-[#9B7BFF]/15 flex items-center justify-center">
+            <VelocityAiIcon className="h-4 w-4" />
           </div>
         }
         footer={
@@ -489,7 +489,7 @@ export const AIWorkoutBuilderCard: React.FC<AIWorkoutBuilderCardProps> = ({
               generatedWorkout ? (
                 <RefreshCw className="h-4 w-4" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <VelocityAiIcon className="h-4 w-4" variant="mono" />
               )
             }
             className="w-full justify-center"

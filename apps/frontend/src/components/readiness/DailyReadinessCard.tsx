@@ -4,7 +4,6 @@ import {
   Brain,
   Edit3,
   CheckCircle2,
-  Sparkles,
   AlertTriangle,
   ChevronRight,
 } from 'lucide-react';
@@ -27,6 +26,7 @@ import type { DailyReadinessDTO, DailyReadinessOverviewDTO } from '@pacelog/shar
 import { InjuryTrackerModal } from '../../features/injuries/components/InjuryTrackerModal';
 import { useInjuries } from '../../features/injuries/hooks/useInjuries';
 import {
+  VelocityAiIcon,
   VelocityHeartIcon,
   VelocityLoadIcon,
   VelocityScaleIcon,
@@ -742,9 +742,7 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
 
             <div className="p-3.5 rounded-xl bg-[#151E2C] flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
-                <Sparkles
-                  className="h-4 w-4 shrink-0 mt-0.5 text-[#9B7BFF]"
-                />
+                <VelocityAiIcon className="h-4 w-4 shrink-0 mt-0.5" />
                 <div className="flex flex-col gap-0.5">
                   <span className="font-sans text-[11px] font-semibold text-[#94A3B8]">
                     Diretriz tática do dia

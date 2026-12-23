@@ -7,10 +7,10 @@ import {
   Heart,
   Plus,
   RefreshCw,
-  Sparkles,
   Timer,
   Trash2,
 } from 'lucide-react';
+import { VelocityAiIcon } from '../brand/BrandIcons';
 import {
   applyFlexibleDurationMask,
   calculateRunningSplitsSummary,
@@ -469,7 +469,7 @@ export const RunningSplitsEditor: React.FC<RunningSplitsEditorProps> = ({
               onClick={handleGenerateFromTotals}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5CA9E6]/15 hover:bg-[#5CA9E6]/25 border border-[#5CA9E6]/35 font-mono text-[11px] font-bold text-[#5CA9E6] transition-colors cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <VelocityAiIcon className="h-3.5 w-3.5 shrink-0" variant="mono" />
               <span>{autoPlan.label}</span>
             </button>
           )}
