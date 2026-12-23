@@ -39,10 +39,11 @@ export default defineConfig({
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
+        cleanupOutdatedCaches: true,
         // SPA: servir index.html para rotas desconhecidas (permite navegação offline)
         navigateFallback: 'index.html',
-        // Não cachear rotas de API — sempre buscar do servidor
-        navigateFallbackDenylist: [/^\/api\//],
+        // Nunca servir index.html para rotas de API ou assets estáticos (.js/.css/etc.)
+        navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /\.[a-z0-9]{2,5}$/i],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
