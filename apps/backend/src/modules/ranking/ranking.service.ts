@@ -12,6 +12,7 @@ import {
   resolveUnifiedAthleteClass,
   type AthleticDomainId,
   type BossDefeatedEventDTO,
+  type DefeatedBossSummaryDTO,
   type ConvergenceStateDTO,
   type RankingDetails,
   type RankingPillarBreakdownItem,
@@ -1751,6 +1752,7 @@ export class RankingService {
       pendingSpawnReason: bossView.pendingSpawnReason,
       bankedXp: bossView.bankedXp,
       recentDefeatedBoss: bossView.recentDefeatedBoss,
+      defeatedBosses: bossView.defeatedBosses,
     });
 
     await cache.set(cacheKey, JSON.stringify(summary), { ex: RANKING_CACHE_TTL_SECONDS });
@@ -1951,6 +1953,20 @@ export class RankingService {
     });
     await invalidateUserRankingCache(userId);
     return this.getUserRanking(userId, { bypassCache: true });
+  }
+
+  async generateBossDefeatNarrative(
+    userId: string,
+    bossId: string
+  ): Promise<DefeatedBossSummaryDTO> {
+    const input = await this.loadUserRankingInput(userId);
+    const updated = await bossGateService.generateDefeatNarrativeForBoss({
+      userId,
+      bossId,
+      sessions: this.mapSessionsForBoss(input.sessions),
+    });
+    await invalidateUserRankingCache(userId);
+    return updated;
   }
 
   async updatePreferences(

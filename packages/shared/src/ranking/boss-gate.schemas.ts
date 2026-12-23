@@ -64,6 +64,14 @@ export const ActiveBossGateSchema = z.object({
   conditions: z.array(BossConditionSchema).min(1).max(4),
 });
 
+export const DefeatedBossConditionSnapshotSchema = z.object({
+  label: z.string().min(1),
+  sportName: z.string().min(1),
+  targetValue: z.number().nonnegative(),
+  currentValue: z.number().nonnegative(),
+  unit: z.string().min(1),
+});
+
 export const DefeatedBossSummarySchema = z.object({
   id: z.string().min(1),
   sourceTierLevel: z.number().int().min(1),
@@ -80,6 +88,10 @@ export const DefeatedBossSummarySchema = z.object({
   isEraMilestone: z.boolean(),
   drawnSports: z.array(z.string().min(1)).min(1),
   drawnSportNames: z.array(z.string().min(1)).min(1),
+  lore: z.string().optional(),
+  defeatNarrative: z.string().nullable().optional(),
+  defeatNarrativeModelUsed: z.string().nullable().optional(),
+  completedConditions: z.array(DefeatedBossConditionSnapshotSchema).optional(),
   defeatedAt: z.string().min(1),
   decisiveSessionIds: z.array(z.string().min(1)),
   unlockedBankedXp: z.number().int().nonnegative(),
@@ -99,8 +111,14 @@ export const BossDefeatedEventSchema = z.object({
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   universe: z.enum(RANK_UNIVERSES),
   unlockedBankedXp: z.number().int().nonnegative(),
+  defeatNarrative: z.string().nullable().optional(),
   defeatedAt: z.string().min(1),
 });
+
+export const AIBossDefeatNarrativeResponseSchema = z.object({
+  narrative: z.string().trim().min(20).max(520),
+});
+export type AIBossDefeatNarrativeResponse = z.infer<typeof AIBossDefeatNarrativeResponseSchema>;
 
 /**
  * Schema estrito validado após geração criativa da IA (Guardrail pós-Gemini).

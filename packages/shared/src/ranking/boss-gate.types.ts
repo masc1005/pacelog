@@ -130,6 +130,14 @@ export interface ActiveBossGateDTO {
   conditions: BossConditionDTO[];
 }
 
+export interface DefeatedBossConditionSnapshot {
+  label: string;
+  sportName: string;
+  targetValue: number;
+  currentValue: number;
+  unit: string;
+}
+
 export interface DefeatedBossSummaryDTO {
   id: string;
   sourceTierLevel: number;
@@ -146,6 +154,10 @@ export interface DefeatedBossSummaryDTO {
   isEraMilestone: boolean;
   drawnSports: string[];
   drawnSportNames: string[];
+  lore?: string;
+  defeatNarrative?: string | null;
+  defeatNarrativeModelUsed?: string | null;
+  completedConditions?: DefeatedBossConditionSnapshot[];
   defeatedAt: string;
   decisiveSessionIds: string[];
   unlockedBankedXp: number;
@@ -166,5 +178,6 @@ export interface BossDefeatedEventDTO {
   accentColor: string;
   universe: RankUniverse;
   unlockedBankedXp: number;
+  defeatNarrative?: string | null;
   defeatedAt: string;
 }

@@ -1,17 +1,21 @@
 import { randomUUID } from 'crypto';
 import type { GoogleGenAI } from '@google/genai';
 import {
+  AIBossDefeatNarrativeResponseSchema,
   AIBossGenerationResponseSchema,
   BASE_RANKING_MAX_LEVEL,
   RANK_UNIVERSE_LABELS,
   SINGLE_SESSION_OVERLOAD_CAP,
   doesSportConflictWithSevereInjury,
+  formatAiModelLabel,
   getSafeZeroSessionBaseline,
   resolveBossDifficultyProfile,
   type BossConditionDTO,
   type BossConditionMode,
   type BossConditionType,
   type BossDifficultyProfile,
+  type DefeatedBossConditionSnapshot,
+  type RankUniverse,
   type RankingTier,
 } from '@pacelog/shared';
 import { env } from '../../config/env.js';
@@ -1036,4 +1040,168 @@ Retorne APENAS JSON válido no formato:
     lastValidationError || 'AI_GENERATION_FAILED',
     'Guardião aguardando invocação pela IA. Tente novamente em instantes.'
   );
+}
+
+export interface BossDefeatNarrativeSessionContext {
+  id: string;
+  sportKey: string;
+  startedAt: Date | string;
+  durationSeconds?: number;
+  rpe?: number;
+  sessionalLoad?: number;
+  metrics?: Record<string, any>;
+}
+
+export interface GenerateBossDefeatNarrativeParams {
+  boss: {
+    bossName: string;
+    bossTitle: string;
+    lockedLevel: number;
+    targetLevel: number;
+    sourceTierTitle: string;
+    targetTierTitle: string;
+    universe: RankUniverse;
+    difficultyBadge: string;
+    lore?: string;
+    drawnSportNames: string[];
+    completedConditions?: DefeatedBossConditionSnapshot[];
+  };
+  decisiveSessions: readonly BossDefeatNarrativeSessionContext[];
+  promoted: boolean;
+  unlockedBankedXp: number;
+  allowAI?: boolean;
+  aiClientOverride?: GoogleGenAI | null;
+}
+
+function summarizeSessionForNarrative(s: BossDefeatNarrativeSessionContext): Record<string, unknown> {
+  const m = s.metrics ?? {};
+  const durationMinutes = s.durationSeconds ? Math.round(s.durationSeconds / 60) : null;
+  const distanceKm =
+    typeof m.distanceMeters === 'number' && m.distanceMeters > 0
+      ? Math.round((m.distanceMeters / 1000) * 100) / 100
+      : null;
+  const totalVolumeKg =
+    typeof m.totalVolumeKg === 'number' && m.totalVolumeKg > 0
+      ? Math.round(m.totalVolumeKg)
+      : null;
+  const roundsCount =
+    typeof m.roundsCount === 'number' && m.roundsCount > 0 ? m.roundsCount : null;
+
+  return {
+    sportKey: s.sportKey,
+    date: new Date(s.startedAt).toISOString().slice(0, 10),
+    durationMinutes,
+    rpe: s.rpe ?? null,
+    sRpeAu: s.sessionalLoad ?? null,
+    ...(totalVolumeKg != null ? { totalVolumeKg } : {}),
+    ...(distanceKm != null ? { distanceKm } : {}),
+    ...(roundsCount != null ? { roundsCount } : {}),
+  };
+}
+
+function buildDeterministicDefeatNarrative(
+  params: GenerateBossDefeatNarrativeParams
+): string {
+  const { boss, decisiveSessions, promoted } = params;
+  const sportsLabel = boss.drawnSportNames.join(' e ');
+  const condHighlights = (boss.completedConditions ?? [])
+    .slice(0, 2)
+    .map(
+      (c) =>
+        `${c.label} (${Math.round(c.currentValue * 10) / 10} ${c.unit})`
+    )
+    .join(' e ');
+
+  const sessionCount = decisiveSessions.length;
+  const totalMinutes = decisiveSessions.reduce(
+    (sum, s) => sum + Math.round((s.durationSeconds ?? 0) / 60),
+    0
+  );
+
+  const featClause = condHighlights
+    ? `cumprindo ${condHighlights}`
+    : sessionCount > 0
+      ? `em ${sessionCount} ${sessionCount === 1 ? 'sessão decisiva' : 'sessões decisivas'} (${totalMinutes} min acumulados) de ${sportsLabel}`
+      : `no desafio de ${sportsLabel}`;
+
+  const outcomeClause = promoted
+    ? `derrubando o guardião do Nv. ${boss.lockedLevel} e selando a ascensão para o Nv. ${boss.targetLevel} (${boss.targetTierTitle})`
+    : `zerando o HP do guardião do Nv. ${boss.lockedLevel} e abrindo o portão rumo ao Nv. ${boss.targetLevel} (${boss.targetTierTitle})`;
+
+  return `Em ${sportsLabel}, você superou ${boss.bossName} ${featClause}, ${outcomeClause}.`;
+}
+
+/**
+ * Gera via Gemini (com fallback determinístico seguro) uma narrativa épica e factual
+ * descrevendo como o atleta derrotou o Guardião do nível, usando apenas os dados reais
+ * das sessões decisivas e condições cumpridas.
+ */
+export async function generateBossDefeatNarrative(
+  params: GenerateBossDefeatNarrativeParams
+): Promise<{ narrative: string; modelUsed: string }> {
+  const { boss, decisiveSessions, promoted, unlockedBankedXp, allowAI = true, aiClientOverride } =
+    params;
+
+  const fallbackNarrative = buildDeterministicDefeatNarrative(params);
+  const aiClient = aiClientOverride !== undefined ? aiClientOverride : getSharedGeminiClient();
+
+  if (!aiClient || (!allowAI && aiClientOverride === undefined)) {
+    return { narrative: fallbackNarrative, modelUsed: 'deterministic-fallback' };
+  }
+
+  const universeLabel = RANK_UNIVERSE_LABELS[boss.universe] ?? boss.universe;
+  const sessionPayloads = decisiveSessions.slice(0, 6).map(summarizeSessionForNarrative);
+
+  const prompt = `Você é o Cronista Épico de Telemetria Esportiva do PACELOG.
+Escreva uma crônica curta, marcante e cinematográfica (2 a 3 frases, máximo 420 caracteres) narrando COMO o atleta derrotou o Guardião de Patamar abaixo.
+
+REGRAS INVIOLÁVEIS:
+- Use EXCLUSIVAMENTE os números, esportes e feitos presentes nos dados reais abaixo. NUNCA invente cargas, distâncias, tempos ou métricas ausentes.
+- Misture a atmosfera épica do universo "${universeLabel}" com os feitos reais das sessões decisivas (volume, distância, rounds, duração, RPE/sRPE ou metas cumpridas).
+- Fale em segunda pessoa ("você") em português do Brasil, tom vibrante e técnico (estilo Precision Telemetry), sem clichês genéricos e sem diagnósticos médicos.
+
+DADOS DO GUARDIÃO DERROTADO:
+- Guardião: ${boss.bossName} (${boss.bossTitle})
+- Transição de Nível: Nv. ${boss.lockedLevel} (${boss.sourceTierTitle}) → Nv. ${boss.targetLevel} (${boss.targetTierTitle})
+- Universo / Dificuldade: ${universeLabel} • ${boss.difficultyBadge}
+- Lore original: ${boss.lore || 'Guardião da passagem de patamar'}
+- Modalidades do desafio: ${boss.drawnSportNames.join(', ')}
+- Resultado imediato: ${promoted ? `Ascensão concluída para Nv. ${boss.targetLevel} (+${unlockedBankedXp} XP liberados)` : `Portão do Nv. ${boss.targetLevel} aberto (HP 0%)`}
+- Metas cumpridas pelo atleta: ${JSON.stringify(boss.completedConditions ?? [])}
+- Sessões decisivas que zeraram o HP do Guardião: ${JSON.stringify(sessionPayloads)}
+
+Retorne APENAS JSON válido no formato:
+{
+  "narrative": "Crônica de 2 a 3 frases descrevendo como você derrotou o Guardião usando os números reais."
+}`;
+
+  try {
+    const { response, modelUsed } = await generateGeminiWithFallback(aiClient, {
+      primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
+      fallbackModel: FALLBACK_GEMINI_MODEL,
+      contents: prompt,
+      config: { responseMimeType: 'application/json', temperature: 0.65 },
+      timeoutMs: 10_000,
+      traceLabel: `BossDefeatNarrative(lv${boss.lockedLevel}_to_${boss.targetLevel})`,
+    });
+
+    const rawText = (response?.text ?? '').trim();
+    if (rawText) {
+      const jsonMatch =
+        rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || rawText.match(/(\{[\s\S]*\})/);
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[1].trim() : rawText);
+      const validated = AIBossDefeatNarrativeResponseSchema.parse(parsed);
+      return {
+        narrative: validated.narrative,
+        modelUsed: formatAiModelLabel(modelUsed),
+      };
+    }
+  } catch (err) {
+    console.warn(
+      '[BossGateGenerator] Defeat narrative AI generation failed, using deterministic fallback:',
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+
+  return { narrative: fallbackNarrative, modelUsed: 'deterministic-fallback' };
 }

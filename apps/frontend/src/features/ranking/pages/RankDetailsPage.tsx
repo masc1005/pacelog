@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { rankingApi } from '../../../services/ranking.api';
 import { ArrowLeft, Flame, Shield, Target, Trophy } from 'lucide-react';
 import { BASE_RANKING_MAX_LEVEL, RANK_UNIVERSE_LABELS } from '@pacelog/shared';
 import type { RankingDetails } from '@pacelog/shared';
@@ -376,6 +377,19 @@ function TimelineSection({ details }: { details: RankingDetails }) {
 
 export function RankDetailsPage() {
   const { details, isLoading, error, refresh } = useRankingDetails();
+  const [generatingBossId, setGeneratingBossId] = useState<string | null>(null);
+
+  const handleGenerateBossNarrative = async (bossId: string) => {
+    setGeneratingBossId(bossId);
+    try {
+      await rankingApi.generateBossDefeatNarrative(bossId);
+      await refresh();
+    } catch {
+      // silencioso
+    } finally {
+      setGeneratingBossId(null);
+    }
+  };
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-8 pt-4 font-sans">
@@ -428,7 +442,11 @@ export function RankDetailsPage() {
           <HighlightsSection details={details} />
           <NextTierSection details={details} />
           <SportsSection details={details} />
-          <BossBestiarySection defeatedBosses={details.defeatedBosses ?? []} />
+          <BossBestiarySection
+            defeatedBosses={details.defeatedBosses ?? []}
+            onGenerateNarrative={handleGenerateBossNarrative}
+            generatingBossId={generatingBossId}
+          />
           <TimelineSection details={details} />
         </>
       ) : null}

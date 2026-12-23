@@ -58,6 +58,16 @@ export class RankingController {
       next(error);
     }
   }
+
+  async generateBossNarrative(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const bossId = String(Array.isArray(req.params.bossId) ? req.params.bossId[0] : req.params.bossId);
+      const updated = await rankingService.generateBossDefeatNarrative(req.userId!, bossId);
+      res.status(200).json(updated);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const rankingController = new RankingController();

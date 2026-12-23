@@ -29,6 +29,12 @@ const bossRerollLimiter = createUserRateLimit({
   windowSeconds: 60 * 60,
 });
 
+const bossNarrativeLimiter = createUserRateLimit({
+  scope: 'ai:boss-narrative',
+  maxRequests: 20,
+  windowSeconds: 60 * 60,
+});
+
 rankingRoutes.use(requireAuth);
 
 rankingRoutes.get('/', rankingRefreshLimiter, (req, res, next) =>
@@ -54,4 +60,7 @@ rankingRoutes.post(
   bossRerollLimiter,
   validate(RerollBossInputSchema),
   (req, res, next) => rankingController.rerollBoss(req, res, next)
+);
+rankingRoutes.post('/boss/:bossId/narrative', bossNarrativeLimiter, (req, res, next) =>
+  rankingController.generateBossNarrative(req, res, next)
 );

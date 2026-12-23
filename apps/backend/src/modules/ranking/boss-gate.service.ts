@@ -1,3 +1,4 @@
+import type { GoogleGenAI } from '@google/genai';
 import {
   BASE_RANKING_MAX_LEVEL,
   BOSS_TACTICAL_REROLL_COOLDOWN_DAYS,
@@ -22,6 +23,7 @@ import {
 } from './boss-gate.model.js';
 import {
   BossAISpawnUnavailableError,
+  generateBossDefeatNarrative,
   generateBossGateChallenge,
   type ActiveSportCandidate,
   type BossCalibrationSessionItem,
@@ -558,6 +560,12 @@ export function normalizeDefeatedSummary(
     drawnSports: [...(b.drawnSports ?? [])],
     drawnSportNames: [...(b.drawnSportNames ?? [])],
     decisiveSessionIds: [...(b.decisiveSessionIds ?? [])],
+    lore: b.lore,
+    defeatNarrative: b.defeatNarrative ?? null,
+    defeatNarrativeModelUsed: b.defeatNarrativeModelUsed ?? null,
+    completedConditions: Array.isArray(b.completedConditions)
+      ? b.completedConditions.map((c: any) => ({ ...c }))
+      : undefined,
     sourceTierLevel: b.sourceTierLevel ?? b.lockedLevel,
     sourceTierTitle: b.sourceTierTitle ?? sourceTier.title,
     sourceUniverse: b.sourceUniverse ?? b.universe ?? sourceTier.universe,
@@ -870,6 +878,34 @@ export class BossGateService {
           ? Math.max(0, Math.round(totalOverallPoints - defeatedBoss.gateMinPoints))
           : 0;
         const defeatedAtIso = new Date().toISOString();
+        const completedConditionsSnapshot = evaluation.conditions.map((c) => ({
+          label: c.label,
+          sportName: c.sportName,
+          targetValue: c.targetValue,
+          currentValue: c.currentValue,
+          unit: c.unit,
+        }));
+        const decisiveSet = new Set(evaluation.decisiveSessionIds);
+        const decisiveSessions = sessions.filter((s) => decisiveSet.has(s.id));
+
+        const narrativeResult = await generateBossDefeatNarrative({
+          boss: {
+            bossName: defeatedBoss.bossName,
+            bossTitle: defeatedBoss.bossTitle,
+            lockedLevel: defeatedBoss.lockedLevel,
+            targetLevel: defeatedBoss.targetLevel,
+            sourceTierTitle: defeatedBoss.sourceTierTitle ?? prevTier.title,
+            targetTierTitle: defeatedBoss.targetTierTitle,
+            universe: defeatedBoss.universe,
+            difficultyBadge: defeatedBoss.difficultyBadge,
+            lore: defeatedBoss.lore,
+            drawnSportNames: defeatedBoss.drawnSportNames,
+            completedConditions: completedConditionsSnapshot,
+          },
+          decisiveSessions,
+          promoted: hasReachedXpGate,
+          unlockedBankedXp,
+        });
 
         const summaryItem: DefeatedBossSummaryDTO = {
           id: defeatedBoss.id,
@@ -887,6 +923,10 @@ export class BossGateService {
           isEraMilestone: defeatedBoss.isEraMilestone,
           drawnSports: defeatedBoss.drawnSports,
           drawnSportNames: defeatedBoss.drawnSportNames,
+          lore: defeatedBoss.lore,
+          defeatNarrative: narrativeResult.narrative,
+          defeatNarrativeModelUsed: narrativeResult.modelUsed,
+          completedConditions: completedConditionsSnapshot,
           defeatedAt: defeatedAtIso,
           decisiveSessionIds: evaluation.decisiveSessionIds,
           unlockedBankedXp,
@@ -906,6 +946,7 @@ export class BossGateService {
           accentColor: nextUnlockedTier.accentColor,
           universe: nextUnlockedTier.universe,
           unlockedBankedXp,
+          defeatNarrative: narrativeResult.narrative,
           defeatedAt: defeatedAtIso,
         };
 
@@ -1185,6 +1226,72 @@ export class BossGateService {
           : 'A IA está temporariamente indisponível para adaptar a prova.';
       throw new HttpError(503, 'BOSS_AI_UNAVAILABLE', { message: msg });
     }
+  }
+
+  /**
+   * Gera (ou regenera) e persiste a crônica IA de derrota para um Guardião já presente
+   * no histórico `defeatedBosses` do usuário (inclusive bosses legados sem narrativa).
+   */
+  async generateDefeatNarrativeForBoss(params: {
+    userId: string;
+    bossId: string;
+    sessions: readonly BossCalibrationSessionItem[];
+    allowAI?: boolean;
+    aiClientOverride?: GoogleGenAI | null;
+  }): Promise<DefeatedBossSummaryDTO> {
+    const { userId, bossId, sessions, allowAI = true, aiClientOverride } = params;
+    return this.withUserLock(userId, async () => {
+      const doc = await BossGateProgressModel.findOne({ userId });
+      if (!doc) {
+        throw new HttpError(404, 'DEFEATED_BOSS_NOT_FOUND', {
+          message: 'Guardião derrotado não encontrado.',
+        });
+      }
+
+      const idx = (doc.defeatedBosses ?? []).findIndex((b) => b.id === bossId);
+      if (idx === -1) {
+        throw new HttpError(404, 'DEFEATED_BOSS_NOT_FOUND', {
+          message: 'Guardião derrotado não encontrado.',
+        });
+      }
+
+      const target = normalizeDefeatedSummary(doc.defeatedBosses[idx]);
+      const decisiveSet = new Set(target.decisiveSessionIds ?? []);
+      const decisiveSessions = sessions.filter((s) => decisiveSet.has(s.id));
+
+      const narrativeResult = await generateBossDefeatNarrative({
+        boss: {
+          bossName: target.bossName,
+          bossTitle: target.bossTitle,
+          lockedLevel: target.lockedLevel,
+          targetLevel: target.targetLevel,
+          sourceTierTitle: target.sourceTierTitle,
+          targetTierTitle: target.targetTierTitle,
+          universe: target.universe,
+          difficultyBadge: target.difficultyBadge,
+          lore: target.lore,
+          drawnSportNames: target.drawnSportNames,
+          completedConditions: target.completedConditions,
+        },
+        decisiveSessions,
+        promoted: true,
+        unlockedBankedXp: target.unlockedBankedXp,
+        allowAI,
+        aiClientOverride,
+      });
+
+      const updated: DefeatedBossSummaryDTO = {
+        ...target,
+        defeatNarrative: narrativeResult.narrative,
+        defeatNarrativeModelUsed: narrativeResult.modelUsed,
+      };
+
+      doc.defeatedBosses[idx] = updated;
+      doc.markModified('defeatedBosses');
+      await doc.save();
+
+      return updated;
+    });
   }
 }
 
