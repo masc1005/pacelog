@@ -4,6 +4,18 @@ import { MemoryRouter } from 'react-router-dom';
 import type { BossDefeatedEventDTO, DefeatedBossSummaryDTO } from '@pacelog/shared';
 import { BossBestiarySection } from './BossBestiarySection';
 import { BossDefeatedModal } from './BossDefeatedModal';
+import { DefeatedBossDetailSheet } from './DefeatedBossDetailSheet';
+
+vi.mock('../../../components/ui/AppBottomSheet', () => ({
+  AppBottomSheet: ({ isOpen, title, subtitle, children }: any) =>
+    isOpen ? (
+      <div data-testid="mock-bottom-sheet">
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+        {children}
+      </div>
+    ) : null,
+}));
 
 const bossLv1: DefeatedBossSummaryDTO = {
   id: 'boss-1',
@@ -104,5 +116,29 @@ describe('BossBestiarySection & BossDefeatedModal — Guardiões por Nível + Na
     expect(html).toContain('boss-defeated-modal-narrative');
     expect(html).toContain('Crônica da Vitória');
     expect(html).toContain('Você superou a Sentinela do Pátio com 5.200 kg de volume total!');
+  });
+
+  it('renderiza o DefeatedBossDetailSheet com metas cumpridas, crônica IA e botão de geração para legados', () => {
+    const htmlWithNarrative = renderToStaticMarkup(
+      <DefeatedBossDetailSheet
+        boss={bossLv1}
+        onClose={vi.fn()}
+        onGenerateNarrative={vi.fn()}
+      />
+    );
+    expect(htmlWithNarrative).toContain('Sentinela do Pátio');
+    expect(htmlWithNarrative).toContain('NV 1 Superado');
+    expect(htmlWithNarrative).toContain('Crônica da Vitória');
+    expect(htmlWithNarrative).toContain('5.200 / 5.000 kg');
+
+    const htmlLegacy = renderToStaticMarkup(
+      <DefeatedBossDetailSheet
+        boss={bossLv2Legacy}
+        onClose={vi.fn()}
+        onGenerateNarrative={vi.fn()}
+      />
+    );
+    expect(htmlLegacy).toContain('Guardião do Ritmo');
+    expect(htmlLegacy).toContain('Gerar crônica da vitória com IA');
   });
 });

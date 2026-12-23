@@ -41,21 +41,21 @@ describe('TechniqueSelector & ActiveStrengthFloatingBar — blindagem visual mob
     }
   });
 
-  it('posiciona o widget flutuante acima da BottomNav com safe-area e o oculta na aba Musculação de Sessões', () => {
-    const htmlHome = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/']}>
-        <ActiveStrengthFloatingBar />
-      </MemoryRouter>
-    );
-    expect(htmlHome).toContain('Treino em Andamento');
-    expect(htmlHome).toContain('safe-area-inset-bottom');
-    expect(htmlHome).toContain('z-[45]');
-
-    const htmlStrengthTab = renderToStaticMarkup(
+  it('posiciona o widget flutuante acima da BottomNav com safe-area, exibe ao sair para /sessions?tab=strength e oculta dentro de /strength/*', () => {
+    const htmlSessionsStrength = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/sessions?tab=strength']}>
         <ActiveStrengthFloatingBar />
       </MemoryRouter>
     );
-    expect(htmlStrengthTab).toBe('');
+    expect(htmlSessionsStrength).toContain('Treino em Andamento');
+    expect(htmlSessionsStrength).toContain('safe-area-inset-bottom');
+    expect(htmlSessionsStrength).toContain('z-[45]');
+
+    const htmlInsideActive = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/strength/active']}>
+        <ActiveStrengthFloatingBar />
+      </MemoryRouter>
+    );
+    expect(htmlInsideActive).toBe('');
   });
 });

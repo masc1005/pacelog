@@ -13,13 +13,8 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
 
-  // Não exibe se não houver sessão ativa, se já estiver na tela de treino/revisão
-  // ou na aba Musculação de Sessões (que já exibe o banner dedicado "Sessão em andamento")
-  const isStrengthSessionsTab =
-    location.pathname === '/sessions' &&
-    new URLSearchParams(location.search).get('tab') === 'strength';
-
-  if (!session || location.pathname.startsWith('/strength') || isStrengthSessionsTab) {
+  // Não exibe se não houver sessão ativa ou se o usuário já estiver na tela de treino/revisão
+  if (!session || location.pathname.startsWith('/strength')) {
     return null;
   }
 
