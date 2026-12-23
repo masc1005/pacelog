@@ -21,7 +21,12 @@ import { readinessApi } from '../../services/readiness.api';
 import { useToast } from '../../contexts/ToastContext';
 import { useSettings } from '../../hooks/useSettings';
 import { useAuth } from '../../contexts/AuthContext';
-import { dedupeSwrFetch, getSwrEntry, syncSwrCacheUser } from '../../lib/swrCache';
+import {
+  dedupeSwrFetch,
+  getSwrEntry,
+  invalidateSwrByPrefix,
+  syncSwrCacheUser,
+} from '../../lib/swrCache';
 import type { DailyReadinessDTO, DailyReadinessOverviewDTO } from '@pacelog/shared';
 import { InjuryTrackerModal } from '../../features/injuries/components/InjuryTrackerModal';
 import { useInjuries } from '../../features/injuries/hooks/useInjuries';
@@ -163,6 +168,8 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
         soreRegions: muscleRecovery <= 2 ? soreRegions : [],
       });
       onSaved?.(saved);
+      invalidateSwrByPrefix('readiness:');
+      invalidateSwrByPrefix('schedule:');
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent(READINESS_UPDATED_EVENT, { detail: saved }));
       }
