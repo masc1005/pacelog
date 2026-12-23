@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useActiveStrengthSession } from '../../features/strength/hooks/useActiveStrengthSession';
 import { useSessionTimer, formatDuration } from '../../features/strength/hooks/useSessionTimer';
 import { strengthApi } from '../../services/strength.api';
-import { Dumbbell, ArrowRight, X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
+import { VelocityStrengthIcon } from '../brand/BrandIcons';
 
 export const ActiveStrengthFloatingBar: React.FC = () => {
   const location = useLocation();
@@ -46,8 +47,8 @@ export const ActiveStrengthFloatingBar: React.FC = () => {
           className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0"
           onClick={() => navigate('/strength/active')}
         >
-          <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-[#C8FF47]/15 border border-[#C8FF47]/35 text-[#C8FF47] shrink-0">
-            <Dumbbell className="w-4 h-4" />
+          <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-[#C8FF47]/15 border border-[#C8FF47]/35 shrink-0">
+            <VelocityStrengthIcon className="w-4 h-4" />
             <span
               className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${
                 isPaused ? 'bg-[#F59E0B]' : 'bg-[#C8FF47]'

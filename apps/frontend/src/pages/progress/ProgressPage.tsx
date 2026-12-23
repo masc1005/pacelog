@@ -2,16 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import {
-  Activity,
-  BarChart2,
-  Target,
-  Trophy,
   AlertTriangle,
-  Scale,
-  HeartPulse,
   ScanLine,
   Sparkles,
 } from 'lucide-react';
+import {
+  VelocityHeartIcon,
+  VelocityProgressIcon,
+  VelocityRunningIcon,
+  VelocityScaleIcon,
+  VelocityTargetIcon,
+  VelocityTrophyIcon,
+  type VelocityIconComponent,
+} from '../../components/brand/BrandIcons';
 import { apiClient } from '../../lib/api';
 import type {
   ProgressOverviewDTO,
@@ -44,11 +47,11 @@ type WeightHistory = {
   deltaKg: number;
 };
 
-const TABS: { key: ProgressSubTab; label: string; icon: React.ElementType }[] = [
-  { key: 'general', label: 'Geral', icon: BarChart2 },
-  { key: 'body', label: 'Corpo', icon: HeartPulse },
-  { key: 'goals', label: 'Metas', icon: Target },
-  { key: 'rank', label: 'Rank', icon: Trophy },
+const TABS: { key: ProgressSubTab; label: string; icon: VelocityIconComponent }[] = [
+  { key: 'general', label: 'Geral', icon: VelocityProgressIcon },
+  { key: 'body', label: 'Corpo', icon: VelocityHeartIcon },
+  { key: 'goals', label: 'Metas', icon: VelocityTargetIcon },
+  { key: 'rank', label: 'Rank', icon: VelocityTrophyIcon },
 ];
 
 function parseTabParam(raw: string | null): ProgressSubTab {
@@ -279,7 +282,11 @@ export const ProgressPage: React.FC = () => {
                   : 'text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Icon
+                className="h-3.5 w-3.5 shrink-0"
+                variant={active ? 'mono' : 'velocity'}
+                aria-hidden="true"
+              />
               <span className="truncate">{tab.label}</span>
             </button>
           );
@@ -343,7 +350,7 @@ export const ProgressPage: React.FC = () => {
           ) : (
             !summary && (
               <div className="flex flex-col items-center justify-center py-10 gap-2.5">
-                <Activity className="h-7 w-7 text-[#64748B]" />
+                <VelocityRunningIcon className="h-7 w-7" />
                 <p className="font-sans text-xs text-[#94A3B8]">
                   Nenhum dado de progresso disponível para o período.
                 </p>
@@ -366,8 +373,8 @@ export const ProgressPage: React.FC = () => {
           <Card className="p-5 border-white/[0.06] bg-[#0E1520] rounded-2xl flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#151E2C] flex items-center justify-center text-[#94A3B8] shrink-0">
-                  <Scale className="h-4 w-4" />
+                <div className="w-9 h-9 rounded-xl bg-[#151E2C] flex items-center justify-center shrink-0">
+                  <VelocityScaleIcon className="h-4 w-4" />
                 </div>
                 <div className="flex flex-col">
                   <h2 className="font-sans text-sm font-semibold text-[#F1F5F9]">

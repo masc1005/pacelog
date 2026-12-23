@@ -6,18 +6,13 @@ import {
   Moon,
   Check,
   RefreshCw,
-  Calendar,
-  Activity,
-  Flame,
-  Sun,
-  Zap,
-  Dumbbell,
-  Waves,
-  Bike,
-  Shield,
   Clock,
-  Music,
 } from 'lucide-react';
+import {
+  VELOCITY_SPORT_ICONS,
+  VelocityCalendarIcon,
+  type VelocityIconComponent,
+} from '../brand/BrandIcons';
 import { clsx } from 'clsx';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
@@ -63,7 +58,7 @@ const SPORT_META: Record<
     color: string;
     defaultDuration: number;
     defaultSessions: number;
-    icon: React.ElementType;
+    icon: VelocityIconComponent;
   }
 > = {
   strength: {
@@ -71,63 +66,63 @@ const SPORT_META: Record<
     color: '#9B7BFF',
     defaultDuration: 50,
     defaultSessions: 3,
-    icon: Dumbbell,
+    icon: VELOCITY_SPORT_ICONS.strength,
   },
   running: {
     name: 'Corrida',
     color: '#34D399',
     defaultDuration: 45,
     defaultSessions: 2,
-    icon: Activity,
+    icon: VELOCITY_SPORT_ICONS.running,
   },
   boxing: {
     name: 'Boxe',
     color: '#FF6B4A',
     defaultDuration: 60,
     defaultSessions: 2,
-    icon: Zap,
+    icon: VELOCITY_SPORT_ICONS.boxing,
   },
   jiujitsu: {
     name: 'Jiu-Jitsu',
     color: '#F59E0B',
     defaultDuration: 60,
     defaultSessions: 2,
-    icon: Shield,
+    icon: VELOCITY_SPORT_ICONS.jiujitsu,
   },
   football: {
     name: 'Futebol',
     color: '#C8FF47',
     defaultDuration: 60,
     defaultSessions: 1,
-    icon: Flame,
+    icon: VELOCITY_SPORT_ICONS.football,
   },
   futevolei: {
     name: 'Futevôlei',
     color: '#F59E0B',
     defaultDuration: 60,
     defaultSessions: 2,
-    icon: Sun,
+    icon: VELOCITY_SPORT_ICONS.futevolei,
   },
   cycling: {
     name: 'Ciclismo',
     color: '#34D399',
     defaultDuration: 60,
     defaultSessions: 2,
-    icon: Bike,
+    icon: VELOCITY_SPORT_ICONS.cycling,
   },
   swimming: {
     name: 'Natação',
     color: '#38BDF8',
     defaultDuration: 45,
     defaultSessions: 2,
-    icon: Waves,
+    icon: VELOCITY_SPORT_ICONS.swimming,
   },
   fitdance: {
     name: 'FitDance',
     color: '#A78BFA',
     defaultDuration: 50,
     defaultSessions: 3,
-    icon: Music,
+    icon: VELOCITY_SPORT_ICONS.fitdance,
   },
 };
 
@@ -635,7 +630,7 @@ export const AIScheduleBuilderModal: React.FC<AIScheduleBuilderModalProps> = ({
             <div className="p-4 rounded-2xl bg-[#151E2C] flex flex-col gap-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-[#9B7BFF]" />
+                  <VelocityCalendarIcon className="h-4 w-4 text-[#9B7BFF]" variant="mono" />
                   <h3 className="font-sans text-sm font-bold text-[#F1F5F9]">
                     Sugestão da Semana
                   </h3>

@@ -1,36 +1,42 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { House, ListChecks, ChartNoAxesCombined, CircleUserRound, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { clsx } from 'clsx';
 import { SessionCreatorSheet } from '../navigation/SessionCreatorSheet';
+import {
+  VelocityHomeIcon,
+  VelocitySessionsIcon,
+  VelocityProgressIcon,
+  VelocityProfileIcon,
+} from '../brand/BrandIcons';
 
 const NAV_DESTINATIONS = [
   {
     key: 'home',
     label: 'Início',
     href: '/',
-    icon: House,
+    icon: VelocityHomeIcon,
     exact: true,
   },
   {
     key: 'sessions',
     label: 'Sessões',
     href: '/sessions',
-    icon: ListChecks,
+    icon: VelocitySessionsIcon,
     exact: false,
   },
   {
     key: 'progress',
     label: 'Progresso',
     href: '/progress',
-    icon: ChartNoAxesCombined,
+    icon: VelocityProgressIcon,
     exact: false,
   },
   {
     key: 'profile',
     label: 'Perfil',
     href: '/profile',
-    icon: CircleUserRound,
+    icon: VelocityProfileIcon,
     exact: false,
   },
 ];
@@ -102,7 +108,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
                   active ? 'text-[#C8FF47]' : 'text-[#64748B] hover:text-[#F1F5F9]'
                 )}
               >
-                <Icon className="h-5 w-5 transition-transform" aria-hidden="true" />
+                <Icon
+                  className="h-5 w-5 transition-transform"
+                  variant={active ? 'velocity' : 'mono'}
+                  aria-hidden="true"
+                />
                 <span className="text-[11px] font-sans font-medium tracking-tight">
                   {item.label}
                 </span>
@@ -148,7 +158,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onOpenSessionCreator }) =>
                   active ? 'text-[#C8FF47]' : 'text-[#64748B] hover:text-[#F1F5F9]'
                 )}
               >
-                <Icon className="h-5 w-5 transition-transform" aria-hidden="true" />
+                <Icon
+                  className="h-5 w-5 transition-transform"
+                  variant={active ? 'velocity' : 'mono'}
+                  aria-hidden="true"
+                />
                 <span className="text-[11px] font-sans font-medium tracking-tight">
                   {item.label}
                 </span>

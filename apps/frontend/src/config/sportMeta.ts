@@ -1,42 +1,35 @@
-import {
-  Activity,
-  Bike,
-  Dumbbell,
-  Flame,
-  Music,
-  Shield,
-  Sun,
-  Waves,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react';
 import type { SportKey, UserSportDTO } from '@pacelog/shared';
+import {
+  VELOCITY_SPORT_ICONS,
+  VelocityRunningIcon,
+  type VelocityIconComponent,
+} from '../components/brand/BrandIcons';
 
 export type SportBadgeVariant = 'cyan' | 'amber' | 'crimson' | 'purple' | 'green' | 'blue';
 
 export interface SportMetaItem {
   name: string;
   color: string;
-  icon: LucideIcon;
+  icon: VelocityIconComponent;
   badge: SportBadgeVariant;
 }
 
 export const SPORT_META: Record<SportKey, SportMetaItem> = {
-  running: { name: 'Corrida', color: '#5CA9E6', icon: Activity, badge: 'cyan' },
-  football: { name: 'Futebol', color: '#C8FF47', icon: Flame, badge: 'green' },
-  futevolei: { name: 'Futevôlei', color: '#FFB800', icon: Sun, badge: 'amber' },
-  boxing: { name: 'Boxe', color: '#FF6B35', icon: Zap, badge: 'crimson' },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: Shield, badge: 'crimson' },
-  strength: { name: 'Musculação', color: '#9B7BFF', icon: Dumbbell, badge: 'purple' },
-  swimming: { name: 'Natação', color: '#38BDF8', icon: Waves, badge: 'blue' },
-  cycling: { name: 'Ciclismo', color: '#10B981', icon: Bike, badge: 'green' },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music, badge: 'purple' },
+  running: { name: 'Corrida', color: '#5CA9E6', icon: VELOCITY_SPORT_ICONS.running, badge: 'cyan' },
+  football: { name: 'Futebol', color: '#C8FF47', icon: VELOCITY_SPORT_ICONS.football, badge: 'green' },
+  futevolei: { name: 'Futevôlei', color: '#FFB800', icon: VELOCITY_SPORT_ICONS.futevolei, badge: 'amber' },
+  boxing: { name: 'Boxe', color: '#FF6B35', icon: VELOCITY_SPORT_ICONS.boxing, badge: 'crimson' },
+  jiujitsu: { name: 'Jiu-Jitsu', color: '#E11D48', icon: VELOCITY_SPORT_ICONS.jiujitsu, badge: 'crimson' },
+  strength: { name: 'Musculação', color: '#9B7BFF', icon: VELOCITY_SPORT_ICONS.strength, badge: 'purple' },
+  swimming: { name: 'Natação', color: '#38BDF8', icon: VELOCITY_SPORT_ICONS.swimming, badge: 'blue' },
+  cycling: { name: 'Ciclismo', color: '#10B981', icon: VELOCITY_SPORT_ICONS.cycling, badge: 'green' },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: VELOCITY_SPORT_ICONS.fitdance, badge: 'purple' },
 };
 
 const DEFAULT_SPORT_META: SportMetaItem = {
   name: 'Treino',
   color: '#38BDF8',
-  icon: Activity,
+  icon: VelocityRunningIcon,
   badge: 'cyan',
 };
 

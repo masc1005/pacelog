@@ -6,32 +6,28 @@ import { GoalProgressBar } from './GoalProgressBar';
 import { useSettings } from '../../hooks/useSettings';
 import type { GoalDTO } from '@pacelog/shared';
 import {
-  Target,
-  Activity,
-  Flame,
-  Sun,
-  Zap,
-  Dumbbell,
-  Waves,
-  Bike,
-  Shield,
-  Clock,
   CheckCircle2,
   PauseCircle,
   AlertCircle,
-  Music,
 } from 'lucide-react';
+import {
+  VELOCITY_SPORT_ICONS,
+  VelocityChronoIcon,
+  VelocityRunningIcon,
+  VelocityTargetIcon,
+  type VelocityIconComponent,
+} from '../brand/BrandIcons';
 
-const sportMeta: Record<string, { name: string; color: string; icon: React.ElementType }> = {
-  running: { name: 'Corrida', color: '#38BDF8', icon: Activity },
-  football: { name: 'Futebol', color: '#34D399', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B4A', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: Shield },
-  strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
+const sportMeta: Record<string, { name: string; color: string; icon: VelocityIconComponent }> = {
+  running: { name: 'Corrida', color: '#38BDF8', icon: VELOCITY_SPORT_ICONS.running },
+  football: { name: 'Futebol', color: '#34D399', icon: VELOCITY_SPORT_ICONS.football },
+  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: VELOCITY_SPORT_ICONS.futevolei },
+  boxing: { name: 'Boxe', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.boxing },
+  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.jiujitsu },
+  strength: { name: 'Musculação', color: '#C8FF47', icon: VELOCITY_SPORT_ICONS.strength },
+  swimming: { name: 'Natação', color: '#22D3EE', icon: VELOCITY_SPORT_ICONS.swimming },
+  cycling: { name: 'Ciclismo', color: '#34D399', icon: VELOCITY_SPORT_ICONS.cycling },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: VELOCITY_SPORT_ICONS.fitdance },
 };
 
 interface GoalCardProps {
@@ -46,7 +42,7 @@ export const GoalCard: React.FC<GoalCardProps> = ({ goal }) => {
   const sportName = goal.sportKey
     ? customSport?.displayName || meta?.name || goal.sportKey
     : 'Geral';
-  const Icon = meta ? meta.icon : goal.sportKey ? Activity : Target;
+  const Icon = meta ? meta.icon : goal.sportKey ? VelocityRunningIcon : VelocityTargetIcon;
   const barColor =
     goal.status === 'completed' || goal.status === 'achieved' || (goal.progressPercent || 0) >= 100
       ? '#34D399'
@@ -93,7 +89,7 @@ export const GoalCard: React.FC<GoalCardProps> = ({ goal }) => {
         <div className="flex items-center gap-1.5 shrink-0">
           {goal.daysRemaining !== undefined && goal.daysRemaining > 0 && !isCompleted && (
             <span className="font-mono text-[10px] text-[#94A3B8] inline-flex items-center gap-0.5">
-              <Clock className="w-2.5 h-2.5" />
+              <VelocityChronoIcon className="w-3 h-3" variant="mono" />
               {goal.daysRemaining}d
             </span>
           )}

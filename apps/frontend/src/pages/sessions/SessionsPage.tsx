@@ -13,22 +13,19 @@ import {
   type FitDanceClassFormat,
 } from '@pacelog/shared';
 import {
-  Activity,
-  Zap,
-  Sun,
-  Dumbbell,
-  Flame,
   Search,
-  Waves,
-  Bike,
-  Shield,
-  Music,
   X,
-  History,
-  Calendar,
-  Clock,
   Pencil,
 } from 'lucide-react';
+import {
+  VELOCITY_SPORT_ICONS,
+  VelocityCalendarIcon,
+  VelocityChronoIcon,
+  VelocityHistoryIcon,
+  VelocityRunningIcon,
+  VelocityStrengthIcon,
+  type VelocityIconComponent,
+} from '../../components/brand/BrandIcons';
 import { formatDuration } from '../../lib/utils';
 import { useSettings } from '../../hooks/useSettings';
 import { useToast } from '../../contexts/ToastContext';
@@ -38,10 +35,10 @@ import { SchedulePage } from '../schedule/SchedulePage';
 
 type SessionsSubTab = 'schedule' | 'strength' | 'history';
 
-const SUB_TABS: { key: SessionsSubTab; label: string; icon: React.ElementType }[] = [
-  { key: 'schedule', label: 'Agenda', icon: Calendar },
-  { key: 'strength', label: 'Musculação', icon: Dumbbell },
-  { key: 'history', label: 'Histórico', icon: History },
+const SUB_TABS: { key: SessionsSubTab; label: string; icon: VelocityIconComponent }[] = [
+  { key: 'schedule', label: 'Agenda', icon: VelocityCalendarIcon },
+  { key: 'strength', label: 'Musculação', icon: VelocityStrengthIcon },
+  { key: 'history', label: 'Histórico', icon: VelocityHistoryIcon },
 ];
 
 const sportMeta: Record<
@@ -49,18 +46,18 @@ const sportMeta: Record<
   {
     name: string;
     color: string;
-    icon: React.ElementType;
+    icon: VelocityIconComponent;
   }
 > = {
-  running: { name: 'Corrida', color: '#38BDF8', icon: Activity },
-  football: { name: 'Futebol', color: '#34D399', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B4A', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: Shield },
-  strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
+  running: { name: 'Corrida', color: '#38BDF8', icon: VELOCITY_SPORT_ICONS.running },
+  football: { name: 'Futebol', color: '#34D399', icon: VELOCITY_SPORT_ICONS.football },
+  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: VELOCITY_SPORT_ICONS.futevolei },
+  boxing: { name: 'Boxe', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.boxing },
+  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.jiujitsu },
+  strength: { name: 'Musculação', color: '#C8FF47', icon: VELOCITY_SPORT_ICONS.strength },
+  swimming: { name: 'Natação', color: '#22D3EE', icon: VELOCITY_SPORT_ICONS.swimming },
+  cycling: { name: 'Ciclismo', color: '#34D399', icon: VELOCITY_SPORT_ICONS.cycling },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: VELOCITY_SPORT_ICONS.fitdance },
 };
 
 function startOfWeek(date: Date, weekStart: 'monday' | 'sunday' = 'monday'): Date {
@@ -218,7 +215,7 @@ export const SessionsPage: React.FC = () => {
     return {
       name: found?.displayName || base?.name || key,
       color: base?.color || '#38BDF8',
-      icon: base?.icon || Activity,
+      icon: base?.icon || VelocityRunningIcon,
     };
   };
 
@@ -390,7 +387,11 @@ export const SessionsPage: React.FC = () => {
                   : 'text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Icon
+                className="h-3.5 w-3.5 shrink-0"
+                variant={active ? 'mono' : 'velocity'}
+                aria-hidden="true"
+              />
               <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
@@ -462,7 +463,7 @@ export const SessionsPage: React.FC = () => {
                       : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#151E2C] hover:text-[#F1F5F9]'
                   }`}
                 >
-                  <Icon className="h-3 w-3" style={{ color: active ? meta.color : undefined }} />
+                  <Icon className="h-3.5 w-3.5" variant={active ? 'velocity' : 'mono'} />
                   <span>{meta.name}</span>
                 </button>
               );
@@ -477,7 +478,7 @@ export const SessionsPage: React.FC = () => {
             </div>
           ) : sessions.length === 0 ? (
             <Card className="p-10 flex flex-col items-center justify-center gap-2.5 bg-[#0E1520] border-white/[0.06]">
-              <Activity className="h-7 w-7 text-[#64748B]" />
+              <VelocityRunningIcon className="h-7 w-7" />
               <span className="font-sans text-sm text-[#94A3B8]">Nenhum treino registrado</span>
             </Card>
           ) : filteredSessions.length === 0 ? (
@@ -583,7 +584,7 @@ export const SessionsPage: React.FC = () => {
                                   aria-label={`Editar duração de ${meta.name}`}
                                   className="inline-flex items-center gap-1 font-mono text-[11px] text-[#94A3B8] hover:text-[#C8FF47] transition-colors cursor-pointer"
                                 >
-                                  <Clock className="h-2.5 w-2.5" />
+                                  <VelocityChronoIcon className="h-3 w-3" variant="mono" />
                                   <span>
                                     {session.sportKey === 'fitdance'
                                       ? `${Math.max(1, Math.round(session.durationSeconds / 60))} min`

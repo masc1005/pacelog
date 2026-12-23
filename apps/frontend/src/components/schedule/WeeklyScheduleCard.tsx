@@ -1,28 +1,25 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Calendar,
   Plus,
   Trash2,
   Play,
   Moon,
   Check,
   Clock,
-  Activity,
-  Flame,
-  Sun,
-  Zap,
-  Dumbbell,
-  Waves,
-  Bike,
-  Shield,
   ArrowRight,
   AlertTriangle,
   Pencil,
   RotateCcw,
-  Music,
   ChevronDown,
 } from 'lucide-react';
+import {
+  VELOCITY_SPORT_ICONS,
+  VelocityCalendarIcon,
+  VelocityRunningIcon,
+  VelocityStrengthIcon,
+  type VelocityIconComponent,
+} from '../brand/BrandIcons';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -102,17 +99,17 @@ function formatClockTime(timeStr: string, timeFormat?: '12h' | '24h'): string {
 
 const SPORT_META: Record<
   string,
-  { name: string; color: string; icon: React.ElementType }
+  { name: string; color: string; icon: VelocityIconComponent }
 > = {
-  running: { name: 'Corrida', color: '#38BDF8', icon: Activity },
-  football: { name: 'Futebol', color: '#34D399', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B4A', icon: Zap },
-  strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: Shield },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
+  running: { name: 'Corrida', color: '#38BDF8', icon: VELOCITY_SPORT_ICONS.running },
+  football: { name: 'Futebol', color: '#34D399', icon: VELOCITY_SPORT_ICONS.football },
+  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: VELOCITY_SPORT_ICONS.futevolei },
+  boxing: { name: 'Boxe', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.boxing },
+  strength: { name: 'Musculação', color: '#C8FF47', icon: VELOCITY_SPORT_ICONS.strength },
+  swimming: { name: 'Natação', color: '#22D3EE', icon: VELOCITY_SPORT_ICONS.swimming },
+  cycling: { name: 'Ciclismo', color: '#34D399', icon: VELOCITY_SPORT_ICONS.cycling },
+  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.jiujitsu },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: VELOCITY_SPORT_ICONS.fitdance },
 };
 
 const SPORT_MUSCLE_IMPACT: Partial<Record<SportKey, string[]>> = {
@@ -368,7 +365,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
         sportKey: s.sportKey as SportKey,
         name: s.displayName || base?.name || s.sportKey,
         color: base?.color || '#38BDF8',
-        icon: base?.icon || Activity,
+        icon: base?.icon || VelocityRunningIcon,
       };
     });
   }, [userSports]);
@@ -380,7 +377,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
       return {
         name: found?.displayName || base?.name || sportKey,
         color: base?.color || '#38BDF8',
-        icon: base?.icon || Activity,
+        icon: base?.icon || VelocityRunningIcon,
       };
     },
     [userSports]
@@ -765,7 +762,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
     const activeDayWorkouts = activePlan.workouts || [];
     const primaryWorkout = activeDayWorkouts[0];
     const primaryMeta = primaryWorkout ? resolveSportMeta(primaryWorkout.sportKey) : null;
-    const PrimaryIcon = primaryMeta ? primaryMeta.icon : Dumbbell;
+    const PrimaryIcon = primaryMeta ? primaryMeta.icon : VelocityStrengthIcon;
     const activeDayConflicts = primaryWorkout
       ? getWorkoutConflicts(primaryWorkout, selectedWeekday)
       : [];
@@ -1106,7 +1103,7 @@ export const WeeklyScheduleCard: React.FC<WeeklyScheduleCardProps> = ({
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-[#C8FF47] shrink-0" />
+            <VelocityCalendarIcon className="h-4 w-4 shrink-0" />
             <h2 className="font-sans text-base font-bold text-[#F1F5F9]">Agenda Semanal</h2>
           </div>
           <p className="font-mono text-[11px] text-[#94A3B8]">

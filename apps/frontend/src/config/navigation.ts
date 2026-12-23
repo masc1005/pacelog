@@ -1,23 +1,23 @@
+import { Plus } from 'lucide-react';
 import {
-  House,
-  ListChecks,
-  ChartNoAxesCombined,
-  CircleUserRound,
-  Plus,
-} from 'lucide-react';
+  VelocityHomeIcon,
+  VelocitySessionsIcon,
+  VelocityProgressIcon,
+  VelocityProfileIcon,
+} from '../components/brand/BrandIcons';
 
 export const primaryNavigation = [
   {
     key: 'home',
     label: 'Início',
     href: '/',
-    icon: House,
+    icon: VelocityHomeIcon,
   },
   {
     key: 'sessions',
     label: 'Sessões',
     href: '/sessions',
-    icon: ListChecks,
+    icon: VelocitySessionsIcon,
   },
   {
     key: 'create',
@@ -29,12 +29,12 @@ export const primaryNavigation = [
     key: 'progress',
     label: 'Progresso',
     href: '/progress',
-    icon: ChartNoAxesCombined,
+    icon: VelocityProgressIcon,
   },
   {
     key: 'profile',
     label: 'Perfil',
     href: '/profile',
-    icon: CircleUserRound,
+    icon: VelocityProfileIcon,
   },
 ] as const;

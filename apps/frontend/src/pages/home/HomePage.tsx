@@ -7,7 +7,8 @@ import { WeeklyScheduleCard } from '../../components/schedule/WeeklyScheduleCard
 import { DailyReadinessCard } from '../../components/readiness/DailyReadinessCard';
 import { BossHomeStrip } from '../../features/ranking/components/BossHomeStrip';
 import { useRankingSummary } from '../../features/ranking/hooks/useRankingSummary';
-import { Flame, ChevronRight, Clock } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { VelocityChronoIcon, VelocityFlameIcon } from '../../components/brand/BrandIcons';
 import type { ProgressSummaryDTO, ProgressOverviewDTO, LoadSummary } from '@pacelog/shared';
 import { apiClient } from '../../lib/api';
 import { SPORT_LABELS, formatDuration } from '../../lib/utils';
@@ -157,10 +158,11 @@ export const HomePage: React.FC = () => {
             <span className="font-sans text-xs font-medium text-[#94A3B8] truncate">
               Ofensiva
             </span>
-            <Flame
-              className={`w-3.5 h-3.5 shrink-0 ${
-                streakDays > 0 ? 'text-[#C8FF47]' : 'text-[#64748B]'
+            <VelocityFlameIcon
+              className={`w-4 h-4 shrink-0 ${
+                streakDays > 0 ? '' : 'text-[#64748B]'
               }`}
+              variant={streakDays > 0 ? 'velocity' : 'mono'}
             />
           </div>
 
@@ -224,7 +226,7 @@ export const HomePage: React.FC = () => {
 
           <div className="flex items-center gap-2 shrink-0">
             <span className="font-mono text-[11px] text-[#94A3B8] inline-flex items-center gap-1">
-              <Clock className="h-3 w-3 text-[#64748B]" />
+              <VelocityChronoIcon className="h-3.5 w-3.5 text-[#64748B]" variant="mono" />
               {formatDuration(lastSession.durationSeconds || 0)}
             </span>
             {lastSession.rpe != null && (

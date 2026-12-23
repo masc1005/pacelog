@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
 import { useSettings } from '../../hooks/useSettings';
-import { Activity, Dumbbell, Flame, Zap, Sun, Waves, Bike, Shield, Trophy, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import {
+  VelocityBoxingIcon,
+  VelocityCyclingIcon,
+  VelocityFootballIcon,
+  VelocityFutevoleiIcon,
+  VelocityJiuJitsuIcon,
+  VelocityRunningIcon,
+  VelocityStrengthIcon,
+  VelocitySwimmingIcon,
+  VelocityTrophyIcon,
+} from '../brand/BrandIcons';
 import {
   ATHLETIC_DOMAINS,
   ATHLETIC_DOMAIN_META,
@@ -13,15 +24,15 @@ interface AddCustomSportModalProps {
 }
 
 const AVAILABLE_ICONS = [
-  { name: 'Activity', icon: Activity },
-  { name: 'Dumbbell', icon: Dumbbell },
-  { name: 'Flame', icon: Flame },
-  { name: 'Zap', icon: Zap },
-  { name: 'Sun', icon: Sun },
-  { name: 'Waves', icon: Waves },
-  { name: 'Bike', icon: Bike },
-  { name: 'Shield', icon: Shield },
-  { name: 'Trophy', icon: Trophy },
+  { name: 'Activity', icon: VelocityRunningIcon },
+  { name: 'Dumbbell', icon: VelocityStrengthIcon },
+  { name: 'Flame', icon: VelocityFootballIcon },
+  { name: 'Zap', icon: VelocityBoxingIcon },
+  { name: 'Sun', icon: VelocityFutevoleiIcon },
+  { name: 'Waves', icon: VelocitySwimmingIcon },
+  { name: 'Bike', icon: VelocityCyclingIcon },
+  { name: 'Shield', icon: VelocityJiuJitsuIcon },
+  { name: 'Trophy', icon: VelocityTrophyIcon },
 ];
 
 const PRESET_COLORS = [
@@ -78,7 +89,7 @@ export const AddCustomSportModal: React.FC<AddCustomSportModalProps> = ({ onClos
               className="w-8 h-8 rounded-lg border flex items-center justify-center"
               style={{ backgroundColor: `${color}15`, borderColor: `${color}40`, color }}
             >
-              <Activity className="w-4 h-4" />
+              <VelocityRunningIcon className="w-4 h-4" />
             </div>
             <h3 className="font-sans text-base font-bold text-[#F1F5F9] ">
               Adicionar Esporte Personalizado

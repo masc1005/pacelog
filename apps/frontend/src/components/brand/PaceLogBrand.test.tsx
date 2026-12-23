@@ -1,12 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { SPORT_KEYS } from '@pacelog/shared';
 import { PaceLogLogo, PaceLogMark } from './PaceLogBrand';
 import {
+  VELOCITY_SPORT_ICONS,
+  VelocityCalendarIcon,
   VelocityChronoIcon,
+  VelocityDeviceIcon,
+  VelocityFlameIcon,
+  VelocityGearIcon,
+  VelocityGpsIcon,
   VelocityHeartIcon,
+  VelocityHistoryIcon,
+  VelocityHomeIcon,
   VelocityLoadIcon,
+  VelocityProfileIcon,
+  VelocityProgressIcon,
+  VelocityRashguardIcon,
   VelocityRunningIcon,
+  VelocityScaleIcon,
+  VelocitySessionsIcon,
+  VelocityShieldIcon,
   VelocityStrengthIcon,
+  VelocityTargetIcon,
+  VelocityTrophyIcon,
+  getVelocitySportIcon,
 } from './BrandIcons';
 
 describe('PaceLog Brand System V1.0 — vetores e iconografia Velocity Gradient', () => {
@@ -23,18 +41,59 @@ describe('PaceLog Brand System V1.0 — vetores e iconografia Velocity Gradient'
     expect(logoHtml).toContain('PRECISION TELEMETRY');
   });
 
-  it('renderiza todos os ícones funcionais com gradiente linear Velocity', () => {
-    const iconsHtml = renderToStaticMarkup(
+  it('cobre todas as 9 modalidades esportivas oficiais com ícones Velocity dedicados', () => {
+    for (const sportKey of SPORT_KEYS) {
+      const Icon = VELOCITY_SPORT_ICONS[sportKey];
+      expect(Icon).toBeDefined();
+      const html = renderToStaticMarkup(<Icon />);
+      expect(html).toContain('<svg');
+      expect(html).toContain('#A6F61A');
+      expect(html).toContain('#00DFFC');
+      expect(html).toContain('#0088A8');
+    }
+
+    const FallbackIcon = getVelocitySportIcon('esporte_custom_desconhecido');
+    expect(FallbackIcon).toBe(VelocityRunningIcon);
+  });
+
+  it('renderiza todos os ícones funcionais, de navegação e equipamentos com variante velocity e mono', () => {
+    const velocityHtml = renderToStaticMarkup(
       <div>
+        <VelocityHomeIcon />
+        <VelocitySessionsIcon />
+        <VelocityProgressIcon />
+        <VelocityProfileIcon />
         <VelocityRunningIcon />
         <VelocityStrengthIcon />
         <VelocityHeartIcon />
         <VelocityChronoIcon />
         <VelocityLoadIcon />
+        <VelocityGpsIcon />
+        <VelocityTargetIcon />
+        <VelocityFlameIcon />
+        <VelocityCalendarIcon />
+        <VelocityTrophyIcon />
+        <VelocityHistoryIcon />
+        <VelocityGearIcon />
+        <VelocityRashguardIcon />
+        <VelocityScaleIcon />
+        <VelocityShieldIcon />
+        <VelocityDeviceIcon />
       </div>
     );
-    expect(iconsHtml).toContain('#A6F61A');
-    expect(iconsHtml).toContain('#00DFFC');
-    expect(iconsHtml).toContain('#0088A8');
+    expect(velocityHtml).toContain('#A6F61A');
+    expect(velocityHtml).toContain('#00DFFC');
+    expect(velocityHtml).toContain('#0088A8');
+
+    const monoHtml = renderToStaticMarkup(
+      <div>
+        <VelocityHomeIcon variant="mono" />
+        <VelocityStrengthIcon variant="mono" />
+        <VelocityTargetIcon variant="mono" />
+        <VelocityTrophyIcon variant="mono" />
+      </div>
+    );
+    expect(monoHtml).toContain('currentColor');
+    expect(monoHtml).not.toContain('linearGradient');
   });
 });
