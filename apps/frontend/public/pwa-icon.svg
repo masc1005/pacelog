@@ -1,37 +1,74 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#0F1923;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#0B1117;stop-opacity:1" />
+    <radialGradient id="navyBg" cx="50%" cy="42%" r="72%">
+      <stop offset="0%" stop-color="#14213D" />
+      <stop offset="65%" stop-color="#0E1629" />
+      <stop offset="100%" stop-color="#070B14" />
+    </radialGradient>
+    <linearGradient id="bowlGrad" x1="15%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#A6F61A" />
+      <stop offset="52%" stop-color="#00DFFC" />
+      <stop offset="100%" stop-color="#0088A8" />
     </linearGradient>
-    <linearGradient id="cyan" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#40FFFF;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#00C8E0;stop-opacity:1" />
+    <linearGradient id="arrowGrad" x1="15%" y1="100%" x2="85%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="48%" stop-color="#00DFFC" />
+      <stop offset="100%" stop-color="#A6F61A" />
     </linearGradient>
-    <filter id="glow">
-      <feGaussianBlur stdDeviation="6" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <clipPath id="rounded">
-      <rect width="512" height="512" rx="112" ry="112"/>
-    </clipPath>
+    <linearGradient id="barsGrad" x1="20%" y1="0%" x2="40%" y2="100%">
+      <stop offset="0%" stop-color="#A6F61A" />
+      <stop offset="50%" stop-color="#00DFFC" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+    <radialGradient id="ambientGlow" cx="52%" cy="46%" r="44%">
+      <stop offset="0%" stop-color="#00DFFC" stop-opacity="0.24" />
+      <stop offset="55%" stop-color="#A6F61A" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#0E1629" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="telemetryGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94A3B8" stroke-opacity="0.08" stroke-width="1" />
+    </pattern>
   </defs>
-  <!-- Background -->
-  <rect width="512" height="512" rx="112" ry="112" fill="url(#bg)"/>
-  <!-- P letter mark -->
-  <g filter="url(#glow)" clip-path="url(#rounded)">
-    <!-- Vertical stem -->
-    <rect x="128" y="112" width="52" height="288" rx="10" fill="url(#cyan)"/>
-    <!-- Top horizontal bar -->
-    <rect x="128" y="112" width="184" height="52" rx="10" fill="url(#cyan)"/>
-    <!-- Middle horizontal bar -->
-    <rect x="128" y="232" width="184" height="52" rx="10" fill="url(#cyan)"/>
-    <!-- Right arc top -->
-    <rect x="260" y="112" width="52" height="172" rx="26" fill="url(#cyan)"/>
-    <!-- Speed slash -->
-    <rect x="290" y="270" width="52" height="180" rx="10" transform="rotate(-28 316 360)" fill="url(#cyan)" opacity="0.85"/>
+
+  <!-- Space Navy Base (full-bleed square for iOS maskable / rounded icon clipping) -->
+  <rect width="512" height="512" fill="url(#navyBg)" />
+  <rect width="512" height="512" fill="url(#telemetryGrid)" />
+  <rect width="512" height="512" fill="url(#ambientGlow)" />
+
+  <!-- Subtle Telemetry Crosshair Rings -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#00DFFC" stroke-opacity="0.14" stroke-width="1.5" />
+  <circle cx="256" cy="256" r="144" fill="none" stroke="#A6F61A" stroke-opacity="0.09" stroke-width="1" stroke-dasharray="6 8" />
+  <path d="M256 36V70M256 442V476M36 256H70M442 256H476" fill="none" stroke="#94A3B8" stroke-opacity="0.18" stroke-width="2" stroke-linecap="round" />
+
+  <!-- PaceLog Brand Mark (V1.0) -->
+  <g transform="translate(56 48) scale(3.4)">
+    <!-- 7 velocity telemetry bars as a single unified gradient sweep (Lime -> Cyan -> Royal Blue) -->
+    <path
+      d="M28 36 H74 L70 44.5 H25 Z M24 48 H63 L59 56 H21 Z M20 59.5 H49 L46 66.5 H18 Z M17 70 H40 L37 76.5 H15 Z M14 80 H34 L31 86 H12 Z M11 89.5 H29 L26 95 H9 Z M8 98.5 H24 L21 104 H6 Z"
+      fill="url(#barsGrad)"
+    />
+
+    <!-- Aerodynamic P arch -->
+    <path
+      d="M17 16 L76 16 C100 16 112 31 108 53 C104 74 87 86 64 86 L55 86 L61 71 C77 71 88 64 91 52 C94 40 87 31 73 31 L27 31 L17 16 Z"
+      fill="url(#bowlGrad)"
+    />
+
+    <!-- Upward progression arrow (Royal Blue -> Electric Cyan -> Neon Lime) -->
+    <path
+      d="M32 106 C38 82 50 66 66 56 L58 49 L86 44 L78 70 L70 63 C58 72 50 86 46 106 Z"
+      fill="url(#arrowGrad)"
+    />
+
+    <!-- Crisp highlight edge on arrowhead (fill="none"!) -->
+    <path
+      d="M60 49.5 L85 44.5 L78 68"
+      fill="none"
+      stroke="#F0F4F8"
+      stroke-opacity="0.55"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
   </g>
 </svg>

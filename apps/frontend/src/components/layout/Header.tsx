@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Gauge, User, Settings, LogOut, Wrench } from 'lucide-react';
+import { User, Settings, LogOut, Wrench } from 'lucide-react';
 import { SyncStatusIndicator } from '../../pwa/components/SyncStatusIndicator';
 import { RankingBadgePill } from '../../features/ranking/components/RankingBadgePill';
 import { detectDynamicIslandIphoneRuntime } from '../../lib/device';
+import { PaceLogMark } from '../brand/PaceLogBrand';
 
 interface HeaderProps {
   onOpenSessionCreator?: () => void;
@@ -72,8 +73,8 @@ export const Header: React.FC<HeaderProps> = () => {
             aria-label="PaceLog — Início"
             className="flex items-center justify-center group shrink-0"
           >
-            <div className="h-8 w-8 rounded-xl bg-[#0E1520] border border-white/[0.06] flex items-center justify-center text-[#C8FF47] group-hover:bg-[#151E2C] transition-colors shrink-0">
-              <Gauge className="h-4 w-4" aria-hidden="true" />
+            <div className="h-8 w-8 rounded-xl bg-[#0E1629] border border-white/[0.08] flex items-center justify-center group-hover:bg-[#151E2C] transition-colors shrink-0">
+              <PaceLogMark className="h-5 w-5" />
             </div>
           </Link>
           <SyncStatusIndicator />

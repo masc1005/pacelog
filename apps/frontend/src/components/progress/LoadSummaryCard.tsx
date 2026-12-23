@@ -1,5 +1,6 @@
 import React from 'react';
 import type { LoadSummary, ConfidenceLevel, LoadVariationStatus } from '@pacelog/shared';
+import { VelocityLoadIcon } from '../brand/BrandIcons';
 
 function formatAU(value: number): string {
   if (value >= 10000) return `${(value / 1000).toFixed(1)}k`;
@@ -48,9 +49,12 @@ export const LoadSummaryCard: React.FC<LoadSummaryCardProps> = ({
       <div
         className={`bg-[#0E1520] border border-white/[0.06] rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 min-w-0 ${className}`}
       >
-        <span className="font-sans text-xs font-medium text-[#94A3B8] truncate">
-          Carga Sem.
-        </span>
+        <div className="flex items-center justify-between gap-1 min-w-0 w-full">
+          <span className="font-sans text-xs font-medium text-[#94A3B8] truncate">
+            Carga Sem.
+          </span>
+          <VelocityLoadIcon className="w-4 h-4 shrink-0" />
+        </div>
 
         <div className="flex items-baseline gap-1 min-w-0">
           <span className="font-mono text-lg sm:text-xl font-bold text-[#F1F5F9] leading-none truncate">
@@ -76,11 +80,16 @@ export const LoadSummaryCard: React.FC<LoadSummaryCardProps> = ({
       className={`bg-[#0E1520] border border-white/[0.06] rounded-2xl p-5 gap-4 flex flex-col ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="font-sans text-sm font-semibold text-[#F1F5F9]">Carga Semanal</h3>
-          <p className="font-mono text-[10px] text-[#64748B] uppercase tracking-wider mt-0.5">
-            sRPE-TL • {load.unit}
-          </p>
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[#151E2C] flex items-center justify-center shrink-0">
+            <VelocityLoadIcon className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="font-sans text-sm font-semibold text-[#F1F5F9]">Carga Semanal</h3>
+            <p className="font-mono text-[10px] text-[#64748B] uppercase tracking-wider mt-0.5">
+              sRPE-TL • {load.unit}
+            </p>
+          </div>
         </div>
         <span
           className={`font-mono text-[10px] rounded-full px-2.5 py-0.5 shrink-0 ${badge.color}`}
