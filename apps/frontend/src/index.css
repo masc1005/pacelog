@@ -103,6 +103,7 @@ html {
   min-height: 100%;
   min-height: -webkit-fill-available;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
   font-family: var(--font-sans);
   scrollbar-width: thin;
   scrollbar-color: #1c2738 #070b11;
