@@ -1,11 +1,19 @@
-import { Footprints, Zap, Bike, Shield, Shirt, type LucideIcon } from 'lucide-react';
 import { GEAR_CATEGORY_META, type GearCategory } from '@pacelog/shared';
+import {
+  VelocityBoxingIcon,
+  VelocityCyclingIcon,
+  VelocityJiuJitsuIcon,
+  VelocityRashguardIcon,
+  VelocityRunningIcon,
+  VelocityStrengthIcon,
+  type VelocityIconComponent,
+} from '../brand/BrandIcons';
 
 export interface GearVisualMeta {
   category: GearCategory;
   label: string;
   singular: string;
-  icon: LucideIcon;
+  icon: VelocityIconComponent;
   color: string;
   bgColor: string;
 }
@@ -15,7 +23,7 @@ export const GEAR_VISUAL_META: Record<GearCategory, GearVisualMeta> = {
     category: 'running_shoe',
     label: GEAR_CATEGORY_META.running_shoe.label,
     singular: GEAR_CATEGORY_META.running_shoe.singular,
-    icon: Footprints,
+    icon: VelocityRunningIcon,
     color: '#38BDF8',
     bgColor: 'rgba(56, 189, 248, 0.12)',
   },
@@ -23,7 +31,7 @@ export const GEAR_VISUAL_META: Record<GearCategory, GearVisualMeta> = {
     category: 'training_shoe',
     label: GEAR_CATEGORY_META.training_shoe.label,
     singular: GEAR_CATEGORY_META.training_shoe.singular,
-    icon: Footprints,
+    icon: VelocityStrengthIcon,
     color: '#A78BFA',
     bgColor: 'rgba(167, 139, 250, 0.12)',
   },
@@ -31,7 +39,7 @@ export const GEAR_VISUAL_META: Record<GearCategory, GearVisualMeta> = {
     category: 'boxing_gloves',
     label: GEAR_CATEGORY_META.boxing_gloves.label,
     singular: GEAR_CATEGORY_META.boxing_gloves.singular,
-    icon: Zap,
+    icon: VelocityBoxingIcon,
     color: '#FF6B35',
     bgColor: 'rgba(255, 107, 53, 0.12)',
   },
@@ -39,7 +47,7 @@ export const GEAR_VISUAL_META: Record<GearCategory, GearVisualMeta> = {
     category: 'jiujitsu_gi',
     label: GEAR_CATEGORY_META.jiujitsu_gi.label,
     singular: GEAR_CATEGORY_META.jiujitsu_gi.singular,
-    icon: Shield,
+    icon: VelocityJiuJitsuIcon,
     color: '#E11D48',
     bgColor: 'rgba(225, 29, 72, 0.12)',
   },
@@ -47,7 +55,7 @@ export const GEAR_VISUAL_META: Record<GearCategory, GearVisualMeta> = {
     category: 'rashguard',
     label: GEAR_CATEGORY_META.rashguard.label,
     singular: GEAR_CATEGORY_META.rashguard.singular,
-    icon: Shirt,
+    icon: VelocityRashguardIcon,
     color: '#F59E0B',
     bgColor: 'rgba(245, 158, 11, 0.12)',
   },
@@ -55,7 +63,7 @@ export const GEAR_VISUAL_META: Record<GearCategory, GearVisualMeta> = {
     category: 'bike',
     label: GEAR_CATEGORY_META.bike.label,
     singular: GEAR_CATEGORY_META.bike.singular,
-    icon: Bike,
+    icon: VelocityCyclingIcon,
     color: '#10B981',
     bgColor: 'rgba(16, 185, 129, 0.12)',
   },

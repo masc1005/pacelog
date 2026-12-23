@@ -5,19 +5,21 @@ import { Button } from '../../components/ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../hooks/useSettings';
 import {
-  User,
   LogOut,
   ChevronRight,
   Pencil,
   Check,
-  Wrench,
   Sparkles,
-  Activity,
-  ShieldCheck,
-  Smartphone,
   ArrowRight,
   X,
 } from 'lucide-react';
+import {
+  VelocityDeviceIcon,
+  VelocityGearIcon,
+  VelocityProfileIcon,
+  VelocityRunningIcon,
+  VelocityShieldIcon,
+} from '../../components/brand/BrandIcons';
 import { apiClient } from '../../lib/api';
 import { useToast } from '../../contexts/ToastContext';
 import type { UserProfile } from '../../types/user.types';
@@ -154,7 +156,7 @@ export const ProfilePage: React.FC = () => {
       to: '/gear',
       label: 'Equipamentos',
       description: 'Tênis, luvas, kimonos e desgaste acumulado',
-      icon: Wrench,
+      icon: VelocityGearIcon,
       iconColor: '#C8FF47',
       iconBg: 'bg-[#C8FF47]/12',
     },
@@ -162,7 +164,7 @@ export const ProfilePage: React.FC = () => {
       to: '/settings?tab=sports',
       label: 'Esportes Ativos',
       description: 'Modalidades habilitadas na agenda e no ranking',
-      icon: Activity,
+      icon: VelocityRunningIcon,
       iconColor: '#34D399',
       iconBg: 'bg-[#34D399]/12',
     },
@@ -178,7 +180,7 @@ export const ProfilePage: React.FC = () => {
       to: '/settings?tab=privacy',
       label: 'Exportar Backup & Privacidade',
       description: ' Portabilidade de dados, segurança e conta',
-      icon: ShieldCheck,
+      icon: VelocityShieldIcon,
       iconColor: '#94A3B8',
       iconBg: 'bg-[#151E2C]',
     },
@@ -186,7 +188,7 @@ export const ProfilePage: React.FC = () => {
       to: '/settings?tab=pwa',
       label: 'Aparência & PWA',
       description: 'Unidades, instalação offline e preferências do app',
-      icon: Smartphone,
+      icon: VelocityDeviceIcon,
       iconColor: '#94A3B8',
       iconBg: 'bg-[#151E2C]',
     },
@@ -205,7 +207,7 @@ export const ProfilePage: React.FC = () => {
         <div className="flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <div className="w-12 h-12 rounded-full bg-[#151E2C] flex items-center justify-center shrink-0">
-              <User className="h-5 w-5 text-[#94A3B8]" />
+              <VelocityProfileIcon className="h-6 w-6" />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-sans text-lg font-bold text-[#F1F5F9] truncate">

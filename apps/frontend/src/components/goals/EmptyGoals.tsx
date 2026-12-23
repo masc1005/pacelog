@@ -1,7 +1,8 @@
 import React from 'react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import { Target, FilterX, Plus } from 'lucide-react';
+import { FilterX, Plus } from 'lucide-react';
+import { VelocityTargetIcon } from '../brand/BrandIcons';
 import { useNavigate } from 'react-router-dom';
 
 interface EmptyGoalsProps {
@@ -37,8 +38,8 @@ export const EmptyGoals: React.FC<EmptyGoalsProps> = ({ variant, onResetFilters 
 
   return (
     <Card className="p-12 flex flex-col items-center justify-center gap-4 border-dashed border-white/[0.06] bg-[#151E2C]/50 text-center">
-      <div className="w-14 h-14 rounded-full bg-[#C8FF47]/10 border border-[#C8FF47]/30 flex items-center justify-center text-[#C8FF47]">
-        <Target className="w-7 h-7" />
+      <div className="w-14 h-14 rounded-full bg-[#C8FF47]/10 border border-[#C8FF47]/30 flex items-center justify-center">
+        <VelocityTargetIcon className="w-7 h-7" />
       </div>
       <div className="flex flex-col gap-1 max-w-sm">
         <span className="font-sans text-base font-bold text-[#F1F5F9] ">

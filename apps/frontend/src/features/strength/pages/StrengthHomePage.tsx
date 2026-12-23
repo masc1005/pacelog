@@ -15,13 +15,15 @@ import { RoutinePlanSheet } from '../components/RoutinePlanSheet';
 import { RoutineManagerSheet } from '../components/RoutineManagerSheet';
 import { useInjuries } from '../../injuries/hooks/useInjuries';
 import {
-  Dumbbell,
   ArrowLeft,
   Play,
-  History,
   ChevronRight,
-  Clock,
 } from 'lucide-react';
+import {
+  VelocityChronoIcon,
+  VelocityHistoryIcon,
+  VelocityStrengthIcon,
+} from '../../../components/brand/BrandIcons';
 import type {
   RoutinePlansOverviewDTO,
   StrengthRoutinePlanDTO,
@@ -324,7 +326,7 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
             to="/strength/history"
             className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9]"
           >
-            <History className="h-3.5 w-3.5" />
+            <VelocityHistoryIcon className="h-3.5 w-3.5" variant="mono" />
             <span>Histórico</span>
           </Link>
         </header>
@@ -359,8 +361,8 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
       <Card className="p-4 sm:p-5 bg-[#0E1520] border-white/[0.06] rounded-2xl flex flex-col gap-3.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#151E2C] flex items-center justify-center text-[#C8FF47] shrink-0">
-              <Dumbbell className="h-5 w-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#151E2C] flex items-center justify-center shrink-0">
+              <VelocityStrengthIcon className="h-5 w-5" />
             </div>
             <div className="flex flex-col min-w-0">
               <h2 className="font-sans text-base sm:text-lg font-bold text-[#F1F5F9] leading-tight">
@@ -394,7 +396,7 @@ export const StrengthHomePage: React.FC<StrengthHomePageProps> = ({ embedded = f
         <div className="w-full min-w-0 overflow-hidden pt-2.5 border-t border-white/[0.06] flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
-              <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+              <VelocityChronoIcon className="h-3.5 w-3.5 text-[#64748B] shrink-0" variant="mono" aria-hidden="true" />
               <label
                 htmlFor="strength-start-time"
                 className="font-sans text-xs text-[#94A3B8] shrink-0"

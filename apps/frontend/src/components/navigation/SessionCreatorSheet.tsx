@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Dumbbell,
-  Activity,
-  HeartPulse,
   AlertTriangle,
   ChevronRight,
   Plus,
@@ -13,6 +10,11 @@ import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { DailyReadinessModal } from '../readiness/DailyReadinessCard';
 import { InjuryTrackerModal } from '../../features/injuries/components/InjuryTrackerModal';
 import { useActiveStrengthSession } from '../../features/strength/hooks/useActiveStrengthSession';
+import {
+  VelocityHeartIcon,
+  VelocityRunningIcon,
+  VelocityStrengthIcon,
+} from '../brand/BrandIcons';
 
 interface SessionCreatorSheetProps {
   isOpen: boolean;
@@ -35,7 +37,7 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
       description: activeStrengthSession
         ? 'Continuar sessão de força em andamento'
         : 'Treino livre, minhas fichas ou montagem com IA',
-      icon: Dumbbell,
+      icon: VelocityStrengthIcon,
       highlight: true,
       iconColor: '#C8FF47',
       iconBg: 'rgba(200, 255, 71, 0.14)',
@@ -48,7 +50,7 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
       key: 'sport-session',
       title: 'Registrar Sessão Esportiva',
       description: 'Corrida, FitDance, Boxe, Jiu-Jitsu, Futebol, Futevôlei, Ciclismo ou Natação',
-      icon: Activity,
+      icon: VelocityRunningIcon,
       highlight: false,
       iconColor: '#F1F5F9',
       iconBg: 'rgba(255, 255, 255, 0.06)',
@@ -61,7 +63,7 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
       key: 'readiness',
       title: 'Registrar Prontidão Diária',
       description: 'Check-in rápido de sono, recuperação muscular, energia e peso',
-      icon: HeartPulse,
+      icon: VelocityHeartIcon,
       highlight: false,
       iconColor: '#34D399',
       iconBg: 'rgba(52, 211, 153, 0.14)',

@@ -6,32 +6,24 @@ import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { dedupeSwrFetch, getSwrEntry, syncSwrCacheUser } from '../../lib/swrCache';
 import type { GoalDTO, SportKey } from '@pacelog/shared';
+import { ChevronRight, Plus } from 'lucide-react';
 import {
-  Target,
-  ChevronRight,
-  Clock,
-  Activity,
-  Flame,
-  Sun,
-  Zap,
-  Dumbbell,
-  Waves,
-  Bike,
-  Shield,
-  Plus,
-  Music,
-} from 'lucide-react';
+  VELOCITY_SPORT_ICONS,
+  VelocityChronoIcon,
+  VelocityTargetIcon,
+  type VelocityIconComponent,
+} from '../brand/BrandIcons';
 
-const sportMeta: Record<SportKey, { name: string; color: string; icon: React.ElementType }> = {
-  running: { name: 'Corrida', color: '#38BDF8', icon: Activity },
-  football: { name: 'Futebol', color: '#34D399', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B4A', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: Shield },
-  strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
+const sportMeta: Record<SportKey, { name: string; color: string; icon: VelocityIconComponent }> = {
+  running: { name: 'Corrida', color: '#38BDF8', icon: VELOCITY_SPORT_ICONS.running },
+  football: { name: 'Futebol', color: '#34D399', icon: VELOCITY_SPORT_ICONS.football },
+  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: VELOCITY_SPORT_ICONS.futevolei },
+  boxing: { name: 'Boxe', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.boxing },
+  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.jiujitsu },
+  strength: { name: 'Musculação', color: '#C8FF47', icon: VELOCITY_SPORT_ICONS.strength },
+  swimming: { name: 'Natação', color: '#22D3EE', icon: VELOCITY_SPORT_ICONS.swimming },
+  cycling: { name: 'Ciclismo', color: '#34D399', icon: VELOCITY_SPORT_ICONS.cycling },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: VELOCITY_SPORT_ICONS.fitdance },
 };
 
 interface GoalHighlightCardProps {
@@ -135,8 +127,8 @@ export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = 
         onClick={() => navigate('/progress/goals/new')}
       >
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#151E2C] flex items-center justify-center text-[#C8FF47]">
-            <Target className="w-4 h-4" />
+          <div className="w-9 h-9 rounded-xl bg-[#151E2C] flex items-center justify-center">
+            <VelocityTargetIcon className="w-4 h-4" />
           </div>
           <div className="flex flex-col">
             <span className="font-sans text-sm font-semibold text-[#F1F5F9]">
@@ -155,7 +147,7 @@ export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = 
   }
 
   const meta = highlightGoal.sportKey ? sportMeta[highlightGoal.sportKey] : null;
-  const Icon = meta ? meta.icon : Target;
+  const Icon = meta ? meta.icon : VelocityTargetIcon;
   const color = '#C8FF47';
   const progressPercent = Math.min(100, Math.max(0, Math.round(highlightGoal.progressPercent || 0)));
 
@@ -220,7 +212,7 @@ export const GoalHighlightCard: React.FC<GoalHighlightCardProps> = ({ compact = 
                 <>
                   <span>•</span>
                   <span className="inline-flex items-center gap-0.5">
-                    <Clock className="w-2.5 h-2.5" /> {highlightGoal.daysRemaining}d
+                    <VelocityChronoIcon className="w-3 h-3" variant="mono" /> {highlightGoal.daysRemaining}d
                   </span>
                 </>
               )}

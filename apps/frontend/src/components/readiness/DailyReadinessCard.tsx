@@ -1,11 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
-  HeartPulse,
   Moon,
-  BatteryCharging,
-  Dumbbell,
   Brain,
-  Scale,
   Edit3,
   CheckCircle2,
   Sparkles,
@@ -30,7 +26,12 @@ import {
 import type { DailyReadinessDTO, DailyReadinessOverviewDTO } from '@pacelog/shared';
 import { InjuryTrackerModal } from '../../features/injuries/components/InjuryTrackerModal';
 import { useInjuries } from '../../features/injuries/hooks/useInjuries';
-import { VelocityHeartIcon } from '../brand/BrandIcons';
+import {
+  VelocityHeartIcon,
+  VelocityLoadIcon,
+  VelocityScaleIcon,
+  VelocityStrengthIcon,
+} from '../brand/BrandIcons';
 
 const READINESS_UPDATED_EVENT = 'pacelog:readiness-updated';
 
@@ -190,8 +191,8 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
       title="Check-in de Prontidão"
       subtitle="Sono, recuperação muscular, energia e peso"
       icon={
-        <div className="w-9 h-9 rounded-xl bg-[#34D399]/15 flex items-center justify-center text-[#34D399]">
-          <HeartPulse className="h-4 w-4" />
+        <div className="w-9 h-9 rounded-xl bg-[#151E2C] border border-white/[0.06] flex items-center justify-center">
+          <VelocityHeartIcon className="h-4 w-4" />
         </div>
       }
       footer={
@@ -263,7 +264,7 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span className="font-sans text-xs font-medium text-[#CBD5E1] flex items-center gap-1.5">
-                <Dumbbell className="h-3.5 w-3.5 text-[#94A3B8]" /> Recuperação Muscular
+                <VelocityStrengthIcon className="h-3.5 w-3.5 text-[#94A3B8]" variant="mono" /> Recuperação Muscular
               </span>
               <span className="font-mono text-xs font-bold text-[#F1F5F9]">
                 {muscleRecovery}/5
@@ -325,7 +326,7 @@ export const DailyReadinessModal: React.FC<DailyReadinessModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-[#151E2C] flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span className="font-sans text-xs font-medium text-[#CBD5E1] flex items-center gap-1.5">
-                <BatteryCharging className="h-3.5 w-3.5 text-[#34D399]" /> Energia
+                <VelocityLoadIcon className="h-3.5 w-3.5" /> Energia
               </span>
               <span className="font-mono text-xs font-bold text-[#F1F5F9]">
                 {energyLevel}/5
@@ -563,8 +564,9 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] transition-colors min-w-0 cursor-pointer group"
           >
             {todayEntry ? (
-              <HeartPulse
+              <VelocityHeartIcon
                 className="h-4 w-4 shrink-0"
+                variant="mono"
                 style={{ color: activeStatusMeta.color }}
               />
             ) : (
@@ -641,8 +643,8 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
       <Card className="p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between border-b border-white/[0.05] pb-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#151E2C] flex items-center justify-center text-[#34D399]">
-              <HeartPulse className="h-4 w-4" />
+            <div className="w-9 h-9 rounded-xl bg-[#151E2C] flex items-center justify-center">
+              <VelocityHeartIcon className="h-4 w-4" />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
@@ -700,7 +702,7 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
 
               <div className="p-3 rounded-xl bg-[#151E2C] flex flex-col justify-between">
                 <span className="font-sans text-[11px] text-[#94A3B8] flex items-center gap-1">
-                  <Dumbbell className="h-3 w-3" /> Músculos
+                  <VelocityStrengthIcon className="h-3 w-3" variant="mono" /> Músculos
                 </span>
                 <span className="font-mono text-lg font-bold text-[#F1F5F9] mt-1">
                   {todayEntry.muscleRecovery}/5
@@ -719,7 +721,7 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
 
               <div className="p-3 rounded-xl bg-[#151E2C] flex flex-col justify-between">
                 <span className="font-sans text-[11px] text-[#94A3B8] flex items-center gap-1">
-                  <BatteryCharging className="h-3 w-3 text-[#34D399]" /> Energia
+                  <VelocityLoadIcon className="h-3 w-3" /> Energia
                 </span>
                 <span className="font-mono text-lg font-bold text-[#F1F5F9] mt-1">
                   {todayEntry.energyLevel}/5
@@ -728,7 +730,7 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
 
               <div className="p-3 rounded-xl bg-[#151E2C] flex flex-col justify-between">
                 <span className="font-sans text-[11px] text-[#94A3B8] flex items-center gap-1">
-                  <Scale className="h-3 w-3" /> Peso / Foco
+                  <VelocityScaleIcon className="h-3 w-3" variant="mono" /> Peso / Foco
                 </span>
                 <span className="font-mono text-lg font-bold text-[#F1F5F9] mt-1">
                   {todayEntry.bodyWeightKg

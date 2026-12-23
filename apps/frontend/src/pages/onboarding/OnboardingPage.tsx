@@ -23,26 +23,21 @@ import {
   type TalentTreeDTO,
 } from '@pacelog/shared';
 import {
-  Activity,
   AlertTriangle,
   ArrowRight,
-  Bike,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Dumbbell,
-  Flame,
-  Music,
-  Shield,
   Sparkles,
-  Sun,
-  Target,
   User,
-  Waves,
   X,
-  Zap,
 } from 'lucide-react';
+import {
+  VELOCITY_SPORT_ICONS,
+  VelocityTargetIcon,
+  type VelocityIconComponent,
+} from '../../components/brand/BrandIcons';
 import { Button } from '../../components/ui/Button';
 import { AIScheduleBuilderModal } from '../../components/schedule/AIScheduleBuilderModal';
 import { apiClient } from '../../lib/api';
@@ -76,68 +71,68 @@ const ONBOARDING_SPORTS_BY_DOMAIN = ATHLETIC_DOMAINS.map((domain) => ({
 
 const SPORT_UI_META: Record<
   SportKey,
-  { name: string; color: string; icon: React.ElementType; desc: string; defaultMinutes: number }
+  { name: string; color: string; icon: VelocityIconComponent; desc: string; defaultMinutes: number }
 > = {
   strength: {
     name: 'Musculação',
     color: '#9B7BFF',
-    icon: Dumbbell,
+    icon: VELOCITY_SPORT_ICONS.strength,
     desc: 'Séries, progressão de carga e hipertrofia',
     defaultMinutes: 50,
   },
   running: {
     name: 'Corrida',
     color: '#34D399',
-    icon: Activity,
+    icon: VELOCITY_SPORT_ICONS.running,
     desc: 'Rua, esteira, trilha e evolução de pace',
     defaultMinutes: 45,
   },
   boxing: {
     name: 'Boxe',
     color: '#FF6B4A',
-    icon: Zap,
+    icon: VELOCITY_SPORT_ICONS.boxing,
     desc: 'Rounds, saco, manopla e sparring',
     defaultMinutes: 60,
   },
   jiujitsu: {
     name: 'Jiu-Jitsu',
     color: '#F59E0B',
-    icon: Shield,
+    icon: VELOCITY_SPORT_ICONS.jiujitsu,
     desc: 'Kimono, No-Gi, rolas e repertório técnico',
     defaultMinutes: 60,
   },
   cycling: {
     name: 'Ciclismo',
     color: '#10B981',
-    icon: Bike,
+    icon: VELOCITY_SPORT_ICONS.cycling,
     desc: 'Estrada, indoor, MTB e endurance',
     defaultMinutes: 60,
   },
   swimming: {
     name: 'Natação',
     color: '#38BDF8',
-    icon: Waves,
+    icon: VELOCITY_SPORT_ICONS.swimming,
     desc: 'Piscina, águas abertas e SWOLF',
     defaultMinutes: 45,
   },
   football: {
     name: 'Futebol',
     color: '#C8FF47',
-    icon: Flame,
+    icon: VELOCITY_SPORT_ICONS.football,
     desc: 'Campo, society, futsal e intensidade',
     defaultMinutes: 60,
   },
   futevolei: {
     name: 'Futevôlei',
     color: '#F59E0B',
-    icon: Sun,
+    icon: VELOCITY_SPORT_ICONS.futevolei,
     desc: 'Areia, sets, shark attack e recepção',
     defaultMinutes: 60,
   },
   fitdance: {
     name: 'FitDance',
     color: '#A78BFA',
-    icon: Music,
+    icon: VELOCITY_SPORT_ICONS.fitdance,
     desc: 'Coreografias, cardio-ritmo e aulões',
     defaultMinutes: 50,
   },
@@ -924,7 +919,7 @@ export const OnboardingPage: React.FC = () => {
             <div className="rounded-2xl bg-[#0E1520] border border-white/[0.06] p-4 flex flex-col gap-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Target className="h-4 w-4 text-[#C8FF47]" />
+                  <VelocityTargetIcon className="h-4 w-4" />
                   <span className="font-sans text-xs font-semibold text-[#CBD5E1]">
                     Frequência semanal alvo
                   </span>

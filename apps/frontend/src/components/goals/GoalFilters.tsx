@@ -1,29 +1,23 @@
 import React, { useMemo } from 'react';
 import { SPORT_KEYS, type SportKey } from '@pacelog/shared';
 import { useSettings } from '../../hooks/useSettings';
+import { Layers } from 'lucide-react';
 import {
-  Activity,
-  Flame,
-  Sun,
-  Zap,
-  Dumbbell,
-  Waves,
-  Bike,
-  Shield,
-  Layers,
-  Music,
-} from 'lucide-react';
+  VELOCITY_SPORT_ICONS,
+  VelocityRunningIcon,
+  type VelocityIconComponent,
+} from '../brand/BrandIcons';
 
-const sportMeta: Record<string, { name: string; color: string; icon: React.ElementType }> = {
-  running: { name: 'Corrida', color: '#38BDF8', icon: Activity },
-  football: { name: 'Futebol', color: '#34D399', icon: Flame },
-  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: Sun },
-  boxing: { name: 'Boxe', color: '#FF6B4A', icon: Zap },
-  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: Shield },
-  strength: { name: 'Musculação', color: '#C8FF47', icon: Dumbbell },
-  swimming: { name: 'Natação', color: '#22D3EE', icon: Waves },
-  cycling: { name: 'Ciclismo', color: '#34D399', icon: Bike },
-  fitdance: { name: 'FitDance', color: '#A78BFA', icon: Music },
+const sportMeta: Record<string, { name: string; color: string; icon: VelocityIconComponent }> = {
+  running: { name: 'Corrida', color: '#38BDF8', icon: VELOCITY_SPORT_ICONS.running },
+  football: { name: 'Futebol', color: '#34D399', icon: VELOCITY_SPORT_ICONS.football },
+  futevolei: { name: 'Futevôlei', color: '#F59E0B', icon: VELOCITY_SPORT_ICONS.futevolei },
+  boxing: { name: 'Boxe', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.boxing },
+  jiujitsu: { name: 'Jiu-Jitsu', color: '#FF6B4A', icon: VELOCITY_SPORT_ICONS.jiujitsu },
+  strength: { name: 'Musculação', color: '#C8FF47', icon: VELOCITY_SPORT_ICONS.strength },
+  swimming: { name: 'Natação', color: '#22D3EE', icon: VELOCITY_SPORT_ICONS.swimming },
+  cycling: { name: 'Ciclismo', color: '#34D399', icon: VELOCITY_SPORT_ICONS.cycling },
+  fitdance: { name: 'FitDance', color: '#A78BFA', icon: VELOCITY_SPORT_ICONS.fitdance },
 };
 
 export type GoalStatusFilter = 'all' | 'active' | 'paused' | 'completed';
@@ -112,8 +106,7 @@ export const GoalFilters: React.FC<GoalFiltersProps> = ({
           const base = sportMeta[key];
           const found = userSports.find((s) => s.sportKey === key);
           const name = found?.displayName || base?.name || key;
-          const color = base?.color || '#38BDF8';
-          const Icon = base?.icon || Activity;
+          const Icon = base?.icon || VelocityRunningIcon;
           const isSelected = sportFilter === key;
 
           return (
@@ -127,7 +120,7 @@ export const GoalFilters: React.FC<GoalFiltersProps> = ({
                   : 'bg-[#0E1520] text-[#94A3B8] hover:bg-[#151E2C] hover:text-[#F1F5F9]'
               }`}
             >
-              <Icon className="w-3 h-3" style={{ color: isSelected ? color : undefined }} />
+              <Icon className="w-3.5 h-3.5" variant={isSelected ? 'velocity' : 'mono'} />
               <span>{name}</span>
             </button>
           );

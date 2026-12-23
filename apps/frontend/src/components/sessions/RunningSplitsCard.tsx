@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Pencil, Plus, Timer } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
+import { VelocityChronoIcon, VelocityGpsIcon } from '../brand/BrandIcons';
 import {
   calculateRunningSplitsSummary,
   formatSplitDistanceLabel,
@@ -76,7 +77,7 @@ export const RunningSplitsCard: React.FC<RunningSplitsCardProps> = ({
         className="rounded-2xl border border-white/[0.06] bg-[#0E1520] px-5 py-3.5 flex items-center justify-between gap-3"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <Timer className="h-4 w-4 shrink-0 text-[#5CA9E6]" />
+          <VelocityGpsIcon className="h-4 w-4 shrink-0" />
           <div className="flex flex-col min-w-0">
             <h2 className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#CBD5E1]">
               Parciais da Corrida
@@ -133,7 +134,7 @@ export const RunningSplitsCard: React.FC<RunningSplitsCardProps> = ({
       {/* Cabeçalho */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Timer className="h-4 w-4 text-[#5CA9E6]" />
+          <VelocityChronoIcon className="h-4 w-4" />
           <h2 className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#CBD5E1]">
             Parciais da Corrida
           </h2>

@@ -5,17 +5,20 @@ import { SportMetricsConfigModal } from './SportMetricsConfigModal';
 import {
   Plus,
   Sliders,
-  Activity,
-  Flame,
-  Sun,
-  Zap,
-  Dumbbell,
-  Waves,
-  Bike,
-  Shield,
-  Trophy,
-  Music,
 } from 'lucide-react';
+import {
+  VelocityBoxingIcon,
+  VelocityCyclingIcon,
+  VelocityFitDanceIcon,
+  VelocityFootballIcon,
+  VelocityFutevoleiIcon,
+  VelocityJiuJitsuIcon,
+  VelocityRunningIcon,
+  VelocityStrengthIcon,
+  VelocitySwimmingIcon,
+  VelocityTrophyIcon,
+  type VelocityIconComponent,
+} from '../brand/BrandIcons';
 import {
   ATHLETIC_DOMAINS,
   ATHLETIC_DOMAIN_META,
@@ -27,17 +30,17 @@ import {
 import { gearApi } from '../../services/gear.api';
 import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
 
-const ICON_MAP: Record<string, React.ElementType> = {
-  Activity,
-  Flame,
-  Sun,
-  Zap,
-  Dumbbell,
-  Waves,
-  Bike,
-  Shield,
-  Trophy,
-  Music,
+const ICON_MAP: Record<string, VelocityIconComponent> = {
+  Activity: VelocityRunningIcon,
+  Flame: VelocityFootballIcon,
+  Sun: VelocityFutevoleiIcon,
+  Zap: VelocityBoxingIcon,
+  Dumbbell: VelocityStrengthIcon,
+  Waves: VelocitySwimmingIcon,
+  Bike: VelocityCyclingIcon,
+  Shield: VelocityJiuJitsuIcon,
+  Trophy: VelocityTrophyIcon,
+  Music: VelocityFitDanceIcon,
 };
 
 export const SportsConfigSection: React.FC = () => {
@@ -98,7 +101,7 @@ export const SportsConfigSection: React.FC = () => {
       {/* Lista / Grid de Esportes em superfície tonal (#151E2C) sem estourar lateralmente */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {userSports.map((sport) => {
-          const IconComponent = ICON_MAP[sport.icon] || Activity;
+          const IconComponent = ICON_MAP[sport.icon] || VelocityRunningIcon;
           const domain = resolveSportDomain(sport.sportKey, sport.domain, sport.displayName);
           const compatibleGearCategories = gearCategoryBySport[sport.sportKey] ?? [];
           const compatibleGear =
