@@ -1,17 +1,10 @@
-import React, { Suspense, useCallback, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 
 import { Header } from './Header';
 import { BottomNav } from './BottomNav';
 import { ActiveStrengthFloatingBar } from './ActiveStrengthFloatingBar';
-import {
-  House,
-  ListChecks,
-  ChartNoAxesCombined,
-  CircleUserRound,
-  Plus,
-  RefreshCw,
-} from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { clsx } from 'clsx';
 import { SessionCreatorSheet } from '../navigation/SessionCreatorSheet';
 import { BossVictoryHost } from '../../features/ranking/components/BossDefeatedModal';
@@ -21,12 +14,18 @@ import { clearAllSwrCache } from '../../lib/swrCache';
 import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
 import { isPullToRefreshEnabledPath, usePullToRefresh } from './usePullToRefresh';
 import { PaceLogMark } from '../brand/PaceLogBrand';
+import {
+  VelocityHomeIcon,
+  VelocitySessionsIcon,
+  VelocityProgressIcon,
+  VelocityProfileIcon,
+} from '../brand/BrandIcons';
 
 const DESKTOP_NAV = [
-  { to: '/', label: 'Início', icon: House, end: true },
-  { to: '/sessions', label: 'Sessões', icon: ListChecks, end: false },
-  { to: '/progress', label: 'Progresso', icon: ChartNoAxesCombined, end: false },
-  { to: '/profile', label: 'Perfil', icon: CircleUserRound, end: false },
+  { to: '/', label: 'Início', icon: VelocityHomeIcon, end: true },
+  { to: '/sessions', label: 'Sessões', icon: VelocitySessionsIcon, end: false },
+  { to: '/progress', label: 'Progresso', icon: VelocityProgressIcon, end: false },
+  { to: '/profile', label: 'Perfil', icon: VelocityProfileIcon, end: false },
 ];
 
 const OutletModuleLoader: React.FC = () => (
@@ -47,6 +46,13 @@ export const MainLayout: React.FC = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const location = useLocation();
+
+  // Garante que trocar de rota/aba sempre comece no topo (evita herdar scroll antigo no iOS)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, [location.pathname]);
 
   const pullToRefreshEnabled = isPullToRefreshEnabledPath(location.pathname);
 
@@ -144,11 +150,19 @@ export const MainLayout: React.FC = () => {
                     );
                   }}
                 >
-                  <Icon
-                    className="h-4 w-4"
-                    aria-hidden="true"
-                  />
-                  <span>{item.label}</span>
+                  {({ isActive }) => {
+                    const active = isDesktopItemActive(item.to, isActive);
+                    return (
+                      <>
+                        <Icon
+                          className="h-4 w-4"
+                          variant={active ? 'velocity' : 'mono'}
+                          aria-hidden="true"
+                        />
+                        <span>{item.label}</span>
+                      </>
+                    );
+                  }}
                 </NavLink>
               );
             })}

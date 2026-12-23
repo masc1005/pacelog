@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = () => {
   }, []);
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 w-full bg-[#070B11]/95 backdrop-blur-md border-b border-white/[0.06] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 transition-all transform-gpu">
+    <header className="fixed top-0 left-0 right-0 z-40 w-full bg-[#070B11]/95 backdrop-blur-md border-b border-white/[0.06] px-4 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 transition-colors">
       <div className="relative z-10 max-w-6xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-w-0">
         {/* Esquerda: Marca minimalista (apenas ícone) + status de sync */}
         <div className="flex items-center gap-2 justify-self-start min-w-0">
