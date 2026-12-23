@@ -13,6 +13,7 @@ import {
   Sparkles,
   Settings,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   ArrowRight,
   GitBranch,
@@ -27,13 +28,18 @@ import {
   RANK_UNIVERSE_LABELS,
   getRankingTierByLevel,
 } from '@pacelog/shared';
-import type { DomainProgressDTO, RankingTier, SportRankTrend } from '@pacelog/shared';
+import type {
+  DefeatedBossSummaryDTO,
+  DomainProgressDTO,
+  RankingTier,
+  SportRankTrend,
+} from '@pacelog/shared';
 import { Card } from '../../../components/ui/Card';
 import { RankArchetypeEmblem } from './RankArchetypeEmblem';
 import { TalentTreeView } from './TalentTreeView';
 import { DomainDetailSheet } from './DomainDetailSheet';
 import { BossGateCard } from './BossGateCard';
-import { BossBestiarySection } from './BossBestiarySection';
+import { DefeatedBossDetailSheet } from './DefeatedBossDetailSheet';
 import { rankingApi } from '../../../services/ranking.api';
 import { useRankingSummary } from '../hooks/useRankingSummary';
 
@@ -66,31 +72,25 @@ interface LadderTierRowProps {
   tier: RankingTier;
   currentLevel: number;
   currentPoints: number;
-  defeatedBossName?: string | null;
+  defeatedBoss?: DefeatedBossSummaryDTO | null;
+  onSelectDefeatedBoss?: (boss: DefeatedBossSummaryDTO) => void;
 }
 
 const LadderTierRow: React.FC<LadderTierRowProps> = ({
   tier,
   currentLevel,
   currentPoints,
-  defeatedBossName,
+  defeatedBoss,
+  onSelectDefeatedBoss,
 }) => {
   const isCurrent = tier.level === currentLevel;
   const isUnlocked = tier.level <= currentLevel;
   const isBossGatedNext = tier.level === currentLevel + 1 && currentPoints >= tier.minPoints;
   const missingPoints = Math.max(0, tier.minPoints - currentPoints);
+  const canOpenBossDetails = Boolean(defeatedBoss && onSelectDefeatedBoss);
 
-  return (
-    <div
-      style={
-        isCurrent
-          ? {
-              backgroundColor: `${tier.accentColor}12`,
-            }
-          : undefined
-      }
-      className="p-4 flex items-center justify-between gap-3 transition-colors"
-    >
+  const rowContent = (
+    <>
       <div className="flex items-center gap-3 min-w-0">
         <div
           style={{
@@ -139,10 +139,10 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
           </div>
 
           <p className="font-sans text-xs text-[#94A3B8] line-clamp-1">{tier.tagline}</p>
-          {defeatedBossName && (
+          {defeatedBoss && (
             <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#C8FF47] truncate mt-0.5">
               <Trophy className="h-3 w-3 shrink-0" />
-              <span className="truncate">Guardião derrotado: {defeatedBossName}</span>
+              <span className="truncate">{defeatedBoss.bossName}</span>
             </span>
           )}
         </div>
@@ -182,7 +182,49 @@ const LadderTierRow: React.FC<LadderTierRowProps> = ({
                 ? `${tier.minPoints.toLocaleString('pt-BR')}–${tier.maxPoints.toLocaleString('pt-BR')} pts`
                 : `${tier.minPoints.toLocaleString('pt-BR')}+ pts`}
         </span>
+
+        {canOpenBossDetails && (
+          <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-semibold text-[#C8FF47] mt-0.5">
+            <span>Detalhes</span>
+            <ChevronRight className="h-3 w-3 shrink-0" />
+          </span>
+        )}
       </div>
+    </>
+  );
+
+  if (canOpenBossDetails && defeatedBoss) {
+    return (
+      <button
+        type="button"
+        onClick={() => onSelectDefeatedBoss?.(defeatedBoss)}
+        style={
+          isCurrent
+            ? {
+                backgroundColor: `${tier.accentColor}12`,
+              }
+            : undefined
+        }
+        className="w-full text-left p-4 flex items-center justify-between gap-3 transition-colors hover:bg-[#151E2C]/70 active:bg-[#151E2C] cursor-pointer"
+        aria-label={`Ver detalhes do Guardião derrotado em NV ${tier.level}: ${defeatedBoss.bossName}`}
+      >
+        {rowContent}
+      </button>
+    );
+  }
+
+  return (
+    <div
+      style={
+        isCurrent
+          ? {
+              backgroundColor: `${tier.accentColor}12`,
+            }
+          : undefined
+      }
+      className="p-4 flex items-center justify-between gap-3 transition-colors"
+    >
+      {rowContent}
     </div>
   );
 };
@@ -196,6 +238,7 @@ export const RankingTabView: React.FC = () => {
   const activeSubView: 'patamar' | 'tree' = viewParam === 'tree' ? 'tree' : 'patamar';
   const [showAllTiers, setShowAllTiers] = useState(false);
   const [selectedDomain, setSelectedDomain] = useState<DomainProgressDTO | null>(null);
+  const [selectedDefeatedBossId, setSelectedDefeatedBossId] = useState<string | null>(null);
   const [isRerolling, setIsRerolling] = useState(false);
   const [isSpawning, setIsSpawning] = useState(false);
   const [generatingBossId, setGeneratingBossId] = useState<string | null>(null);
@@ -389,6 +432,9 @@ export const RankingTabView: React.FC = () => {
 
   const defeatedBosses = ranking.defeatedBosses ?? [];
   const defeatedBossByLevel = new Map(defeatedBosses.map((b) => [b.lockedLevel, b]));
+  const selectedDefeatedBoss = selectedDefeatedBossId
+    ? defeatedBosses.find((b) => b.id === selectedDefeatedBossId) ?? null
+    : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -825,7 +871,8 @@ export const RankingTabView: React.FC = () => {
                 tier={tier}
                 currentLevel={currentTier.level}
                 currentPoints={overall.points}
-                defeatedBossName={defeatedBossByLevel.get(tier.level)?.bossName ?? null}
+                defeatedBoss={defeatedBossByLevel.get(tier.level) ?? null}
+                onSelectDefeatedBoss={(boss) => setSelectedDefeatedBossId(boss.id)}
               />
             ))}
           </Card>
@@ -852,7 +899,8 @@ export const RankingTabView: React.FC = () => {
                         tier={tier}
                         currentLevel={currentTier.level}
                         currentPoints={overall.points}
-                        defeatedBossName={defeatedBossByLevel.get(tier.level)?.bossName ?? null}
+                        defeatedBoss={defeatedBossByLevel.get(tier.level) ?? null}
+                        onSelectDefeatedBoss={(boss) => setSelectedDefeatedBossId(boss.id)}
                       />
                     ))}
                   </Card>
@@ -877,7 +925,8 @@ export const RankingTabView: React.FC = () => {
                     tier={tier}
                     currentLevel={currentTier.level}
                     currentPoints={overall.points}
-                    defeatedBossName={defeatedBossByLevel.get(tier.level)?.bossName ?? null}
+                    defeatedBoss={defeatedBossByLevel.get(tier.level) ?? null}
+                    onSelectDefeatedBoss={(boss) => setSelectedDefeatedBossId(boss.id)}
                   />
                 ))}
               </Card>
@@ -905,18 +954,15 @@ export const RankingTabView: React.FC = () => {
         </button>
       </section>
 
-      {/* ==========================================
-          BESTIÁRIO POR NÍVEL (GUARDIÕES DERROTADOS + CRÔNICA IA)
-      ========================================== */}
-      {defeatedBosses.length > 0 && (
-        <BossBestiarySection
-          defeatedBosses={defeatedBosses}
-          onGenerateNarrative={handleGenerateBossNarrative}
-          generatingBossId={generatingBossId}
-        />
-      )}
-
       <DomainDetailSheet domain={selectedDomain} onClose={() => setSelectedDomain(null)} />
+      <DefeatedBossDetailSheet
+        boss={selectedDefeatedBoss}
+        onClose={() => setSelectedDefeatedBossId(null)}
+        onGenerateNarrative={handleGenerateBossNarrative}
+        isGeneratingNarrative={Boolean(
+          selectedDefeatedBoss && generatingBossId === selectedDefeatedBoss.id
+        )}
+      />
         </>
       )}
     </div>

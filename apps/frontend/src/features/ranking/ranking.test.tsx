@@ -707,5 +707,44 @@ describe('Ranking Frontend Components (50-Level Multiverse Ladder + Infinite Asc
     expect(inProgressHtml).toContain('Faltam 290 pts (35%)');
     expect(inProgressHtml).toContain('Prova em Curso');
     expect(inProgressHtml).not.toContain('Portão Bloqueado');
+
+    // Na Escada de Evolução da RankingTabView: sem seção duplicada de Bestiário abaixo,
+    // linha do nível superado exibe apenas o nome do Guardião + botão "Detalhes"
+    const t12 = RANKING_TIERS.find((t) => t.level === 12)!;
+    const t11 = RANKING_TIERS.find((t) => t.level === 11)!;
+    mockRankingState.ranking = {
+      overall: {
+        points: t12.minPoints + 120,
+        tier: t12,
+        nextTier: RANKING_TIERS.find((t) => t.level === 13)!,
+        pointsToNextTier: 300,
+        progressPercent: 30,
+        breakdown: { consistencyPoints: 600, volumePoints: 1800, progressionPoints: 500 },
+        inactivityShieldDaysLeft: 14,
+      },
+      bySport: [],
+      defeatedBosses: [
+        {
+          ...defeatedDemo,
+          id: 'boss_lv11_misty',
+          sourceTierLevel: 11,
+          sourceTierTitle: t11.title,
+          lockedLevel: 11,
+          targetLevel: 12,
+          targetTierTitle: t12.title,
+          bossName: 'Misty de Lagarto',
+        },
+      ],
+    };
+
+    const ladderCompactHtml = renderToString(
+      <MemoryRouter initialEntries={['/progress?tab=rank']}>
+        <RankingTabView />
+      </MemoryRouter>
+    ).replace(/<!-- -->/g, '');
+    expect(ladderCompactHtml).not.toContain('Bestiário (Guardiões Derrotados)');
+    expect(ladderCompactHtml).not.toContain('Guardião derrotado:');
+    expect(ladderCompactHtml).toContain('Misty de Lagarto');
+    expect(ladderCompactHtml).toContain('Detalhes');
   });
 });
