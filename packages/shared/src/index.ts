@@ -56,6 +56,7 @@ export * from './metrics/external-metrics.types.js';
 export * from './metrics/performance.types.js';
 export * from './metrics/progress.types.js';
 export * from './metrics/metric-definitions.js';
+export * from './metrics/rpe-scale.js';
 export * from './swimming/swimming.types.js';
 export { calculateSwimmingPace, calculateTotalLaps, calculateSwolf } from './swimming/swimming.metrics.js';
 import { SwimmingMetrics } from './swimming/swimming.types.js';
