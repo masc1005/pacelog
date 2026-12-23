@@ -4,6 +4,7 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Lock } from 'lucide-react';
+import { PaceLogLogo } from '../../components/brand/PaceLogBrand';
 import { API_BASE_URL } from '../../lib/api';
 
 export const ResetPasswordPage: React.FC = () => {
@@ -53,7 +54,7 @@ export const ResetPasswordPage: React.FC = () => {
 
       <main className="w-full max-w-md relative z-10 flex flex-col gap-6">
         <header className="flex flex-col items-center text-center gap-3">
-          <div className="font-mono text-sm tracking-[0.25em] text-[#C8FF47] uppercase font-bold">PACELOG</div>
+          <PaceLogLogo size="sm" />
           <h1 className="font-sans text-4xl font-bold text-[#F1F5F9] leading-tight">Nova Senha</h1>
           <p className="font-mono text-[11px] text-[#CBD5E1] uppercase tracking-widest">defina uma nova chave de acesso</p>
         </header>

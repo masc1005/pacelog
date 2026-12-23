@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { User, Mail, Lock, AlertCircle, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { PaceLogLogo } from '../../components/brand/PaceLogBrand';
 
 export const RegisterPage: React.FC = () => {
   const { signUp } = useAuth();
@@ -68,9 +69,7 @@ export const RegisterPage: React.FC = () => {
             <ArrowLeft className="h-4 w-4" />
             Entrar
           </Link>
-          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#94A3B8]">
-            PACELOG · NOVO ATLETA
-          </span>
+          <PaceLogLogo size="sm" showSubtitle={false} />
         </header>
 
         <section className="space-y-1">

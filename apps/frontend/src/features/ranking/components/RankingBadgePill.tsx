@@ -12,8 +12,6 @@ export interface RankingBadgePillProps {
   points?: number;
   /** Modo compacto para o Header e cabeçalhos mobile */
   compact?: boolean;
-  /** Conecta visualmente a pílula à Dynamic Island em iPhones compatíveis */
-  dockedToDynamicIsland?: boolean;
   className?: string;
 }
 
@@ -24,7 +22,6 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
   tier: tierProp,
   points: pointsProp,
   compact = false,
-  dockedToDynamicIsland = false,
   className,
 }) => {
   const { ranking, isLoading } = useRankingSummary();
@@ -60,17 +57,12 @@ export const RankingBadgePill: React.FC<RankingBadgePillProps> = ({
       title={`NV ${resolvedTier.level}${isPromotionLocked ? ' ⚔ Portão bloqueado pelo Guardião' : isGateOpen ? ' ✓ Guardião derrotado — portão aberto' : ''} • ${resolvedTier.title} (${resolvedPoints.toLocaleString('pt-BR')} pts) — Ver Ranking`}
       aria-label={`Patente atual Nível ${resolvedTier.level} ${resolvedTier.title}, ${resolvedPoints} pontos${isPromotionLocked ? ', portão bloqueado aguardando derrotar o Guardião' : isGateOpen ? ', Guardião derrotado e portão aberto' : ''}. Abrir aba de Rank`}
       className={clsx(
-        'inline-flex items-center justify-center gap-1.5 border transition-all min-w-0 group',
-        dockedToDynamicIsland
-          ? 'rounded-b-[20px] rounded-t-[14px] bg-black hover:bg-[#0B0F17] border-t-0 px-3.5 pt-2 pb-1.5 shadow-[0_10px_24px_rgba(0,0,0,0.75)]'
-          : 'rounded-full bg-[#0E1520] hover:bg-[#151E2C] px-3 py-1.5',
+        'inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0E1520] hover:bg-[#151E2C] border px-3 py-1.5 transition-all min-w-0 group',
         isPromotionLocked
           ? 'border-[#FF6B4A]/50'
           : isGateOpen
             ? 'border-[#34D399]/40'
-            : dockedToDynamicIsland
-              ? 'border-white/[0.12]'
-              : 'border-white/[0.08]',
+            : 'border-white/[0.08]',
         compact ? 'max-w-[204px] shrink' : 'shrink-0',
         className
       )}

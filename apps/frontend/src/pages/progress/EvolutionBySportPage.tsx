@@ -319,19 +319,19 @@ export const EvolutionBySportPage: React.FC = () => {
               <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorCarga" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#5CA9E6" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#5CA9E6" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#00DFFC" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#0088A8" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="colorVolume" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#C8FF47" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#C8FF47" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#A6F61A" stopOpacity={0.32} />
+                    <stop offset="95%" stopColor="#00DFFC" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} tickLine={false} axisLine={false} />
                 <YAxis stroke="#94A3B8" fontSize={10} tickLine={false} axisLine={false} />
                 <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="Carga" stroke="#5CA9E6" strokeWidth={3} fillOpacity={1} fill="url(#colorCarga)" />
-                <Area type="monotone" dataKey="Volume" stroke="#C8FF47" strokeWidth={2} fillOpacity={1} fill="url(#colorVolume)" />
+                <Area type="monotone" dataKey="Carga" stroke="#00DFFC" strokeWidth={2.5} fillOpacity={1} fill="url(#colorCarga)" />
+                <Area type="monotone" dataKey="Volume" stroke="#A6F61A" strokeWidth={2} fillOpacity={1} fill="url(#colorVolume)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>

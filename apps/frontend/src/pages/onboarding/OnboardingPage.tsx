@@ -463,7 +463,7 @@ export const OnboardingPage: React.FC = () => {
       <div className="sticky top-0 z-30 bg-[#070B11]/95 backdrop-blur-md border-b border-white/[0.06] pt-[env(safe-area-inset-top,0px)]">
         <div className="h-1 w-full bg-[#151E2C] overflow-hidden">
           <div
-            className="h-full bg-[#C8FF47] transition-all duration-300"
+            className="h-full bg-velocity-gradient transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
           />
         </div>

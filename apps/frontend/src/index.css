@@ -20,6 +20,13 @@
   --color-primary-container: #b5ee32;
   --color-primary-glow: rgba(200, 255, 71, 0.2);
 
+  /* Brand Identity V1.0 — Velocity Gradient Tokens */
+  --color-velocity-lime: #a6f61a;
+  --color-velocity-cyan: #00dffc;
+  --color-velocity-teal: #0088a8;
+  --color-velocity-blue: #2563eb;
+  --color-space-navy: #0e1629;
+
   /* Exclusive AI Accent: Violet */
   --color-ai: #9b7bff;
 
@@ -88,6 +95,17 @@
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 16px;
   position: relative;
+}
+
+.bg-velocity-gradient {
+  background: linear-gradient(90deg, #a6f61a 0%, #00dffc 55%, #0088a8 100%);
+}
+
+.text-velocity-gradient {
+  background: linear-gradient(90deg, #a6f61a 0%, #00dffc 70%, #0088a8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* Global Viewport, Overflow & Scrollbar Dark Mode */

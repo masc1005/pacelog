@@ -20,6 +20,7 @@ import { ReadinessAutoPromptHost } from '../readiness/ReadinessAutoPromptHost';
 import { clearAllSwrCache } from '../../lib/swrCache';
 import { invalidateFrontendRankingCache } from '../../features/ranking/hooks/useRankingSummary';
 import { isPullToRefreshEnabledPath, usePullToRefresh } from './usePullToRefresh';
+import { PaceLogMark } from '../brand/PaceLogBrand';
 
 const DESKTOP_NAV = [
   { to: '/', label: 'Início', icon: House, end: true },
@@ -33,8 +34,8 @@ const OutletModuleLoader: React.FC = () => (
     className="flex flex-col items-center justify-center min-h-[50vh] w-full gap-3 p-8"
     aria-busy="true"
   >
-    <div className="w-9 h-9 rounded-xl bg-[#151E2C] flex items-center justify-center animate-pulse">
-      <div className="w-3 h-3 rounded-full bg-[#C8FF47]" />
+    <div className="w-10 h-10 rounded-xl bg-[#0E1629] border border-white/[0.08] flex items-center justify-center animate-pulse">
+      <PaceLogMark className="h-6 w-6" />
     </div>
     <span className="font-mono text-[11px] text-[#94A3B8] uppercase tracking-widest animate-pulse">
       Carregando telemetria…

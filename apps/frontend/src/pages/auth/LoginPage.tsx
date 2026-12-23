@@ -3,7 +3,8 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
-import { Lock, Mail, AlertCircle, ShieldCheck, Activity } from 'lucide-react';
+import { Lock, Mail, AlertCircle, ShieldCheck } from 'lucide-react';
+import { PaceLogLogo } from '../../components/brand/PaceLogBrand';
 
 export const LoginPage: React.FC = () => {
   const { signIn } = useAuth();
@@ -47,12 +48,7 @@ export const LoginPage: React.FC = () => {
 
       <main className="w-full max-w-md relative z-10 flex flex-col gap-6">
         <header className="flex flex-col items-center text-center gap-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0E1520] border border-white/[0.06]">
-            <Activity className="h-3.5 w-3.5 text-[#C8FF47]" />
-            <span className="font-mono text-[11px] tracking-[0.2em] text-[#F1F5F9] uppercase font-bold">
-              PACELOG
-            </span>
-          </div>
+          <PaceLogLogo size="md" />
           <div className="space-y-1.5">
             <h1 className="font-sans text-2xl sm:text-3xl font-bold text-[#F1F5F9] tracking-tight">
               Volte para o seu ritmo

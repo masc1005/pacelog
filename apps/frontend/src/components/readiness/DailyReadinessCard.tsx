@@ -30,6 +30,7 @@ import {
 import type { DailyReadinessDTO, DailyReadinessOverviewDTO } from '@pacelog/shared';
 import { InjuryTrackerModal } from '../../features/injuries/components/InjuryTrackerModal';
 import { useInjuries } from '../../features/injuries/hooks/useInjuries';
+import { VelocityHeartIcon } from '../brand/BrandIcons';
 
 const READINESS_UPDATED_EVENT = 'pacelog:readiness-updated';
 
@@ -561,10 +562,14 @@ export const DailyReadinessCard: React.FC<DailyReadinessCardProps> = ({ compact 
             aria-label={todayEntry ? 'Atualizar prontidão diária' : 'Registrar prontidão diária'}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0E1520] hover:bg-[#151E2C] border border-white/[0.06] transition-colors min-w-0 cursor-pointer group"
           >
-            <HeartPulse
-              className="h-4 w-4 shrink-0"
-              style={{ color: todayEntry ? activeStatusMeta.color : '#34D399' }}
-            />
+            {todayEntry ? (
+              <HeartPulse
+                className="h-4 w-4 shrink-0"
+                style={{ color: activeStatusMeta.color }}
+              />
+            ) : (
+              <VelocityHeartIcon className="h-4 w-4 shrink-0" />
+            )}
 
             {todayEntry ? (
               <div className="flex items-center gap-1.5 min-w-0 font-mono text-xs">
