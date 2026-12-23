@@ -941,7 +941,7 @@ export const VelocityDeviceIcon: VelocityIconComponent = ({
   );
 };
 
-/** Inteligência Artificial: Sparkle Neural de Telemetria (exclusivo IA #9B7BFF) */
+/** Inteligência Artificial: Reator Arc de Telemetria (exclusivo IA #9B7BFF) */
 export const VelocityAiIcon: VelocityIconComponent = ({
   className = 'h-4 w-4',
   variant = 'ai',
@@ -962,26 +962,36 @@ export const VelocityAiIcon: VelocityIconComponent = ({
         ) : (
           <AiStrokeDefs id={paint.id} />
         ))}
-      {/* Estrela neural principal com contorno geométrico de telemetria */}
+      {/* 3 arcos orbitais segmentados (anéis de telemetria tática) */}
       <path
-        d="M10.4 3.6C11.1 8.4 12.4 11.1 17.2 12C12.4 12.9 11.1 15.6 10.4 20.4C9.7 15.6 8.4 12.9 3.6 12C8.4 11.1 9.7 8.4 10.4 3.6Z"
+        d="M12 3.2A8.8 8.8 0 0 1 20.4 9.3"
         stroke={paint.stroke}
-        strokeWidth="1.75"
+        strokeWidth="1.8"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
-      {/* Núcleo diamante interno (assinatura neural PaceLog) */}
-      <path d="M10.4 10.3L12.1 12L10.4 13.7L8.7 12L10.4 10.3Z" fill={paint.fill} />
-      {/* Centelha orbital superior direita */}
       <path
-        d="M18.3 2.8C18.6 4.5 19.3 5.2 21 5.5C19.3 5.8 18.6 6.5 18.3 8.2C18 6.5 17.3 5.8 15.6 5.5C17.3 5.2 18 4.5 18.3 2.8Z"
+        d="M19.8 16.2A8.8 8.8 0 0 1 7.6 19.6"
         stroke={paint.stroke}
-        strokeWidth="1.45"
+        strokeWidth="1.8"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
-      {/* Micro-pulso orbital inferior direito */}
-      <circle cx="18.4" cy="17.8" r="1.25" fill={paint.fill} />
+      <path
+        d="M3.8 15.1A8.8 8.8 0 0 1 7.6 4.4"
+        stroke={paint.stroke}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      {/* Anel interno tracejado de calibração */}
+      <circle
+        cx="12"
+        cy="12"
+        r="4.6"
+        stroke={paint.stroke}
+        strokeWidth="1.5"
+        strokeDasharray="3.8 2.6"
+      />
+      {/* Núcleo vivo do reator */}
+      <circle cx="12" cy="12" r="2.1" fill={paint.fill} />
     </svg>
   );
 };
