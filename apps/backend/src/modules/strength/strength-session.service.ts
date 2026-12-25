@@ -519,6 +519,64 @@ export class StrengthSessionService {
     sessionId: string,
     input: CompleteSetInput
   ): Promise<IActiveStrengthSessionDocument> {
+    const now = new Date();
+    const setOps: Record<string, unknown> = {
+      'exercises.$[ex].sets.$[s].status': 'completed',
+      'exercises.$[ex].sets.$[s].completedAt': now,
+      lastActivityAt: now,
+    };
+    const unsetOps: Record<string, ''> = {};
+
+    if (input.reps != null) setOps['exercises.$[ex].sets.$[s].reps'] = input.reps;
+    if (input.load != null) setOps['exercises.$[ex].sets.$[s].load'] = input.load;
+    if (input.loadUnit) setOps['exercises.$[ex].sets.$[s].loadUnit'] = input.loadUnit;
+    if (input.rpe === null) {
+      unsetOps['exercises.$[ex].sets.$[s].rpe'] = '';
+    } else if (input.rpe !== undefined) {
+      setOps['exercises.$[ex].sets.$[s].rpe'] = input.rpe;
+    }
+    if (input.rir != null) setOps['exercises.$[ex].sets.$[s].rir'] = input.rir;
+    if (input.notes != null) setOps['exercises.$[ex].sets.$[s].notes'] = input.notes;
+
+    const updateDoc: Record<string, unknown> = {
+      $set: setOps,
+      $inc: { clientVersion: 1 },
+      $push: {
+        processedOperationIds: {
+          $each: [input.operationId],
+          $slice: -200,
+        },
+      },
+    };
+    if (Object.keys(unsetOps).length > 0) {
+      updateDoc.$unset = unsetOps;
+    }
+
+    const updated = await ActiveStrengthSessionModel.findOneAndUpdate(
+      {
+        _id: sessionId,
+        userId,
+        status: { $in: ['active', 'paused', 'finishing'] },
+        processedOperationIds: { $ne: input.operationId },
+        exercises: {
+          $elemMatch: {
+            id: input.exerciseId,
+            'sets.id': input.setId,
+          },
+        },
+      },
+      updateDoc,
+      {
+        new: true,
+        arrayFilters: [{ 'ex.id': input.exerciseId }, { 's.id': input.setId }],
+      }
+    );
+
+    if (updated) {
+      return updated;
+    }
+
+    // Fallback de diagnóstico apenas se o filtro atômico não casou
     const session = await repo.findByIdOrFail(userId, sessionId);
     this.assertIsEditable(session);
 
@@ -528,22 +586,7 @@ export class StrengthSessionService {
 
     const exercise = session.exercises.find((e) => e.id === input.exerciseId);
     if (!exercise) throw new StrengthExerciseNotFoundError(input.exerciseId);
-
-    const set = exercise.sets.find((s) => s.id === input.setId);
-    if (!set) throw new StrengthSetNotFoundError(input.setId);
-
-    set.status = 'completed';
-    set.completedAt = new Date();
-    if (input.reps != null) set.reps = input.reps;
-    if (input.load != null) set.load = input.load;
-    if (input.loadUnit) set.loadUnit = input.loadUnit;
-    if (input.rpe !== undefined) set.rpe = input.rpe ?? undefined;
-    if (input.rir != null) set.rir = input.rir;
-    if (input.notes != null) set.notes = input.notes;
-
-    session.clientVersion += 1;
-
-    return repo.markOperationAndSave(session, input.operationId);
+    throw new StrengthSetNotFoundError(input.setId);
   }
 
   async editSet(
@@ -553,28 +596,70 @@ export class StrengthSessionService {
     setId: string,
     input: EditSetInput
   ): Promise<IActiveStrengthSessionDocument> {
+    const now = new Date();
+    const setOps: Record<string, unknown> = {
+      lastActivityAt: now,
+    };
+    const unsetOps: Record<string, ''> = {};
+
+    if (input.status !== undefined) {
+      setOps['exercises.$[ex].sets.$[s].status'] = input.status;
+      if (input.status === 'completed') {
+        setOps['exercises.$[ex].sets.$[s].completedAt'] = now;
+      } else {
+        unsetOps['exercises.$[ex].sets.$[s].completedAt'] = '';
+      }
+    }
+    if (input.reps != null) setOps['exercises.$[ex].sets.$[s].reps'] = input.reps;
+    if (input.load != null) setOps['exercises.$[ex].sets.$[s].load'] = input.load;
+    if (input.loadUnit) setOps['exercises.$[ex].sets.$[s].loadUnit'] = input.loadUnit;
+    if (input.type) setOps['exercises.$[ex].sets.$[s].type'] = input.type;
+    if (input.rpe === null) {
+      unsetOps['exercises.$[ex].sets.$[s].rpe'] = '';
+    } else if (input.rpe !== undefined) {
+      setOps['exercises.$[ex].sets.$[s].rpe'] = input.rpe;
+    }
+    if (input.rir != null) setOps['exercises.$[ex].sets.$[s].rir'] = input.rir;
+    if (input.restSeconds != null) setOps['exercises.$[ex].sets.$[s].restSeconds'] = input.restSeconds;
+    if (input.notes != null) setOps['exercises.$[ex].sets.$[s].notes'] = input.notes;
+
+    const updateDoc: Record<string, unknown> = {
+      $set: setOps,
+      $inc: { clientVersion: 1 },
+    };
+    if (Object.keys(unsetOps).length > 0) {
+      updateDoc.$unset = unsetOps;
+    }
+
+    const updated = await ActiveStrengthSessionModel.findOneAndUpdate(
+      {
+        _id: sessionId,
+        userId,
+        status: { $in: ['active', 'paused', 'finishing'] },
+        exercises: {
+          $elemMatch: {
+            id: exerciseId,
+            'sets.id': setId,
+          },
+        },
+      },
+      updateDoc,
+      {
+        new: true,
+        arrayFilters: [{ 'ex.id': exerciseId }, { 's.id': setId }],
+      }
+    );
+
+    if (updated) {
+      return updated;
+    }
+
     const session = await repo.findByIdOrFail(userId, sessionId);
     this.assertIsEditable(session);
 
     const exercise = session.exercises.find((e) => e.id === exerciseId);
     if (!exercise) throw new StrengthExerciseNotFoundError(exerciseId);
-
-    const set = exercise.sets.find((s) => s.id === setId);
-    if (!set) throw new StrengthSetNotFoundError(setId);
-
-    if (input.reps != null) set.reps = input.reps;
-    if (input.load != null) set.load = input.load;
-    if (input.loadUnit) set.loadUnit = input.loadUnit;
-    if (input.type) set.type = input.type;
-    if (input.rpe !== undefined) set.rpe = input.rpe ?? undefined;
-    if (input.rir != null) set.rir = input.rir;
-    if (input.restSeconds != null) set.restSeconds = input.restSeconds;
-    if (input.notes != null) set.notes = input.notes;
-
-    session.clientVersion += 1;
-    session.lastActivityAt = new Date();
-
-    return session.save();
+    throw new StrengthSetNotFoundError(setId);
   }
 
   async removeSet(

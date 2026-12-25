@@ -214,6 +214,7 @@ export const completeSetInputSchema = z.object({
 export type CompleteSetInput = z.infer<typeof completeSetInputSchema>;
 
 export const editSetInputSchema = z.object({
+  status: z.enum(SET_STATUSES).optional(),
   reps: z.number().int().positive().optional(),
   load: z.number().nonnegative().optional(),
   loadUnit: z.enum(LOAD_UNITS).optional(),

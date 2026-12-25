@@ -4,6 +4,10 @@ import { strengthApi } from '../../../services/strength.api';
 import { ApiError } from '../../../lib/api';
 import { enqueueOperation } from '../../../pwa/services/syncQueue.service';
 import {
+  adjustStrengthPendingMutations,
+  bumpStrengthMutationVersion,
+} from './useActiveStrengthSession';
+import {
   patchSetLocally,
   addSetLocally,
   removeSetLocally,
@@ -55,7 +59,18 @@ export interface StrengthMutationControllerDeps {
 export function createStrengthMutationController(deps: StrengthMutationControllerDeps) {
   let queue: Promise<unknown> = Promise.resolve();
   let pendingCount = 0;
+  let localVersion = 0;
+  let needsResyncAfterDrain = false;
+  let resyncFallbackSnapshot: ActiveStrengthSession | null = null;
   const idMap = new Map<string, string>();
+  const pendingSetEdits = new Map<
+    string,
+    {
+      patch: EditSetInput;
+      cancelled: boolean;
+      promise: Promise<ActiveStrengthSession | undefined>;
+    }
+  >();
   let latestOptimisticSession: ActiveStrengthSession | null = deps.getCurrentSession();
 
   function syncExternalSession(session: ActiveStrengthSession | null) {
@@ -64,7 +79,14 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
     }
   }
 
-  function applyUpdate(updater: SessionUpdater) {
+  function applyUpdate(
+    updater: SessionUpdater,
+    options?: { markMutation?: boolean }
+  ) {
+    if (options?.markMutation !== false) {
+      localVersion += 1;
+      bumpStrengthMutationVersion();
+    }
     deps.onUpdate((prev) => {
       const base = prev ?? latestOptimisticSession;
       const next = typeof updater === 'function' ? updater(base) : updater;
@@ -83,12 +105,21 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
     return current;
   }
 
-  async function resyncFromServer(fallback: ActiveStrengthSession | null) {
+  async function resyncFromServer(
+    versionBeforeResync: number,
+    fallback: ActiveStrengthSession | null
+  ) {
     try {
       const fresh = await strengthApi.getActiveSession();
-      applyUpdate(fresh);
+      // Se o usuário clicou novamente enquanto o resync estava em voo, nunca sobrescrever
+      if (localVersion !== versionBeforeResync || pendingCount > 0) {
+        return;
+      }
+      applyUpdate(fresh, { markMutation: false });
     } catch {
-      if (fallback) applyUpdate(fallback);
+      if (localVersion === versionBeforeResync && pendingCount === 0 && fallback) {
+        applyUpdate(fallback, { markMutation: false });
+      }
     }
   }
 
@@ -99,27 +130,49 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
       fallbackSnapshot?: ActiveStrengthSession | null;
     }
   ): Promise<T | undefined> {
+    const versionAtEnqueue = localVersion;
     pendingCount += 1;
+    adjustStrengthPendingMutations(1);
 
     const run = queue
       .catch(() => undefined)
       .then(async () => {
+        let taskFailed = false;
+        let result: T | undefined;
         try {
-          const result = await task();
-          if (options?.applyServerSession && pendingCount === 1) {
-            const serverSession = options.applyServerSession(result);
-            if (serverSession !== undefined) {
-              applyUpdate(serverSession);
-            }
-          }
-          return result;
+          result = await task();
         } catch (err) {
-          await resyncFromServer(options?.fallbackSnapshot ?? null);
+          taskFailed = true;
+          needsResyncAfterDrain = true;
+          if (!resyncFallbackSnapshot && options?.fallbackSnapshot) {
+            resyncFallbackSnapshot = options.fallbackSnapshot;
+          }
           deps.onError?.(toFriendlyMutationError(err));
-          return undefined;
         } finally {
           pendingCount = Math.max(0, pendingCount - 1);
+          adjustStrengthPendingMutations(-1);
         }
+
+        if (pendingCount === 0) {
+          if (needsResyncAfterDrain) {
+            const fallback = resyncFallbackSnapshot;
+            needsResyncAfterDrain = false;
+            resyncFallbackSnapshot = null;
+            await resyncFromServer(localVersion, fallback);
+          } else if (
+            !taskFailed &&
+            result !== undefined &&
+            options?.applyServerSession &&
+            localVersion === versionAtEnqueue
+          ) {
+            const serverSession = options.applyServerSession(result);
+            if (serverSession !== undefined) {
+              applyUpdate(serverSession, { markMutation: false });
+            }
+          }
+        }
+
+        return result;
       });
 
     queue = run;
@@ -317,6 +370,10 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
     const snapshot = latestOptimisticSession ?? deps.getCurrentSession();
     const operationId = randomUUID();
 
+    // Desanexa qualquer editSet ainda não iniciado para esta série,
+    // preservando ordem FIFO caso um editSet posterior (ex.: undo) chegue após este check
+    pendingSetEdits.delete(`${input.exerciseId}:${input.setId}`);
+
     applyUpdate((prev) =>
       prev
         ? patchSetLocally(prev, input.exerciseId, input.setId, {
@@ -339,7 +396,7 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
           operationId,
         }),
       {
-        applyServerSession: (updated) => updated,
+        // Estado otimista local permanece aquecido sem reescrever a sessão inteira em sucesso
         fallbackSnapshot: snapshot,
       }
     );
@@ -353,31 +410,75 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
     const optimisticPatch: Partial<StrengthSet> = {
       ...(input as Partial<StrengthSet>),
       ...(input.rpe === null ? { rpe: undefined } : {}),
+      ...(input.status === 'planned' || input.status === 'skipped'
+        ? { completedAt: undefined }
+        : input.status === 'completed'
+          ? { completedAt: new Date().toISOString() }
+          : {}),
     };
 
     applyUpdate((prev) =>
       prev ? patchSetLocally(prev, exerciseId, setId, optimisticPatch) : prev
     );
 
-    await enqueueMutation(
-      () =>
-        strengthApi.editSet(
+    const editKey = `${exerciseId}:${setId}`;
+    const existingPending = pendingSetEdits.get(editKey);
+    if (existingPending && !existingPending.cancelled) {
+      // Coalescing: combina cliques rápidos na mesma série em 1 único PATCH
+      existingPending.patch = {
+        ...existingPending.patch,
+        ...input,
+      };
+      await existingPending.promise;
+      return;
+    }
+
+    const entry: {
+      patch: EditSetInput;
+      cancelled: boolean;
+      promise: Promise<ActiveStrengthSession | undefined>;
+    } = {
+      patch: { ...input },
+      cancelled: false,
+      promise: Promise.resolve(undefined),
+    };
+    pendingSetEdits.set(editKey, entry);
+
+    const promise = enqueueMutation(
+      () => {
+        if (pendingSetEdits.get(editKey) === entry) {
+          pendingSetEdits.delete(editKey);
+        }
+        if (entry.cancelled) {
+          return Promise.resolve(latestOptimisticSession as ActiveStrengthSession);
+        }
+        return strengthApi.editSet(
           sessionId,
           resolveEntityId(exerciseId),
           resolveEntityId(setId),
-          input
-        ),
+          entry.patch
+        );
+      },
       {
-        applyServerSession: (updated) => updated,
+        // Estado otimista local permanece aquecido sem reescrever a sessão inteira em sucesso
         fallbackSnapshot: snapshot,
       }
     );
+    entry.promise = promise;
+    await promise;
   }
 
   async function removeSet(exerciseId: string, setId: string) {
     const sessionId = deps.getSessionId();
     if (!sessionId) return;
     const snapshot = latestOptimisticSession ?? deps.getCurrentSession();
+
+    const editKey = `${exerciseId}:${setId}`;
+    const pendingEdit = pendingSetEdits.get(editKey);
+    if (pendingEdit) {
+      pendingEdit.cancelled = true;
+      pendingSetEdits.delete(editKey);
+    }
 
     applyUpdate((prev) => (prev ? removeSetLocally(prev, exerciseId, setId) : prev));
 
@@ -389,7 +490,6 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
           resolveEntityId(setId)
         ),
       {
-        applyServerSession: (updated) => updated,
         fallbackSnapshot: snapshot,
       }
     );

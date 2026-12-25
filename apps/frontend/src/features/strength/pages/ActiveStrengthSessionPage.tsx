@@ -179,7 +179,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     });
   }
 
-  async function handleCompleteSet(
+  function handleCompleteSet(
     exerciseId: string,
     setId: string,
     data: { reps?: number; load?: number; rpe?: number }
@@ -189,12 +189,14 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     const targetSet = targetExercise?.sets.find((s) => s.id === setId);
     const configuredRestSeconds = targetSet?.restSeconds ?? 90;
 
-    await mutations.completeSet({
+    // Inicia o timer de descanso no mesmo frame do clique (0 ms), sem esperar a fila de rede
+    restTimerHook.start(configuredRestSeconds, { exerciseId, setId });
+
+    void mutations.completeSet({
       exerciseId,
       setId,
       ...data,
     });
-    restTimerHook.start(configuredRestSeconds, { exerciseId, setId });
   }
 
   function handleFinish() {
