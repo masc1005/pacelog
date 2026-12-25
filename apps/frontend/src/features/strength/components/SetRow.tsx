@@ -1,6 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { formatRpePtBr, type StrengthSet, type StrengthSetType } from '@pacelog/shared';
 import { blurActiveInput, getSetRpeBadgeStyle } from './SetRpePickerSheet';
+
+export function parsePositiveReps(val: string): number | undefined {
+  const trimmed = val.trim();
+  if (!trimmed) return undefined;
+  const parsed = Math.round(Number(trimmed.replace(',', '.')));
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : undefined;
+}
+
+export function parseNonNegativeLoad(val: string): number | undefined {
+  const trimmed = val.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number(trimmed.replace(',', '.'));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
 
 interface SetRowProps {
   set: StrengthSet;
@@ -66,12 +80,14 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
   const [load, setLoad] = useState<string>(
     String(set.load ?? previousSet?.load ?? '')
   );
+  const repsFocusedRef = useRef(false);
+  const loadFocusedRef = useRef(false);
 
   useEffect(() => {
-    if (set.reps != null) {
+    if (!repsFocusedRef.current && set.reps != null) {
       setReps(String(set.reps));
     }
-    if (set.load != null) {
+    if (!loadFocusedRef.current && set.load != null) {
       setLoad(String(set.load));
     }
   }, [set.reps, set.load]);
@@ -90,13 +106,14 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
   function handleComplete() {
     blurActiveInput();
     onComplete(set.id, {
-      reps: reps ? Number(reps) : undefined,
-      load: load ? Number(load) : undefined,
+      reps: parsePositiveReps(reps),
+      load: parseNonNegativeLoad(load),
       rpe: set.rpe,
     });
   }
 
   function handleUndo() {
+    blurActiveInput();
     onEdit(set.id, { status: 'planned' });
   }
 
@@ -118,7 +135,7 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
           onClick={handleCycleType}
           title={`Tipo: ${typeMeta.label} — Toque para alternar (Aquecimento → Preparação → Válida)`}
           aria-label={`Série ${set.setNumber}, tipo ${typeMeta.label}. Toque para alternar tipo de série`}
-          className={`inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-[3px] border font-mono text-[10px] font-bold uppercase tracking-wider transition-all select-none w-full ${typeMeta.badgeClass}`}
+          className={`inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-[3px] border font-mono text-[10px] font-bold uppercase tracking-wider transition-all select-none touch-manipulation active:scale-95 w-full ${typeMeta.badgeClass}`}
         >
           <span className="opacity-75">{set.setNumber}</span>
           <span>•</span>
@@ -136,10 +153,17 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
           }`}
           placeholder={String(previousSet?.reps ?? '—')}
           value={reps}
+          onFocus={() => {
+            repsFocusedRef.current = true;
+          }}
           onChange={(e) => setReps(e.target.value)}
           onBlur={() => {
+            repsFocusedRef.current = false;
             if (isCompleted) {
-              onEdit(set.id, { reps: reps ? Number(reps) : undefined });
+              const parsed = parsePositiveReps(reps);
+              if (parsed !== undefined && parsed !== set.reps) {
+                onEdit(set.id, { reps: parsed });
+              }
             }
           }}
           min={1}
@@ -161,10 +185,17 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
             }`}
             placeholder={String(previousSet?.load ?? '—')}
             value={load}
+            onFocus={() => {
+              loadFocusedRef.current = true;
+            }}
             onChange={(e) => setLoad(e.target.value)}
             onBlur={() => {
+              loadFocusedRef.current = false;
               if (isCompleted) {
-                onEdit(set.id, { load: load ? Number(load) : undefined });
+                const parsed = parseNonNegativeLoad(load);
+                if (parsed !== undefined && parsed !== set.load) {
+                  onEdit(set.id, { load: parsed });
+                }
               }
             }}
             step={0.5}
@@ -190,7 +221,7 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
               : 'Toque para informar RPE da série'
           }
           aria-label={`RPE da série ${set.setNumber}: ${set.rpe != null ? formatRpePtBr(set.rpe) : 'vazio'}`}
-          className={`w-full py-1 px-1 rounded-[3px] border font-mono tabular-nums text-[11px] font-bold transition-colors cursor-pointer ${
+          className={`w-full py-1 px-1 rounded-[3px] border font-mono tabular-nums text-[11px] font-bold transition-colors cursor-pointer touch-manipulation active:scale-95 ${
             set.rpe != null
               ? getSetRpeBadgeStyle(set.rpe, isNonValid)
               : 'bg-[#0E1520] border-white/[0.08] text-[#64748B] hover:text-[#CBD5E1] hover:border-white/20'
@@ -204,8 +235,9 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
       <div className="flex items-center justify-center gap-1">
         {isCompleted ? (
           <button
+            type="button"
             id={`btn-undo-${set.id}`}
-            className="flex items-center justify-center w-7 h-7 rounded-[2px] bg-[#C8FF47] text-[#0A0D14] font-bold shadow-[0_0_10px_rgba(212,246,132,0.3)] transition-all"
+            className="flex items-center justify-center w-7 h-7 rounded-[2px] bg-[#C8FF47] text-[#0A0D14] font-bold shadow-[0_0_10px_rgba(212,246,132,0.3)] transition-all touch-manipulation active:scale-95"
             onClick={handleUndo}
             aria-label={`Desfazer conclusão da série ${set.setNumber}`}
           >
@@ -213,8 +245,9 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
           </button>
         ) : (
           <button
+            type="button"
             id={`btn-complete-${set.id}`}
-            className="flex items-center justify-center w-7 h-7 rounded-[2px] bg-[#0E1520] border border-white/[0.06] text-[#94A3B8] hover:text-[#C8FF47] hover:border-[#C8FF47] transition-all"
+            className="flex items-center justify-center w-7 h-7 rounded-[2px] bg-[#0E1520] border border-white/[0.06] text-[#94A3B8] hover:text-[#C8FF47] hover:border-[#C8FF47] transition-all touch-manipulation active:scale-95"
             onClick={handleComplete}
             aria-label={`Concluir série ${set.setNumber}`}
           >
@@ -222,8 +255,9 @@ export const SetRow: React.FC<SetRowProps> = React.memo(({
           </button>
         )}
         <button
+          type="button"
           id={`btn-remove-set-${set.id}`}
-          className="flex items-center justify-center w-7 h-7 rounded-[2px] text-[#94A3B8] hover:bg-red-500/10 hover:text-red-500 transition-colors"
+          className="flex items-center justify-center w-7 h-7 rounded-[2px] text-[#94A3B8] hover:bg-red-500/10 hover:text-red-500 transition-colors touch-manipulation active:scale-95"
           onClick={() => onRemove(set.id)}
           aria-label={`Remover série ${set.setNumber}`}
         >

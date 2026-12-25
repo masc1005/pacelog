@@ -31,7 +31,35 @@ let sharedState: SessionState = {
 let activeUserId: string | null = null;
 let hasFetchedInitial = false;
 let fetchPromise: Promise<ActiveStrengthSession | null> | null = null;
+let mutationVersion = 0;
+let pendingMutationsCount = 0;
 const listeners = new Set<(state: SessionState) => void>();
+
+export function bumpStrengthMutationVersion(): number {
+  mutationVersion += 1;
+  return mutationVersion;
+}
+
+export function getStrengthMutationVersion(): number {
+  return mutationVersion;
+}
+
+export function adjustStrengthPendingMutations(delta: number): void {
+  pendingMutationsCount = Math.max(0, pendingMutationsCount + delta);
+}
+
+export function getStrengthPendingMutationsCount(): number {
+  return pendingMutationsCount;
+}
+
+export function __resetActiveStrengthSessionStoreForTests(): void {
+  sharedState = { session: null, isLoading: true, error: null };
+  activeUserId = null;
+  hasFetchedInitial = false;
+  fetchPromise = null;
+  mutationVersion = 0;
+  pendingMutationsCount = 0;
+}
 
 function notifyListeners() {
   for (const listener of listeners) {
@@ -56,21 +84,37 @@ function persistRecoveryId(session: ActiveStrengthSession | null) {
   }
 }
 
-async function fetchActiveSessionFromServer(): Promise<ActiveStrengthSession | null> {
+export async function fetchActiveSessionFromServer(): Promise<ActiveStrengthSession | null> {
   if (fetchPromise) {
     return fetchPromise;
   }
+
+  const versionAtStart = mutationVersion;
+  const userAtStart = activeUserId;
 
   fetchPromise = (async () => {
     try {
       const rawSession = await strengthApi.getActiveSession();
       const session = normalizeActiveSession(rawSession);
       hasFetchedInitial = true;
+
+      // Descarta resposta de GET atrasada se houve mutação otimista ou troca de usuário em trânsito
+      if (
+        activeUserId !== userAtStart ||
+        mutationVersion !== versionAtStart ||
+        pendingMutationsCount > 0
+      ) {
+        return sharedState.session;
+      }
+
       persistRecoveryId(session);
       updateSharedState({ session, isLoading: false, error: null });
       return session;
     } catch {
       hasFetchedInitial = true;
+      if (activeUserId !== userAtStart || mutationVersion !== versionAtStart) {
+        return sharedState.session;
+      }
       updateSharedState({
         ...sharedState,
         isLoading: false,
@@ -138,6 +182,7 @@ export function useActiveStrengthSession() {
         | null
         | ((prev: ActiveStrengthSession | null) => ActiveStrengthSession | null)
     ) => {
+      bumpStrengthMutationVersion();
       const rawNext =
         typeof updater === 'function' ? updater(sharedState.session) : updater;
       const newSession = normalizeActiveSession(rawNext);
