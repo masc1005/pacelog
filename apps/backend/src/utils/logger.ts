@@ -1,9 +1,43 @@
 type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 
+function serializeError(err: Error): Record<string, unknown> {
+  const anyErr = err as Error & {
+    status?: unknown;
+    statusCode?: unknown;
+    code?: unknown;
+    error?: unknown;
+  };
+  const payload: Record<string, unknown> = {
+    name: err.name,
+    message: err.message,
+  };
+  if (anyErr.status !== undefined) payload.status = anyErr.status;
+  if (anyErr.statusCode !== undefined) payload.statusCode = anyErr.statusCode;
+  if (anyErr.code !== undefined) payload.code = anyErr.code;
+  if (anyErr.error !== undefined) payload.error = anyErr.error;
+  return payload;
+}
+
+function serializeMeta(meta: unknown): string {
+  if (meta === undefined || meta === null) return '';
+  if (meta instanceof Error) {
+    return ` ${JSON.stringify(serializeError(meta))}`;
+  }
+  if (typeof meta === 'object') {
+    try {
+      return ` ${JSON.stringify(meta, (_key, value) =>
+        value instanceof Error ? serializeError(value) : value
+      )}`;
+    } catch {
+      return ` ${String(meta)}`;
+    }
+  }
+  return ` ${String(meta)}`;
+}
+
 function formatMessage(level: LogLevel, message: string, meta?: any): string {
   const timestamp = new Date().toISOString();
-  const metaStr = meta ? ` ${typeof meta === 'object' ? JSON.stringify(meta) : meta}` : '';
-  return `[${timestamp}] [${level.toUpperCase()}] ${message}${metaStr}`;
+  return `[${timestamp}] [${level.toUpperCase()}] ${message}${serializeMeta(meta)}`;
 }
 
 export const logger = {

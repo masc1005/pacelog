@@ -181,8 +181,8 @@ export function computeStrengthExerciseMetrics(exercise: any): {
 // INSIGHT SERVICE
 // ==========================================
 
-export const PRIMARY_GEMINI_MODEL = 'gemini-4-hydrogen';
-export const FALLBACK_GEMINI_MODEL = 'gemini-3.8-flash';
+export const PRIMARY_GEMINI_MODEL = 'gemini-4-helium';
+export const FALLBACK_GEMINI_MODEL = 'gemini-4-hydrogen';
 
 export function getValidGeminiModel(model?: string): string {
   if (!model) return PRIMARY_GEMINI_MODEL;
@@ -396,7 +396,6 @@ export class InsightService {
     if (!this.ai) return { content: JSON.stringify(safeFallback) };
 
     const primaryModel = getValidGeminiModel(env.GEMINI_MODEL);
-    const fallbackModel = getValidGeminiModel(env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL);
     let response: any;
     let modelUsed: string | undefined;
     let isFallback = false;
@@ -404,10 +403,10 @@ export class InsightService {
     try {
       const result = await generateGeminiWithFallback(this.ai, {
         primaryModel,
-        fallbackModel,
         contents: prompt,
         config: { responseMimeType: 'application/json' },
-        timeoutMs: 30_000,
+        timeoutMs: 20_000,
+        fallbackTimeoutMs: 18_000,
         traceLabel,
       });
       response = result.response;

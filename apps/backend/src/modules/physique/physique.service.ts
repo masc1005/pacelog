@@ -17,11 +17,11 @@ import { env } from '../../config/env.js';
 import {
   getSharedGeminiClient,
   generateGeminiContentWithTimeout,
+  resolveGeminiModelChain,
 } from '../../config/gemini.js';
 import {
   getValidGeminiModel,
   PRIMARY_GEMINI_MODEL,
-  FALLBACK_GEMINI_MODEL,
 } from '../insights/insight.service.js';
 import { ProfileModel } from '../profile/profile.model.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
@@ -338,12 +338,7 @@ export class PhysiqueService {
       const primaryModel = getValidGeminiModel(
         env.GEMINI_MODEL || PRIMARY_GEMINI_MODEL
       );
-      const fallbackModel = getValidGeminiModel(
-        env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL
-      );
-      const modelsToTry = Array.from(
-        new Set([primaryModel, PRIMARY_GEMINI_MODEL, fallbackModel, FALLBACK_GEMINI_MODEL])
-      );
+      const modelsToTry = resolveGeminiModelChain(primaryModel);
 
       const slotsSummary = submittedSlots
         .map((p) => `${p} (${SLOT_LABELS_PT[p]})`)

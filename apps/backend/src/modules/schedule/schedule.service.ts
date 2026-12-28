@@ -6,10 +6,7 @@ import {
   getSharedGeminiClient,
   generateGeminiWithFallback,
 } from '../../config/gemini.js';
-import {
-  getValidGeminiModel,
-  FALLBACK_GEMINI_MODEL,
-} from '../insights/insight.service.js';
+import { getValidGeminiModel } from '../insights/insight.service.js';
 import { WeeklyScheduleModel, type IWeeklyScheduleDocument } from './schedule.model.js';
 import { StrengthRoutineModel, type IStrengthRoutineDocument } from '../strength/strength-routine.model.js';
 import { SessionModel } from '../sessions/session.model.js';
@@ -492,15 +489,14 @@ ${routinesDesc}
 }`;
 
       const primaryModel = getValidGeminiModel(env.GEMINI_MODEL);
-      const fallbackModel = getValidGeminiModel(env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL);
       const { response, modelUsed, isFallback } = await generateGeminiWithFallback(this.ai, {
         primaryModel,
-        fallbackModel,
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
         },
-        timeoutMs: 35_000,
+        timeoutMs: 25_000,
+        fallbackTimeoutMs: 18_000,
         traceLabel: 'WeeklyScheduleService',
       });
       console.info('[WeeklyScheduleService] Plan generated', {
