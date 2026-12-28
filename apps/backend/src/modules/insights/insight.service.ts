@@ -181,8 +181,8 @@ export function computeStrengthExerciseMetrics(exercise: any): {
 // INSIGHT SERVICE
 // ==========================================
 
-export const PRIMARY_GEMINI_MODEL = 'gemini-3.8-flash';
-export const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const PRIMARY_GEMINI_MODEL = 'gemini-4-hydrogen';
+export const FALLBACK_GEMINI_MODEL = 'gemini-3.8-flash';
 
 export function getValidGeminiModel(model?: string): string {
   if (!model) return PRIMARY_GEMINI_MODEL;

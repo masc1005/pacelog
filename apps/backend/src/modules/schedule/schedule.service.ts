@@ -492,7 +492,7 @@ ${routinesDesc}
 }`;
 
       const primaryModel = getValidGeminiModel(env.GEMINI_MODEL);
-      const fallbackModel = FALLBACK_GEMINI_MODEL;
+      const fallbackModel = getValidGeminiModel(env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL);
       const { response, modelUsed, isFallback } = await generateGeminiWithFallback(this.ai, {
         primaryModel,
         fallbackModel,

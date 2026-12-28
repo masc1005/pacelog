@@ -338,8 +338,11 @@ export class PhysiqueService {
       const primaryModel = getValidGeminiModel(
         env.GEMINI_MODEL || PRIMARY_GEMINI_MODEL
       );
+      const fallbackModel = getValidGeminiModel(
+        env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL
+      );
       const modelsToTry = Array.from(
-        new Set([primaryModel, PRIMARY_GEMINI_MODEL, FALLBACK_GEMINI_MODEL])
+        new Set([primaryModel, PRIMARY_GEMINI_MODEL, fallbackModel, FALLBACK_GEMINI_MODEL])
       );
 
       const slotsSummary = submittedSlots
