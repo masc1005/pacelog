@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { GoogleGenAI } from '@google/genai';
 import {
   generateGeminiWithFallback,
+  resolveGeminiModelChain,
   shouldFallbackOnGeminiError,
 } from '../../src/config/gemini.js';
 import { env } from '../../src/config/env.js';
@@ -11,15 +12,26 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
     vi.restoreAllMocks();
   });
 
+  it('resolve cadeia padrão de 4 níveis: helium -> hydrogen -> 3.8-flash -> 3.5-flash-lite', () => {
+    expect(env.GEMINI_MODEL).toBe('gemini-4-helium');
+    expect(env.GEMINI_FALLBACK_MODEL).toBe('gemini-4-hydrogen');
+    expect(resolveGeminiModelChain(env.GEMINI_MODEL)).toEqual([
+      'gemini-4-helium',
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+    ]);
+  });
+
   it('aciona fallback em 503, 429 e timeout', async () => {
     expect(shouldFallbackOnGeminiError({ status: 503, message: 'Service Unavailable' })).toBe(true);
     expect(shouldFallbackOnGeminiError({ status: 429, message: 'RESOURCE_EXHAUSTED' })).toBe(true);
-    expect(shouldFallbackOnGeminiError(new Error('Timeout after 20000ms calling model gemini-4-hydrogen'))).toBe(true);
+    expect(shouldFallbackOnGeminiError(new Error('Timeout after 20000ms calling model gemini-4-helium'))).toBe(true);
 
     for (const err of [
       Object.assign(new Error('503 Service Unavailable'), { status: 503 }),
       Object.assign(new Error('429 Too Many Requests'), { status: 429 }),
-      new Error('Timeout after 20000ms calling model gemini-4-hydrogen'),
+      new Error('Timeout after 20000ms calling model gemini-4-helium'),
     ]) {
       const generateContent = vi
         .fn()
@@ -29,14 +41,14 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
       const client = { models: { generateContent } } as unknown as GoogleGenAI;
 
       const result = await generateGeminiWithFallback(client, {
-        primaryModel: 'gemini-4-hydrogen',
-        fallbackModel: 'gemini-3.8-flash',
+        primaryModel: 'gemini-4-helium',
+        fallbackModel: 'gemini-4-hydrogen',
         contents: 'test prompt',
       });
 
       expect(generateContent).toHaveBeenCalledTimes(2);
       expect(result.isFallback).toBe(true);
-      expect(result.modelUsed).toContain('gemini-3.8-flash');
+      expect(result.modelUsed).toContain('gemini-4-hydrogen');
     }
   });
 
@@ -53,8 +65,8 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
 
       await expect(
         generateGeminiWithFallback(client, {
-          primaryModel: 'gemini-4-hydrogen',
-          fallbackModel: 'gemini-3.8-flash',
+          primaryModel: 'gemini-4-helium',
+          fallbackModel: 'gemini-4-hydrogen',
           contents: 'test prompt',
         })
       ).rejects.toThrow(err.message);
@@ -63,25 +75,30 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
     }
   });
 
-  it('usa env.GEMINI_FALLBACK_MODEL automaticamente quando fallbackModel é omitido', async () => {
-    expect(env.GEMINI_MODEL).toBe('gemini-4-hydrogen');
-    expect(env.GEMINI_FALLBACK_MODEL).toBe('gemini-3.8-flash');
-
+  it('percorre toda a cadeia de 4 níveis automaticamente quando fallbackModel é omitido', async () => {
+    const err503 = Object.assign(new Error('503 Unavailable'), { status: 503 });
     const generateContent = vi
       .fn()
-      .mockRejectedValueOnce(Object.assign(new Error('503 Unavailable'), { status: 503 }))
-      .mockResolvedValueOnce({ text: '{"ok":true}' });
+      .mockRejectedValueOnce(err503) // 1. gemini-4-helium falha
+      .mockRejectedValueOnce(err503) // 2. gemini-4-hydrogen falha
+      .mockRejectedValueOnce(err503) // 3. gemini-3.8-flash falha
+      .mockResolvedValueOnce({ text: '{"ok":true}' }); // 4. gemini-3.5-flash-lite salva
 
     const client = { models: { generateContent } } as unknown as GoogleGenAI;
 
     const result = await generateGeminiWithFallback(client, {
-      primaryModel: 'gemini-4-hydrogen',
+      primaryModel: 'gemini-4-helium',
       contents: 'test prompt',
     });
 
-    expect(generateContent).toHaveBeenCalledTimes(2);
-    expect(generateContent.mock.calls[1][0].model).toBe(env.GEMINI_FALLBACK_MODEL);
+    expect(generateContent).toHaveBeenCalledTimes(4);
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual([
+      'gemini-4-helium',
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+    ]);
     expect(result.isFallback).toBe(true);
-    expect(result.modelUsed).toBe(env.GEMINI_FALLBACK_MODEL);
+    expect(result.modelUsed).toBe('gemini-3.5-flash-lite');
   });
 });

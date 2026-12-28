@@ -25,7 +25,50 @@ export interface GeminiGenerateParams {
   timeoutMs?: number;
 }
 
-export const DEFAULT_GEMINI_TIMEOUT_MS = 30_000;
+export const DEFAULT_GEMINI_TIMEOUT_MS = 20_000;
+
+export const DEFAULT_GEMINI_PRIMARY_MODEL = 'gemini-4-helium';
+export const DEFAULT_GEMINI_FALLBACK_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+] as const;
+
+function parseModelList(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Monta a cadeia ordenada e deduplicada de modelos Gemini:
+ * 1. primaryModel
+ * 2. fallbackModels / fallbackModel explícitos (se informados) OU cadeia configurada em env
+ *    (padrão: gemini-4-helium -> gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite)
+ */
+export function resolveGeminiModelChain(
+  primaryModel: string,
+  options?: { fallbackModel?: string; fallbackModels?: string[] }
+): string[] {
+  const primary = primaryModel.trim() || env.GEMINI_MODEL.trim() || DEFAULT_GEMINI_PRIMARY_MODEL;
+
+  let fallbacks: string[];
+  if (options?.fallbackModels && options.fallbackModels.length > 0) {
+    fallbacks = options.fallbackModels.map((m) => m.trim()).filter(Boolean);
+  } else if (options?.fallbackModel?.trim()) {
+    fallbacks = parseModelList(options.fallbackModel);
+  } else {
+    fallbacks = [
+      ...parseModelList(env.GEMINI_FALLBACK_MODEL),
+      ...parseModelList(env.GEMINI_FALLBACK_MODELS),
+      ...DEFAULT_GEMINI_FALLBACK_MODELS,
+    ];
+  }
+
+  return Array.from(new Set([primary, ...fallbacks].filter(Boolean)));
+}
 
 /**
  * Executa `models.generateContent` com timeout real via `AbortController`
@@ -124,14 +167,16 @@ export function shouldFallbackOnGeminiError(err: unknown): boolean {
 
 /**
  * Executa chamada ao modelo primário com timeout real e, em caso de falha transitória,
- * tenta o modelo de fallback, retornando `{ response, modelUsed, isFallback }`
- * sem mutar estado de instância.
+ * percorre a cadeia de modelos de fallback em ordem (padrão:
+ * gemini-4-helium -> gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.5-flash-lite),
+ * retornando `{ response, modelUsed, isFallback }` sem mutar estado de instância.
  */
 export async function generateGeminiWithFallback(
   client: GoogleGenAI | null,
   options: {
     primaryModel: string;
     fallbackModel?: string;
+    fallbackModels?: string[];
     contents: any;
     config?: Record<string, any>;
     timeoutMs?: number;
@@ -141,44 +186,55 @@ export async function generateGeminiWithFallback(
 ): Promise<GeminiFallbackResult> {
   const {
     primaryModel,
+    fallbackModel,
+    fallbackModels,
     contents,
     config,
     timeoutMs,
     fallbackTimeoutMs,
     traceLabel,
   } = options;
-  const resolvedFallbackModel =
-    options.fallbackModel?.trim() || env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.8-flash';
 
-  try {
-    const response = await generateGeminiContentWithTimeout(client, {
-      model: primaryModel,
-      contents,
-      config,
-      timeoutMs,
-    });
-    const modelUsed = response?.modelVersion
-      ? `${primaryModel} (${response.modelVersion})`
-      : primaryModel;
-    return { response, modelUsed, isFallback: false };
-  } catch (primaryErr) {
-    if (!shouldFallbackOnGeminiError(primaryErr)) {
-      throw primaryErr;
+  const modelChain = resolveGeminiModelChain(primaryModel, {
+    fallbackModel,
+    fallbackModels,
+  });
+
+  let lastError: unknown;
+
+  for (let i = 0; i < modelChain.length; i++) {
+    const model = modelChain[i];
+    const isPrimary = i === 0;
+    const isLast = i === modelChain.length - 1;
+    const effectiveTimeoutMs = isPrimary
+      ? timeoutMs
+      : (fallbackTimeoutMs ?? Math.min(timeoutMs ?? DEFAULT_GEMINI_TIMEOUT_MS, 18_000));
+
+    try {
+      const response = await generateGeminiContentWithTimeout(client, {
+        model,
+        contents,
+        config,
+        timeoutMs: effectiveTimeoutMs,
+      });
+      const modelUsed = response?.modelVersion
+        ? `${model} (${response.modelVersion})`
+        : model;
+      return { response, modelUsed, isFallback: !isPrimary };
+    } catch (err) {
+      lastError = err;
+
+      if (isLast || !shouldFallbackOnGeminiError(err)) {
+        throw err;
+      }
+
+      const nextModel = modelChain[i + 1];
+      logger.warn(
+        `[GeminiClient]${traceLabel ? ` ${traceLabel}:` : ''} model ${model} failed (${i + 1}/${modelChain.length}), trying fallback ${nextModel}:`,
+        err
+      );
     }
-
-    logger.warn(
-      `[GeminiClient]${traceLabel ? ` ${traceLabel}:` : ''} primary model ${primaryModel} failed, trying fallback ${resolvedFallbackModel}:`,
-      primaryErr
-    );
-    const response = await generateGeminiContentWithTimeout(client, {
-      model: resolvedFallbackModel,
-      contents,
-      config,
-      timeoutMs: fallbackTimeoutMs ?? timeoutMs,
-    });
-    const modelUsed = response?.modelVersion
-      ? `${resolvedFallbackModel} (${response.modelVersion})`
-      : resolvedFallbackModel;
-    return { response, modelUsed, isFallback: true };
   }
+
+  throw lastError;
 }

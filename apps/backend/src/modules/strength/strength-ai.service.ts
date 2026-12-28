@@ -5,6 +5,8 @@ import { env } from '../../config/env.js';
 import {
   getSharedGeminiClient,
   generateGeminiWithFallback,
+  resolveGeminiModelChain,
+  DEFAULT_GEMINI_PRIMARY_MODEL,
 } from '../../config/gemini.js';
 import { HttpError } from '../../utils/httpError.js';
 import { logger } from '../../utils/logger.js';
@@ -1250,10 +1252,10 @@ export class StrengthAIService {
         ? `Score ${readinessScore ?? latestReadiness?.readinessScore}/100 — Recuperação Muscular: ${muscleRecovery ?? latestReadiness?.muscleRecovery}/5. Multiplicador de volume: ${readinessMultiplier}. Regiões protegidas: ${soreRegions.join(', ') || 'nenhuma'}.`
         : 'Check-in de prontidão não registrado hoje.';
 
-    // 4. Tentar gerar via generateGeminiWithFallback (env.GEMINI_MODEL -> env.GEMINI_FALLBACK_MODEL)
+    // 4. Tentar gerar via generateGeminiWithFallback (cadeia 4 níveis configurada em env)
     if (this.ai) {
-      const primaryModel = env.GEMINI_MODEL.trim() || 'gemini-4-hydrogen';
-      const fallbackModel = env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.8-flash';
+      const primaryModel = env.GEMINI_MODEL.trim() || DEFAULT_GEMINI_PRIMARY_MODEL;
+      const modelChain = resolveGeminiModelChain(primaryModel);
 
       const catalogListText = candidateExercises
         .map(
@@ -1333,12 +1335,12 @@ Retorne APENAS um JSON válido com a estrutura:
 
       const startedMs = Date.now();
       try {
-        logger.info(`[StrengthAIService] Calling Gemini (${primaryModel} -> ${fallbackModel}, timeout 20s)...`);
+        logger.info(`[StrengthAIService] Calling Gemini (${modelChain.join(' -> ')}, timeout 20s)...`);
         const { response, modelUsed, isFallback } = await generateGeminiWithFallback(this.ai, {
           primaryModel,
-          fallbackModel,
           contents: promptText,
           timeoutMs: 20_000,
+          fallbackTimeoutMs: 18_000,
           traceLabel: 'StrengthAIService.generateWorkout',
           config: {
             temperature: 0.4,
@@ -1572,8 +1574,7 @@ Retorne APENAS um JSON válido com a estrutura:
     } | null = null;
 
     if (this.ai) {
-      const primaryModel = env.GEMINI_MODEL.trim() || 'gemini-4-hydrogen';
-      const fallbackModel = env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.8-flash';
+      const primaryModel = env.GEMINI_MODEL.trim() || DEFAULT_GEMINI_PRIMARY_MODEL;
 
       // Filtra catálogo seguro priorizando os músculos deficitários + exercícios de manutenção
       const weakCatalog = safeCatalog.filter((c) =>
@@ -1665,9 +1666,9 @@ Retorne APENAS um JSON válido no formato:
       try {
         const { response } = await generateGeminiWithFallback(this.ai, {
           primaryModel,
-          fallbackModel,
           contents: promptText,
           timeoutMs: 25_000,
+          fallbackTimeoutMs: 18_000,
           traceLabel: 'StrengthAIService.generatePhysiqueCorrectionPlan',
           config: {
             temperature: 0.4,

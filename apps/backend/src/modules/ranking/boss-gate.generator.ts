@@ -20,7 +20,7 @@ import {
 } from '@pacelog/shared';
 import { env } from '../../config/env.js';
 import { getSharedGeminiClient, generateGeminiWithFallback } from '../../config/gemini.js';
-import { FALLBACK_GEMINI_MODEL, getValidGeminiModel } from '../insights/insight.service.js';
+import { getValidGeminiModel } from '../insights/insight.service.js';
 
 export interface ActiveSportCandidate {
   sportKey: string;
@@ -982,10 +982,10 @@ Retorne APENAS JSON válido no formato:
     try {
       const { response } = await generateGeminiWithFallback(aiClient, {
         primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
-        fallbackModel: getValidGeminiModel(env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL),
         contents: promptToSend,
         config: { responseMimeType: 'application/json', temperature: attempt === 1 ? 0.5 : 0.25 },
-        timeoutMs: 12_000,
+        timeoutMs: 18_000,
+        fallbackTimeoutMs: 15_000,
         traceLabel: `BossGateGenerator(attempt=${attempt})`,
       });
 
@@ -1246,10 +1246,10 @@ Retorne APENAS JSON válido no formato:
   try {
     const { response, modelUsed } = await generateGeminiWithFallback(aiClient, {
       primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
-      fallbackModel: getValidGeminiModel(env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL),
       contents: prompt,
       config: { responseMimeType: 'application/json', temperature: 0.92 },
-      timeoutMs: 12_000,
+      timeoutMs: 18_000,
+      fallbackTimeoutMs: 15_000,
       traceLabel: `BossDefeatNarrative(lv${boss.lockedLevel}_to_${boss.targetLevel})`,
     });
 

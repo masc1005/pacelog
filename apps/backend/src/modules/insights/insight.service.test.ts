@@ -89,14 +89,15 @@ describe('AI Insight Zod Schema', () => {
 
 describe('getValidGeminiModel', () => {
   it('should fall back to PRIMARY_GEMINI_MODEL when model is missing or blank', () => {
-    expect(PRIMARY_GEMINI_MODEL).toBe('gemini-4-hydrogen');
+    expect(PRIMARY_GEMINI_MODEL).toBe('gemini-4-helium');
     expect(getValidGeminiModel(undefined)).toBe(PRIMARY_GEMINI_MODEL);
     expect(getValidGeminiModel('')).toBe(PRIMARY_GEMINI_MODEL);
     expect(getValidGeminiModel('   ')).toBe(PRIMARY_GEMINI_MODEL);
   });
 
   it('should preserve and trim explicit model names', () => {
-    expect(getValidGeminiModel('  gemini-4-hydrogen  ')).toBe('gemini-4-hydrogen');
+    expect(getValidGeminiModel('  gemini-4-helium  ')).toBe('gemini-4-helium');
+    expect(getValidGeminiModel('gemini-4-hydrogen')).toBe('gemini-4-hydrogen');
     expect(getValidGeminiModel('gemini-3.8-flash')).toBe('gemini-3.8-flash');
     expect(getValidGeminiModel('gemini-3.5-flash-lite')).toBe('gemini-3.5-flash-lite');
   });
