@@ -153,6 +153,88 @@ function normalizePreviousProgressInsight(value: unknown): TelemetryInsight | nu
   });
 }
 
+const VALID_VERDICT_TAG_SET = new Set<string>(AI_VERDICT_TAGS);
+
+function normalizeHighlightStatus(raw: unknown): 'up' | 'stable' | 'down' {
+  const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (s === 'up' || s === 'positive' || s === 'high' || s === 'good' || s === 'ok') {
+    return 'up';
+  }
+  if (
+    s === 'down' ||
+    s === 'warn' ||
+    s === 'warning' ||
+    s === 'alert' ||
+    s === 'caution' ||
+    s === 'low' ||
+    s === 'negative'
+  ) {
+    return 'down';
+  }
+  return 'stable';
+}
+
+function normalizeTelemetryInsightCandidate(value: unknown): TelemetryInsight | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const obj = value as Record<string, unknown>;
+
+  const rawHeadline = typeof obj.headline === 'string' ? obj.headline.trim() : '';
+  const rawSummary = typeof obj.executiveSummary === 'string' ? obj.executiveSummary.trim() : '';
+  if (!rawHeadline || !rawSummary) return null;
+
+  const rawVerdict = typeof obj.verdictTag === 'string' ? obj.verdictTag.trim().toLowerCase() : '';
+  const verdictTag = (
+    VALID_VERDICT_TAG_SET.has(rawVerdict) ? rawVerdict : 'manutencao'
+  ) as TelemetryInsight['verdictTag'];
+
+  const rawHighlights = Array.isArray(obj.highlights) ? obj.highlights : [];
+  const highlights = rawHighlights
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      label: typeof item.label === 'string' ? item.label.trim() : '',
+      status: normalizeHighlightStatus(item.status),
+      detail: typeof item.detail === 'string' ? item.detail.trim() : '',
+    }))
+    .filter((item) => item.label.length > 0 && item.detail.length > 0)
+    .slice(0, 4);
+
+  const rawPhys = Array.isArray(obj.physiologyAndRecovery)
+    ? obj.physiologyAndRecovery
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .map((s) => s.trim())
+    : [];
+
+  const rawActions = Array.isArray(obj.actions)
+    ? obj.actions
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .map((s) => s.trim())
+        .slice(0, 3)
+    : [];
+
+  if (highlights.length < 2 || rawPhys.length === 0 || rawActions.length < 2) {
+    return null;
+  }
+
+  const physiologyAndRecovery =
+    rawPhys.length >= 2
+      ? rawPhys.slice(0, 2)
+      : [rawPhys[0], 'Monitore prontidão, sono e fadiga acumulada nas próximas 24–48h.'];
+
+  const clampedHeadline =
+    rawHeadline.length > 52 ? `${rawHeadline.slice(0, 51).trimEnd()}…` : rawHeadline;
+
+  const validated = telemetryInsightSchema.safeParse({
+    headline: clampedHeadline,
+    verdictTag,
+    executiveSummary: rawSummary,
+    highlights,
+    physiologyAndRecovery,
+    actions: rawActions,
+  });
+
+  return validated.success ? validated.data : null;
+}
+
 export function parseTelemetryInsightContent(content: string): ParsedTelemetryInsight {
   const cleaned = cleanJsonFences(content);
   if (cleaned.startsWith('{')) {
@@ -160,6 +242,9 @@ export function parseTelemetryInsightContent(content: string): ParsedTelemetryIn
       const value: unknown = JSON.parse(cleaned);
       const current = telemetryInsightSchema.safeParse(value);
       if (current.success) return { kind: 'structured', insight: current.data };
+
+      const normalizedCurrent = normalizeTelemetryInsightCandidate(value);
+      if (normalizedCurrent) return { kind: 'structured', insight: normalizedCurrent };
 
       const oldStrength = normalizePreviousStrengthInsight(value);
       if (oldStrength) return { kind: 'structured', insight: oldStrength };

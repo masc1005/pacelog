@@ -405,8 +405,8 @@ export class InsightService {
         primaryModel,
         contents: prompt,
         config: { responseMimeType: 'application/json' },
-        timeoutMs: 20_000,
-        fallbackTimeoutMs: 18_000,
+        timeoutMs: 25_000,
+        fallbackTimeoutMs: 22_000,
         traceLabel,
       });
       response = result.response;
