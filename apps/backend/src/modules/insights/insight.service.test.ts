@@ -181,6 +181,35 @@ describe('shared telemetry insight contract', () => {
       ).toBe(verdictTag);
     }
   });
+
+  it('normaliza suavemente variações leves do Gemini (headline > 52, status warn e 3 itens em physiologyAndRecovery)', () => {
+    const slightlyOffPayload = {
+      headline: 'Progressão de +5.6% em ombros com alerta importante no tríceps amanhã',
+      verdictTag: 'progressao',
+      executiveSummary: 'Volume principal de ombros subiu 5.6% com RPE médio 8.4.',
+      highlights: [
+        { label: 'Ombros', status: 'up', detail: '4120 kg (+5.6%)' },
+        { label: 'Fadiga', status: 'warn', detail: 'Tríceps 45%' },
+      ],
+      physiologyAndRecovery: [
+        'Fadiga acumulada em 72h nos ombros e tríceps.',
+        'Treino de Peito amanhã exige atenção ao tríceps.',
+        'Terceiro bullet extra que antes quebrava o schema.',
+      ],
+      actions: [
+        'Reduzir volume de tríceps amanhã.',
+        'Priorizar sono e hidratação nas próximas 24h.',
+      ],
+    };
+
+    const parsed = parseTelemetryInsightContent(JSON.stringify(slightlyOffPayload));
+    expect(parsed.kind).toBe('structured');
+    if (parsed.kind === 'structured') {
+      expect(parsed.insight.headline.length).toBeLessThanOrEqual(52);
+      expect(parsed.insight.highlights[1].status).toBe('down');
+      expect(parsed.insight.physiologyAndRecovery).toHaveLength(2);
+    }
+  });
 });
 
 describe('sport session comparisons', () => {

@@ -25,7 +25,8 @@ export interface GeminiGenerateParams {
   timeoutMs?: number;
 }
 
-export const DEFAULT_GEMINI_TIMEOUT_MS = 20_000;
+export const DEFAULT_GEMINI_TIMEOUT_MS = 25_000;
+export const DEFAULT_GEMINI_THINKING_LEVEL = 'MEDIUM' as const;
 
 export const DEFAULT_GEMINI_PRIMARY_MODEL = 'gemini-4-helium';
 export const DEFAULT_GEMINI_FALLBACK_MODELS = [
@@ -95,12 +96,21 @@ export async function generateGeminiContentWithTimeout(
   });
 
   try {
+    const baseConfig = params.config ?? {};
+    const configWithThinking =
+      baseConfig.thinkingConfig !== undefined
+        ? baseConfig
+        : {
+            ...baseConfig,
+            thinkingConfig: { thinkingLevel: DEFAULT_GEMINI_THINKING_LEVEL },
+          };
+
     return await Promise.race([
       client.models.generateContent({
         model: params.model,
         contents: params.contents,
         config: {
-          ...(params.config ?? {}),
+          ...configWithThinking,
           abortSignal: controller.signal,
         },
       }),
@@ -208,7 +218,7 @@ export async function generateGeminiWithFallback(
     const isLast = i === modelChain.length - 1;
     const effectiveTimeoutMs = isPrimary
       ? timeoutMs
-      : (fallbackTimeoutMs ?? Math.min(timeoutMs ?? DEFAULT_GEMINI_TIMEOUT_MS, 18_000));
+      : (fallbackTimeoutMs ?? Math.min(timeoutMs ?? DEFAULT_GEMINI_TIMEOUT_MS, 22_000));
 
     try {
       const response = await generateGeminiContentWithTimeout(client, {

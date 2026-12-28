@@ -984,8 +984,8 @@ Retorne APENAS JSON válido no formato:
         primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
         contents: promptToSend,
         config: { responseMimeType: 'application/json', temperature: attempt === 1 ? 0.5 : 0.25 },
-        timeoutMs: 18_000,
-        fallbackTimeoutMs: 15_000,
+        timeoutMs: 22_000,
+        fallbackTimeoutMs: 18_000,
         traceLabel: `BossGateGenerator(attempt=${attempt})`,
       });
 
@@ -1248,8 +1248,8 @@ Retorne APENAS JSON válido no formato:
       primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
       contents: prompt,
       config: { responseMimeType: 'application/json', temperature: 0.92 },
-      timeoutMs: 18_000,
-      fallbackTimeoutMs: 15_000,
+      timeoutMs: 22_000,
+      fallbackTimeoutMs: 18_000,
       traceLabel: `BossDefeatNarrative(lv${boss.lockedLevel}_to_${boss.targetLevel})`,
     });
 

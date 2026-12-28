@@ -101,4 +101,29 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
     expect(result.isFallback).toBe(true);
     expect(result.modelUsed).toBe('gemini-3.5-flash-lite');
   });
+
+  it('aplica thinkingLevel MEDIUM por padrão em todas as chamadas e permite sobrescrita explícita', async () => {
+    const generateContent = vi.fn().mockResolvedValue({ text: '{"ok":true}' });
+    const client = { models: { generateContent } } as unknown as GoogleGenAI;
+
+    await generateGeminiWithFallback(client, {
+      primaryModel: 'gemini-4-helium',
+      contents: 'prompt default',
+      config: { responseMimeType: 'application/json' },
+    });
+
+    expect(generateContent.mock.calls[0][0].config.thinkingConfig).toEqual({
+      thinkingLevel: 'MEDIUM',
+    });
+
+    await generateGeminiWithFallback(client, {
+      primaryModel: 'gemini-4-helium',
+      contents: 'prompt override',
+      config: { thinkingConfig: { thinkingLevel: 'LOW' } },
+    });
+
+    expect(generateContent.mock.calls[1][0].config.thinkingConfig).toEqual({
+      thinkingLevel: 'LOW',
+    });
+  });
 });
