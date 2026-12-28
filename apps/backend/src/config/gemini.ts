@@ -148,7 +148,7 @@ export async function generateGeminiWithFallback(
     traceLabel,
   } = options;
   const resolvedFallbackModel =
-    options.fallbackModel?.trim() || env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.5-flash-lite';
+    options.fallbackModel?.trim() || env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.8-flash';
 
   try {
     const response = await generateGeminiContentWithTimeout(client, {

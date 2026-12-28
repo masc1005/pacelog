@@ -982,7 +982,7 @@ Retorne APENAS JSON válido no formato:
     try {
       const { response } = await generateGeminiWithFallback(aiClient, {
         primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
-        fallbackModel: FALLBACK_GEMINI_MODEL,
+        fallbackModel: getValidGeminiModel(env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL),
         contents: promptToSend,
         config: { responseMimeType: 'application/json', temperature: attempt === 1 ? 0.5 : 0.25 },
         timeoutMs: 12_000,
@@ -1246,7 +1246,7 @@ Retorne APENAS JSON válido no formato:
   try {
     const { response, modelUsed } = await generateGeminiWithFallback(aiClient, {
       primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
-      fallbackModel: FALLBACK_GEMINI_MODEL,
+      fallbackModel: getValidGeminiModel(env.GEMINI_FALLBACK_MODEL || FALLBACK_GEMINI_MODEL),
       contents: prompt,
       config: { responseMimeType: 'application/json', temperature: 0.92 },
       timeoutMs: 12_000,

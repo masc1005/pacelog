@@ -1252,8 +1252,8 @@ export class StrengthAIService {
 
     // 4. Tentar gerar via generateGeminiWithFallback (env.GEMINI_MODEL -> env.GEMINI_FALLBACK_MODEL)
     if (this.ai) {
-      const primaryModel = env.GEMINI_MODEL.trim() || 'gemini-3.8-flash';
-      const fallbackModel = env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.5-flash-lite';
+      const primaryModel = env.GEMINI_MODEL.trim() || 'gemini-4-hydrogen';
+      const fallbackModel = env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.8-flash';
 
       const catalogListText = candidateExercises
         .map(
@@ -1572,8 +1572,8 @@ Retorne APENAS um JSON válido com a estrutura:
     } | null = null;
 
     if (this.ai) {
-      const primaryModel = env.GEMINI_MODEL.trim() || 'gemini-3.8-flash';
-      const fallbackModel = env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.5-flash-lite';
+      const primaryModel = env.GEMINI_MODEL.trim() || 'gemini-4-hydrogen';
+      const fallbackModel = env.GEMINI_FALLBACK_MODEL.trim() || 'gemini-3.8-flash';
 
       // Filtra catálogo seguro priorizando os músculos deficitários + exercícios de manutenção
       const weakCatalog = safeCatalog.filter((c) =>

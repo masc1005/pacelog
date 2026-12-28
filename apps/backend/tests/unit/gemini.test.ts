@@ -14,12 +14,12 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
   it('aciona fallback em 503, 429 e timeout', async () => {
     expect(shouldFallbackOnGeminiError({ status: 503, message: 'Service Unavailable' })).toBe(true);
     expect(shouldFallbackOnGeminiError({ status: 429, message: 'RESOURCE_EXHAUSTED' })).toBe(true);
-    expect(shouldFallbackOnGeminiError(new Error('Timeout after 20000ms calling model gemini-3.8-flash'))).toBe(true);
+    expect(shouldFallbackOnGeminiError(new Error('Timeout after 20000ms calling model gemini-4-hydrogen'))).toBe(true);
 
     for (const err of [
       Object.assign(new Error('503 Service Unavailable'), { status: 503 }),
       Object.assign(new Error('429 Too Many Requests'), { status: 429 }),
-      new Error('Timeout after 20000ms calling model gemini-3.8-flash'),
+      new Error('Timeout after 20000ms calling model gemini-4-hydrogen'),
     ]) {
       const generateContent = vi
         .fn()
@@ -29,14 +29,14 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
       const client = { models: { generateContent } } as unknown as GoogleGenAI;
 
       const result = await generateGeminiWithFallback(client, {
-        primaryModel: 'gemini-3.8-flash',
-        fallbackModel: 'gemini-3.5-flash-lite',
+        primaryModel: 'gemini-4-hydrogen',
+        fallbackModel: 'gemini-3.8-flash',
         contents: 'test prompt',
       });
 
       expect(generateContent).toHaveBeenCalledTimes(2);
       expect(result.isFallback).toBe(true);
-      expect(result.modelUsed).toContain('gemini-3.5-flash-lite');
+      expect(result.modelUsed).toContain('gemini-3.8-flash');
     }
   });
 
@@ -53,8 +53,8 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
 
       await expect(
         generateGeminiWithFallback(client, {
-          primaryModel: 'gemini-3.8-flash',
-          fallbackModel: 'gemini-3.5-flash-lite',
+          primaryModel: 'gemini-4-hydrogen',
+          fallbackModel: 'gemini-3.8-flash',
           contents: 'test prompt',
         })
       ).rejects.toThrow(err.message);
@@ -64,6 +64,9 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
   });
 
   it('usa env.GEMINI_FALLBACK_MODEL automaticamente quando fallbackModel é omitido', async () => {
+    expect(env.GEMINI_MODEL).toBe('gemini-4-hydrogen');
+    expect(env.GEMINI_FALLBACK_MODEL).toBe('gemini-3.8-flash');
+
     const generateContent = vi
       .fn()
       .mockRejectedValueOnce(Object.assign(new Error('503 Unavailable'), { status: 503 }))
@@ -72,7 +75,7 @@ describe('Gemini client — shouldFallbackOnGeminiError e generateGeminiWithFall
     const client = { models: { generateContent } } as unknown as GoogleGenAI;
 
     const result = await generateGeminiWithFallback(client, {
-      primaryModel: 'gemini-3.8-flash',
+      primaryModel: 'gemini-4-hydrogen',
       contents: 'test prompt',
     });
 
