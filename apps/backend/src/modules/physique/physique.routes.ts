@@ -17,7 +17,7 @@ export const physiqueRoutes = Router();
 
 const physiqueAssessLimiter = createUserRateLimit({
   scope: 'ai:physique-assess',
-  maxRequests: 5,
+  maxRequests: 3,
   windowSeconds: 60 * 60,
 });
 

@@ -296,7 +296,7 @@ export const PhysiqueAssessmentModal: React.FC<PhysiqueAssessmentModalProps> = (
     let nextPreviewUrl: string | null = null;
     try {
       nextPreviewUrl = URL.createObjectURL(file);
-      const compressed = await compressImageToBase64(file, 1024, 0.8);
+      const compressed = await compressImageToBase64(file, 768, 0.78);
 
       setPoses((prev) => {
         const previousUrl = prev[poseType]?.previewUrl;

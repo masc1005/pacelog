@@ -972,6 +972,47 @@ Retorne APENAS JSON válido no formato:
   const drawnSet = new Set(drawnSlugs);
   let lastValidationError: string | null = null;
 
+  const bossChallengeResponseSchema = {
+    type: 'object',
+    properties: {
+      sourceTierLevel: { type: 'integer' },
+      sourceUniverse: { type: 'string', enum: [lockedTier.universe] },
+      bossName: { type: 'string' },
+      bossTitle: { type: 'string' },
+      difficultyBadge: { type: 'string' },
+      drawnSports: { type: 'array', items: { type: 'string', enum: drawnSlugs } },
+      lore: { type: 'string' },
+      tacticalTip: { type: 'string' },
+      conditions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            type: { type: 'string', enum: Array.from(new Set(selectedOptions.map((o) => o.type))) },
+            sportSlug: { type: 'string', enum: drawnSlugs },
+            label: { type: 'string' },
+            targetValue: { type: 'number' },
+            minRpe: { type: 'number' },
+            unit: { type: 'string' },
+            mode: { type: 'string' },
+          },
+          required: ['id', 'type', 'sportSlug', 'label', 'targetValue', 'unit', 'mode'],
+        },
+      },
+    },
+    required: [
+      'sourceTierLevel',
+      'sourceUniverse',
+      'bossName',
+      'bossTitle',
+      'drawnSports',
+      'lore',
+      'tacticalTip',
+      'conditions',
+    ],
+  };
+
   // Até 2 tentativas na própria IA: tentativa 1 + 1 retry corretivo automático em falha de JSON/Zod
   for (let attempt = 1; attempt <= 2; attempt++) {
     const promptToSend =
@@ -983,7 +1024,11 @@ Retorne APENAS JSON válido no formato:
       const { response } = await generateGeminiWithFallback(aiClient, {
         primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
         contents: promptToSend,
-        config: { responseMimeType: 'application/json', temperature: attempt === 1 ? 0.5 : 0.25 },
+        config: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: bossChallengeResponseSchema,
+          temperature: attempt === 1 ? 0.5 : 0.25,
+        },
         timeoutMs: 22_000,
         fallbackTimeoutMs: 18_000,
         traceLabel: `BossGateGenerator(attempt=${attempt})`,
@@ -1247,7 +1292,15 @@ Retorne APENAS JSON válido no formato:
     const { response, modelUsed } = await generateGeminiWithFallback(aiClient, {
       primaryModel: getValidGeminiModel(env.GEMINI_MODEL),
       contents: prompt,
-      config: { responseMimeType: 'application/json', temperature: 0.92 },
+      config: {
+        responseMimeType: 'application/json',
+        responseJsonSchema: {
+          type: 'object',
+          properties: { narrative: { type: 'string' } },
+          required: ['narrative'],
+        },
+        temperature: 0.92,
+      },
       timeoutMs: 22_000,
       fallbackTimeoutMs: 18_000,
       traceLabel: `BossDefeatNarrative(lv${boss.lockedLevel}_to_${boss.targetLevel})`,

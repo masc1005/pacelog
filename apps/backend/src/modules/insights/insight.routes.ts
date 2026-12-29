@@ -7,7 +7,7 @@ const router = Router();
 
 const forceInsightLimiter = createUserRateLimit({
   scope: 'ai:insight-force',
-  maxRequests: 10,
+  maxRequests: 4,
   windowSeconds: 60 * 60,
   onlyWhen: (req) => req.query.force === 'true',
 });
