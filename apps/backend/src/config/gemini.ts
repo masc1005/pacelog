@@ -23,10 +23,11 @@ export interface GeminiGenerateParams {
   contents: any;
   config?: Record<string, any>;
   timeoutMs?: number;
+  traceLabel?: string;
 }
 
 export const DEFAULT_GEMINI_TIMEOUT_MS = 25_000;
-export const DEFAULT_GEMINI_THINKING_LEVEL = 'MEDIUM' as const;
+export const DEFAULT_GEMINI_THINKING_LEVEL = 'LOW' as const;
 
 export const DEFAULT_GEMINI_PRIMARY_MODEL = 'gemini-4-helium';
 export const DEFAULT_GEMINI_FALLBACK_MODELS = [
@@ -34,6 +35,21 @@ export const DEFAULT_GEMINI_FALLBACK_MODELS = [
   'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
 ] as const;
+
+function logGeminiTokenUsage(response: any, model: string, traceLabel?: string): void {
+  const usage = response?.usageMetadata;
+  if (!usage || typeof usage !== 'object') return;
+
+  logger.info(`[GeminiUsage]${traceLabel ? ` ${traceLabel}` : ''} (${model})`, {
+    model: response?.modelVersion ? `${model} (${response.modelVersion})` : model,
+    traceLabel: traceLabel ?? null,
+    promptTokens: usage.promptTokenCount ?? null,
+    outputTokens: usage.candidatesTokenCount ?? null,
+    thoughtTokens: usage.thoughtsTokenCount ?? null,
+    cachedTokens: usage.cachedContentTokenCount ?? null,
+    totalTokens: usage.totalTokenCount ?? null,
+  });
+}
 
 function parseModelList(raw?: string): string[] {
   if (!raw) return [];
@@ -105,7 +121,7 @@ export async function generateGeminiContentWithTimeout(
             thinkingConfig: { thinkingLevel: DEFAULT_GEMINI_THINKING_LEVEL },
           };
 
-    return await Promise.race([
+    const response = await Promise.race([
       client.models.generateContent({
         model: params.model,
         contents: params.contents,
@@ -116,6 +132,9 @@ export async function generateGeminiContentWithTimeout(
       }),
       timeoutPromise,
     ]);
+
+    logGeminiTokenUsage(response, params.model, params.traceLabel);
+    return response;
   } finally {
     if (timeoutHandle) {
       clearTimeout(timeoutHandle);
@@ -226,6 +245,7 @@ export async function generateGeminiWithFallback(
         contents,
         config,
         timeoutMs: effectiveTimeoutMs,
+        traceLabel,
       });
       const modelUsed = response?.modelVersion
         ? `${model} (${response.modelVersion})`

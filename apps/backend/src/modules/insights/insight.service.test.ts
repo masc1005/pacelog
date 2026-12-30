@@ -3,6 +3,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   computeStrengthExerciseMetrics,
   getLocalDayStartUtc,
+  getLocalWeekStartUtc,
   getUpcomingWorkouts,
   getValidGeminiModel,
   InsightService,
@@ -12,6 +13,7 @@ import {
 } from './insight.service.js';
 import { InsightModel } from './insight.model.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
+import { ActiveStrengthSessionModel } from '../strength/strength-session.model.js';
 import {
   formatAiModelLabel,
   getAiModelMetadata,
@@ -670,5 +672,98 @@ describe('InsightService — fuso horário, concorrência, fallback e séries em
     const promptSent: string = generateContent.mock.calls[0][0].contents;
     expect(promptSent).toContain('"date":"17/12/2026"');
     expect(promptSent).not.toContain('"date":"18/12/2026"');
+  });
+
+  it('calcula início da semana local (segunda 00h BRT) e reutiliza insight semanal quando não há nova sessão', async () => {
+    vi.useFakeTimers();
+    // Quarta-feira 2026-12-16 15:00 UTC (12:00 BRT) -> segunda local foi 2026-12-14T03:00:00.000Z
+    vi.setSystemTime(new Date('2026-12-16T15:00:00.000Z'));
+
+    const weekStart = getLocalWeekStartUtc('America/Sao_Paulo');
+    expect(weekStart.toISOString()).toBe('2026-12-14T03:00:00.000Z');
+
+    vi.spyOn(UserSettingsModel, 'findOne').mockReturnValue({
+      select: () => ({ lean: async () => ({ timezone: 'America/Sao_Paulo' }) }),
+    } as any);
+    vi.spyOn(InsightModel, 'findOne').mockReturnValue({
+      sort: async () => ({
+        _id: 'weekly-mon',
+        userId: 'u-week',
+        type: 'weekly_progress',
+        content: '{"headline":"Semana estável"}',
+        modelUsed: 'gemini-4-hydrogen',
+        createdAt: new Date('2026-12-14T12:00:00.000Z'), // segunda-feira
+        updatedAt: new Date('2026-12-14T12:00:00.000Z'),
+      }),
+    } as any);
+    vi.spyOn(SessionModel, 'findOne').mockReturnValue({
+      select: () => ({ lean: async () => null }),
+    } as any);
+    vi.spyOn(ActiveStrengthSessionModel, 'findOne').mockReturnValue({
+      select: () => ({ lean: async () => null }),
+    } as any);
+
+    const service = new InsightService();
+    const generateSpy = vi.spyOn(service as any, 'generateWeeklyProgressInsight');
+
+    try {
+      const cached = await service.getWeeklyProgressInsight('u-week', false);
+      expect(cached.id).toBe('weekly-mon');
+      expect(generateSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não duplica completedSets dentro de metrics no prompt de insight de musculação', async () => {
+    const generateContent = vi.fn().mockResolvedValue({
+      text: JSON.stringify({
+        headline: 'Força em evolução',
+        verdictTag: 'progressao',
+        executiveSummary: 'Boa progressão no supino.',
+        highlights: [
+          { label: 'Supino', status: 'up', detail: '800 kg em 2 séries.' },
+          { label: 'Duração', status: 'stable', detail: '45 min.' },
+        ],
+        physiologyAndRecovery: ['2 séries válidas.', 'Fadiga controlada.'],
+        actions: ['Mantenha carga.', 'Registre o RPE.'],
+      }),
+    });
+
+    const service = new InsightService();
+    Object.assign(service, { ai: { models: { generateContent } } });
+
+    await (service as any).generateStrengthInsightFromGemini(
+      {
+        startedAt: new Date('2026-12-18T12:00:00.000Z'),
+        durationSeconds: 2700,
+        totalVolumeKg: 800,
+        rpe: 7,
+        exercises: [
+          {
+            exerciseKey: 'supino_reto',
+            exerciseNameSnapshot: 'Supino Reto',
+            primaryMuscleGroup: 'peito',
+            sets: [
+              { status: 'completed', type: 'working', load: 80, loadUnit: 'kg', reps: 5, rpe: 8 },
+              { status: 'completed', type: 'working', load: 80, loadUnit: 'kg', reps: 5, rpe: 8 },
+            ],
+          },
+        ],
+      },
+      null,
+      {
+        exerciseHistory: [],
+        activeInjuries: [],
+        fatigueMap: { regions: [{ region: 'peito', fatigueScore: 40 }, { region: 'panturrilhas', fatigueScore: 0 }] },
+        upcomingStrengthWorkouts: [],
+        timezone: 'America/Sao_Paulo',
+      }
+    );
+
+    const promptSent: string = generateContent.mock.calls[0][0].contents;
+    expect(promptSent).toContain('"validSetsCount":2');
+    expect(promptSent).not.toContain('"completedSets":[');
+    expect(promptSent).not.toContain('"panturrilhas"');
   });
 });

@@ -1257,10 +1257,35 @@ export class StrengthAIService {
       const primaryModel = env.GEMINI_MODEL.trim() || DEFAULT_GEMINI_PRIMARY_MODEL;
       const modelChain = resolveGeminiModelChain(primaryModel);
 
-      const catalogListText = candidateExercises
+      // Quando o atleta não especificou grupamentos nem pedido livre, restringe o catálogo enviado ao prompt
+      // aos grupamentos recomendados + mais recuperados (+ abdômen), mantendo safeCatalog completo no fallback.
+      let promptCatalogExercises = candidateExercises;
+      if (
+        requestedMuscles.length === 0 &&
+        !input.prompt?.trim() &&
+        candidateExercises.length > 50
+      ) {
+        const topRecoveredMuscles = [...sevenDayContext.muscleStatuses]
+          .sort((a, b) => b.recoveryReadinessScore - a.recoveryReadinessScore)
+          .slice(0, 5)
+          .map((m) => m.muscleGroup);
+        const focusedMuscles = new Set([
+          ...sevenDayContext.recommendedMuscles,
+          ...topRecoveredMuscles,
+          'abdomen',
+        ]);
+        const filteredForPrompt = candidateExercises.filter((c) =>
+          focusedMuscles.has(c.primaryMuscleGroup)
+        );
+        if (filteredForPrompt.length >= 12) {
+          promptCatalogExercises = filteredForPrompt.slice(0, 60);
+        }
+      }
+
+      const catalogListText = promptCatalogExercises
         .map(
           (c) =>
-            `${c.key} | ${c.name} | músculo:${c.primaryMuscleGroup} | equip:${c.equipment} | tipo:${c.type}`
+            `${c.key}|${c.name}|${c.primaryMuscleGroup}|${c.equipment}|${c.type}`
         )
         .join('\n');
 
@@ -1313,7 +1338,7 @@ ${sevenDayContext.promptSummaryBlock}
 - Atividades registradas nos últimos 7 dias (todas as modalidades, da mais recente para a mais antiga):
 ${sevenDayContext.activityLines.length > 0 ? sevenDayContext.activityLines.join('\n') : 'Nenhuma atividade registrada nos últimos 7 dias.'}
 
-CATÁLOGO DISPONÍVEL (use apenas estas chaves em \`exerciseKey\`):
+CATÁLOGO DISPONÍVEL (formato: exerciseKey|nome|músculo|equip|tipo — use apenas estas chaves em \`exerciseKey\`):
 ${catalogListText}
 
 Retorne APENAS um JSON válido com a estrutura:
@@ -1591,7 +1616,7 @@ Retorne APENAS um JSON válido com a estrutura:
       const catalogListText = focusedCatalog
         .map(
           (c) =>
-            `${c.key} | ${c.name} | músculo:${c.primaryMuscleGroup} | equip:${c.equipment} | tipo:${c.type}`
+            `${c.key}|${c.name}|${c.primaryMuscleGroup}|${c.equipment}|${c.type}`
         )
         .join('\n');
 

@@ -18,6 +18,7 @@ import {
   getSharedGeminiClient,
   generateGeminiContentWithTimeout,
   resolveGeminiModelChain,
+  shouldFallbackOnGeminiError,
 } from '../../config/gemini.js';
 import {
   getValidGeminiModel,
@@ -227,10 +228,12 @@ export class PhysiqueService {
       model: modelName,
       contents,
       timeoutMs,
+      traceLabel: 'PhysiqueService.assessPhysique',
       config: {
         systemInstruction,
         temperature: 0.25,
         responseMimeType: 'application/json',
+        mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
       },
     });
   }
@@ -555,6 +558,9 @@ Se a imagem NÃO for avaliável, retorne:
             `[PhysiqueService] Model ${modelName} failed:`,
             err?.message || err
           );
+          if (!shouldFallbackOnGeminiError(err)) {
+            break;
+          }
         }
       }
 

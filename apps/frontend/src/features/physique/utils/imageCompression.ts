@@ -1,5 +1,5 @@
 /**
- * Comprime uma imagem selecionada no client-side via <canvas> (máx 1024px, JPEG 0.8),
+ * Comprime uma imagem selecionada no client-side via <canvas> (máx 768px, JPEG 0.78),
  * respeitando a orientação EXIF original via createImageBitmap({ imageOrientation: 'from-image' })
  * e preservando estritamente a proporção naturalWidth / naturalHeight sem cortes ou estiramentos.
  */
@@ -29,8 +29,8 @@ function calculateAspectPreservingDimensions(
 
 export async function compressImageToBase64(
   file: File,
-  maxDimension = 1024,
-  quality = 0.8
+  maxDimension = 768,
+  quality = 0.78
 ): Promise<{ base64: string; mimeType: 'image/jpeg' }> {
   let bitmap: ImageBitmap | null = null;
   let objectUrl: string | null = null;
