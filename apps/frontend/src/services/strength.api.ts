@@ -24,6 +24,7 @@ import type {
   StrengthRoutineDTO,
   AddExerciseInput,
   PatchExerciseInput,
+  ReplaceExerciseInput,
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
@@ -32,6 +33,7 @@ import type {
   PatchSessionInput,
   ExerciseListResult,
   ExerciseSearchParams,
+  ExerciseSubstituteCandidateDTO,
   CreateCustomExerciseInput,
   Exercise,
   AIInsightDTO,
@@ -243,6 +245,15 @@ export const strengthApi = {
       }
     ),
 
+  replaceExercise: (id: string, exerciseId: string, input: ReplaceExerciseInput) =>
+    apiClient<ActiveStrengthSession>(
+      `${BASE}/sessions/${id}/exercises/${exerciseId}/replace`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    ),
+
   removeExercise: (id: string, exerciseId: string) =>
     apiClient<ActiveStrengthSession>(
       `${BASE}/sessions/${id}/exercises/${exerciseId}`,
@@ -307,6 +318,37 @@ export const strengthApi = {
 
   getExerciseByKey: (key: string) =>
     apiClient<Exercise>(`${BASE}/exercises/${encodeURIComponent(key)}`),
+
+  getExerciseSubstitutes: (
+    key: string,
+    params?: {
+      excludeKeys?: string[];
+      avoidEquipment?: string;
+      equipment?: string;
+      primaryMuscleGroup?: string;
+      sourceName?: string;
+      strictAvoidEquipment?: boolean;
+      limit?: number;
+    }
+  ) => {
+    const queryParams: Record<string, any> = {};
+    if (params?.excludeKeys?.length) {
+      queryParams.excludeKeys = params.excludeKeys.join(',');
+    }
+    if (params?.avoidEquipment) queryParams.avoidEquipment = params.avoidEquipment;
+    if (params?.equipment) queryParams.equipment = params.equipment;
+    if (params?.primaryMuscleGroup) queryParams.primaryMuscleGroup = params.primaryMuscleGroup;
+    if (params?.sourceName) queryParams.sourceName = params.sourceName;
+    if (params?.strictAvoidEquipment !== undefined) {
+      queryParams.strictAvoidEquipment = params.strictAvoidEquipment;
+    }
+    if (params?.limit !== undefined) queryParams.limit = params.limit;
+
+    return apiClient<{ sourceKey: string; items: ExerciseSubstituteCandidateDTO[] }>(
+      `${BASE}/exercises/${encodeURIComponent(key)}/substitutes`,
+      { params: queryParams }
+    );
+  },
 
   createCustomExercise: (input: CreateCustomExerciseInput) =>
     apiClient<Exercise>(`${BASE}/exercises/custom`, {
