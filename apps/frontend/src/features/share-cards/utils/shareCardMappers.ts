@@ -445,6 +445,17 @@ export function buildWorkoutShareCardData(
       metrics.runningType ? String(metrics.runningType).toUpperCase() : null,
     ].filter(Boolean);
 
+    const gpsRoute = session.routeSummary?.encodedPolyline
+      ? {
+          encodedPolyline: session.routeSummary.encodedPolyline,
+          elevationGainMeters:
+            session.routeSummary.elevationGainMeters ??
+            metrics.elevationGainMeters ??
+            metrics.elevationMeters ??
+            0,
+        }
+      : null;
+
     return {
       kind: 'workout',
       sportKey: 'running',
@@ -458,6 +469,7 @@ export function buildWorkoutShareCardData(
       heroMetric,
       kpis,
       visualBlock,
+      gpsRoute,
       athlete: context.athlete ?? null,
     };
   }
@@ -627,6 +639,16 @@ export function buildWorkoutShareCardData(
       highlightItems.push({ label: 'POTÊNCIA MÉDIA', value: `${Math.round(metrics.avgPowerWatts)} W` });
     }
 
+    const gpsRoute = session.routeSummary?.encodedPolyline
+      ? {
+          encodedPolyline: session.routeSummary.encodedPolyline,
+          elevationGainMeters:
+            session.routeSummary.elevationGainMeters ??
+            metrics.elevationGainMeters ??
+            0,
+        }
+      : null;
+
     return {
       kind: 'workout',
       sportKey: 'cycling',
@@ -640,6 +662,7 @@ export function buildWorkoutShareCardData(
       heroMetric,
       kpis,
       visualBlock: { type: 'highlights', sectionLabel: 'TELEMETRIA DE CICLISMO', items: highlightItems },
+      gpsRoute,
       athlete: context.athlete ?? null,
     };
   }

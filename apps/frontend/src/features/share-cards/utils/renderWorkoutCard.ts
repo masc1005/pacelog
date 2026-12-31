@@ -1,3 +1,8 @@
+import {
+  decodePolyline,
+  trimRoutePrivacyMeters,
+  type GpsLatLng,
+} from '@pacelog/shared';
 import type { ShareCardOptions, WorkoutShareCardData } from '../types/shareCard.types';
 import {
   FONT_DISPLAY,
@@ -13,6 +18,124 @@ import {
 
 function formatKgPtBr(kg: number): string {
   return `${Math.round(kg).toLocaleString('pt-BR')} kg`;
+}
+
+function drawGpsRouteCanvasBlock(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  encodedPolyline: string,
+  hideEndpoints200m: boolean,
+  isSticker: boolean
+): boolean {
+  const rawCoords = decodePolyline(encodedPolyline);
+  const coords: GpsLatLng[] = hideEndpoints200m
+    ? trimRoutePrivacyMeters(rawCoords, 200)
+    : rawCoords;
+
+  if (coords.length < 2) return false;
+
+  if (!isSticker) {
+    drawRoundRect(ctx, x, y, w, h, 28);
+    ctx.fillStyle = '#070B11';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Grade sutil de fundo no modo escuro
+    ctx.save();
+    drawRoundRect(ctx, x, y, w, h, 28);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.lineWidth = 1;
+    const step = 64;
+    for (let gx = x + step; gx < x + w; gx += step) {
+      ctx.beginPath();
+      ctx.moveTo(gx, y);
+      ctx.lineTo(gx, y + h);
+      ctx.stroke();
+    }
+    for (let gy = y + step; gy < y + h; gy += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, gy);
+      ctx.lineTo(x + w, gy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  let minLat = coords[0].lat;
+  let maxLat = coords[0].lat;
+  let minLng = coords[0].lng;
+  let maxLng = coords[0].lng;
+  for (const pt of coords) {
+    if (pt.lat < minLat) minLat = pt.lat;
+    if (pt.lat > maxLat) maxLat = pt.lat;
+    if (pt.lng < minLng) minLng = pt.lng;
+    if (pt.lng > maxLng) maxLng = pt.lng;
+  }
+
+  const pad = isSticker ? 36 : 54;
+  const midLatRad = (((minLat + maxLat) / 2) * Math.PI) / 180;
+  const cosLat = Math.max(0.2, Math.cos(midLatRad));
+  const spanX = Math.max(1e-5, (maxLng - minLng) * cosLat);
+  const spanY = Math.max(1e-5, maxLat - minLat);
+
+  const usableW = w - pad * 2;
+  const usableH = h - pad * 2;
+  const scale = Math.min(usableW / spanX, usableH / spanY);
+  const offsetX = x + pad + (usableW - spanX * scale) / 2;
+  const offsetY = y + pad + (usableH - spanY * scale) / 2;
+
+  const projected = coords.map((pt) => ({
+    px: offsetX + (pt.lng - minLng) * cosLat * scale,
+    py: offsetY + (maxLat - pt.lat) * scale,
+  }));
+
+  // Halo suave sob o traçado
+  ctx.save();
+  ctx.beginPath();
+  projected.forEach((pt, idx) => {
+    if (idx === 0) ctx.moveTo(pt.px, pt.py);
+    else ctx.lineTo(pt.px, pt.py);
+  });
+  ctx.strokeStyle = 'rgba(0, 223, 252, 0.25)';
+  ctx.lineWidth = 18;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // Traçado principal em gradiente (#A6F61A -> #00DFFC -> #0088A8)
+  const routeGrad = createVelocityGradient(ctx, x + pad, y + pad, x + w - pad, y + h - pad);
+  ctx.strokeStyle = routeGrad;
+  ctx.lineWidth = 9;
+  ctx.stroke();
+
+  // Marcador de início (#34D399) e fim (#FF6B4A)
+  const first = projected[0];
+  const last = projected[projected.length - 1];
+
+  ctx.beginPath();
+  ctx.arc(first.px, first.py, 10, 0, Math.PI * 2);
+  ctx.fillStyle = '#34D399';
+  ctx.fill();
+  ctx.strokeStyle = '#070B11';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(last.px, last.py, 10, 0, Math.PI * 2);
+  ctx.fillStyle = '#FF6B4A';
+  ctx.fill();
+  ctx.strokeStyle = '#070B11';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.restore();
+  return true;
 }
 
 export function renderWorkoutCard(
@@ -129,8 +252,24 @@ export function renderWorkoutCard(
 
   cursorY += kpiH + (isFeed ? 24 : 38);
 
-  // 6. Bloco Visual Específico da Modalidade (ocupa o espaço livre até o rodapé sem vazar)
+  // 6. Bloco Visual Específico da Modalidade (Mapa GPS quando ativo ou bloco de telemetria limpo)
   const availableH = Math.max(180, bounds.footerTopY - cursorY - (isFeed ? 22 : 34));
+  const shouldDrawGpsMap = Boolean(options.includeMap && data.gpsRoute?.encodedPolyline);
+  const drawnMap =
+    shouldDrawGpsMap && data.gpsRoute?.encodedPolyline
+      ? drawGpsRouteCanvasBlock(
+          ctx,
+          contentX,
+          cursorY,
+          contentWidth,
+          availableH,
+          data.gpsRoute.encodedPolyline,
+          Boolean(options.hideEndpoints200m),
+          bounds.isSticker
+        )
+      : false;
+
+  if (!drawnMap) {
   drawRoundRect(ctx, contentX, cursorY, contentWidth, availableH, 28);
   ctx.fillStyle = 'rgba(14, 21, 32, 0.9)';
   ctx.fill();
@@ -366,7 +505,14 @@ export function renderWorkoutCard(
       ctx.textAlign = 'left';
     });
   }
+  }
 
-  // 7. Footer
-  drawCardFooter(ctx, bounds, data.athlete, options.showAthlete);
+  // 7. Footer limpo (nome do atleta, elevação se > 0 e PACELOG.APP)
+  drawCardFooter(
+    ctx,
+    bounds,
+    data.athlete,
+    options.showAthlete,
+    data.gpsRoute?.elevationGainMeters
+  );
 }

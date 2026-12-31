@@ -8,6 +8,8 @@ export interface ShareCardOptions {
   showAthlete: boolean;
   showTelemetryDetails: boolean;
   showGrid: boolean;
+  includeMap: boolean;
+  hideEndpoints200m: boolean;
 }
 
 export const DEFAULT_SHARE_CARD_OPTIONS: ShareCardOptions = {
@@ -16,6 +18,8 @@ export const DEFAULT_SHARE_CARD_OPTIONS: ShareCardOptions = {
   showAthlete: true,
   showTelemetryDetails: true,
   showGrid: true,
+  includeMap: true,
+  hideEndpoints200m: false,
 };
 
 export const SHARE_CARD_DIMENSIONS: Record<ShareCardFormat, { width: number; height: number }> = {
@@ -98,6 +102,10 @@ export interface WorkoutShareCardData {
   };
   kpis: ShareCardKpiItem[];
   visualBlock: WorkoutVisualBlock;
+  gpsRoute?: {
+    encodedPolyline: string;
+    elevationGainMeters?: number;
+  } | null;
   athlete?: ShareCardAthleteSignature | null;
 }
 
