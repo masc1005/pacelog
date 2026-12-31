@@ -22,6 +22,10 @@ import {
   type BossStrikeHitBannerEvent,
 } from '../components/BossStrikeHitBanner';
 import { BattleSummaryCard } from '../components/BattleSummaryCard';
+import {
+  SubstituteExerciseSheet,
+  type SubstituteExerciseSelection,
+} from '../components/SubstituteExerciseSheet';
 import { strengthApi } from '../../../services/strength.api';
 import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -39,6 +43,7 @@ import {
   type Exercise,
   type ExerciseEntryRole,
   type ExerciseProgressionGuide,
+  type StrengthExerciseEntry,
   type StrengthSet,
   type StrengthSetType,
   type GeneratedStrengthWorkoutDTO,
@@ -67,12 +72,20 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   const [activeHitBanner, setActiveHitBanner] = useState<BossStrikeHitBannerEvent | null>(null);
   const [hitShakeKey, setHitShakeKey] = useState(0);
   const [recentlyCompletedStrikeId, setRecentlyCompletedStrikeId] = useState<string | null>(null);
+  const [substituteTarget, setSubstituteTarget] = useState<StrengthExerciseEntry | null>(null);
+  const [substitutionToast, setSubstitutionToast] = useState<string | null>(null);
 
   const autoTriggeredSessionsRef = useRef<Set<string>>(new Set());
   const completedStrikeIdsRef = useRef<Set<string> | null>(null);
   const trackedSessionIdRef = useRef<string | null>(null);
   const hitBannerTimerRef = useRef<number | null>(null);
   const cardFlashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!substitutionToast) return;
+    const timer = window.setTimeout(() => setSubstitutionToast(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [substitutionToast]);
 
   // Modal de Finalização (RPE Automático + Notas)
   const [showFinishModal, setShowFinishModal] = useState(false);
@@ -365,6 +378,25 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     });
   }
 
+  async function handleConfirmSubstitute(selection: SubstituteExerciseSelection) {
+    if (!substituteTarget) return;
+    const targetId = substituteTarget.id;
+    setSubstituteTarget(null);
+    setMutationError(null);
+    setSubstitutionToast(`Substituído por ${selection.newExerciseNameSnapshot}`);
+    await mutations.replaceExercise(
+      targetId,
+      {
+        newExerciseKey: selection.newExerciseKey,
+        newExerciseNameSnapshot: selection.newExerciseNameSnapshot,
+        primaryMuscleGroup: selection.primaryMuscleGroup,
+        equipment: selection.equipment,
+        reason: selection.reason,
+      },
+      selection.previewLastPerformance
+    );
+  }
+
   async function handleApplyAIWorkoutToActiveSession(workout: GeneratedStrengthWorkoutDTO) {
     if (!session) return;
     setMutationError(null);
@@ -556,6 +588,24 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         </div>
       )}
 
+      {/* Confirmação discreta de substituição */}
+      {substitutionToast && (
+        <div
+          className="bg-[#C8FF47]/10 border border-[#C8FF47]/40 text-[#C8FF47] p-3 mx-4 mt-4 rounded-[4px] flex justify-between items-center gap-3 text-xs font-mono"
+          role="status"
+        >
+          <span>{substitutionToast}</span>
+          <button
+            type="button"
+            onClick={() => setSubstitutionToast(null)}
+            className="text-lg leading-none shrink-0 px-1"
+            aria-label="Fechar aviso"
+          >
+            &times;
+          </button>
+        </div>
+      )}
+
       {/* Lista de exercícios */}
       <div
         className={`flex flex-col gap-4 p-4 max-w-2xl mx-auto w-full ${
@@ -611,6 +661,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
                 }
                 onRemoveSet={(exerciseId, setId) => mutations.removeSet(exerciseId, setId)}
                 onRemoveExercise={mutations.removeExercise}
+                onSubstituteExercise={setSubstituteTarget}
                 onToggleRole={(exerciseId, nextRole) =>
                   mutations.patchExercise(exerciseId, { role: nextRole })
                 }
@@ -682,6 +733,18 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           </div>,
           document.body
         )}
+
+      {/* Sheet de substituição de exercício (máquina ocupada / variação equivalente) */}
+      <SubstituteExerciseSheet
+        isOpen={Boolean(substituteTarget)}
+        exercise={substituteTarget}
+        existingExercises={exercisesList}
+        onConfirm={handleConfirmSubstitute}
+        onClose={() => {
+          blurActiveElementSafely();
+          setSubstituteTarget(null);
+        }}
+      />
 
       {/* Picker rápido de RPE por série */}
       <SetRpePickerSheet

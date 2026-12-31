@@ -6,6 +6,7 @@ import {
   applyWorkoutTemplateInputSchema,
   addExerciseInputSchema,
   patchExerciseInputSchema,
+  replaceExerciseInputSchema,
   addSetInputSchema,
   completeSetInputSchema,
   editSetInputSchema,
@@ -22,6 +23,7 @@ export {
   applyWorkoutTemplateInputSchema,
   addExerciseInputSchema,
   patchExerciseInputSchema,
+  replaceExerciseInputSchema,
   addSetInputSchema,
   completeSetInputSchema,
   editSetInputSchema,
@@ -54,6 +56,21 @@ export const exerciseSearchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(1000).default(30),
 });
 export type ExerciseSearchQuery = z.infer<typeof exerciseSearchQuerySchema>;
+
+export const exerciseSubstitutesQuerySchema = z.object({
+  excludeKeys: z.string().max(2000).optional(),
+  avoidEquipment: z.string().max(100).optional(),
+  equipment: z.string().max(100).optional(),
+  primaryMuscleGroup: z.string().max(100).optional(),
+  sourceName: z.string().max(200).optional(),
+  strictAvoidEquipment: z
+    .preprocess(
+      (v) => (v === 'true' || v === true ? true : v === 'false' || v === false ? false : undefined),
+      z.boolean().optional()
+    ),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type ExerciseSubstitutesQuery = z.infer<typeof exerciseSubstitutesQuerySchema>;
 
 export const createCustomExerciseSchema = z.object({
   name: z.string().min(1).max(200),

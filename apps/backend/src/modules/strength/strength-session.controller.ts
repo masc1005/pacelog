@@ -16,6 +16,7 @@ import type {
   ApplyWorkoutTemplateInput,
   AddExerciseInput,
   PatchExerciseInput,
+  ReplaceExerciseInput,
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
@@ -590,6 +591,24 @@ export async function patchExerciseController(
       p(req.params.id),
       p(req.params.exerciseId),
       req.body as PatchExerciseInput
+    );
+    res.status(200).json({ success: true, data: session.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function replaceExerciseController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const session = await strengthSessionService.replaceExercise(
+      req.userId!,
+      p(req.params.id),
+      p(req.params.exerciseId),
+      req.body as ReplaceExerciseInput
     );
     res.status(200).json({ success: true, data: session.toJSON() });
   } catch (error) {

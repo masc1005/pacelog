@@ -13,6 +13,7 @@ import {
   removeSetLocally,
   addExerciseLocally,
   patchExerciseLocally,
+  replaceExerciseLocally,
   removeExerciseLocally,
   patchSessionStatusLocally,
 } from '../utils/strengthOptimistic.utils';
@@ -20,6 +21,8 @@ import type {
   ActiveStrengthSession,
   AddExerciseInput,
   PatchExerciseInput,
+  ReplaceExerciseInput,
+  ExerciseSubstituteLastPerformance,
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
@@ -283,6 +286,68 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
     await enqueueMutation(
       () =>
         strengthApi.patchExercise(sessionId, resolveEntityId(exerciseId), input) as Promise<ActiveStrengthSession>,
+      {
+        applyServerSession: (updated) => updated,
+        fallbackSnapshot: snapshot,
+      }
+    );
+  }
+
+  async function replaceExercise(
+    exerciseId: string,
+    input: Omit<ReplaceExerciseInput, 'operationId'>,
+    previewLastPerformance?: ExerciseSubstituteLastPerformance | null
+  ) {
+    const sessionId = deps.getSessionId();
+    if (!sessionId) return;
+    const snapshot = latestOptimisticSession ?? deps.getCurrentSession();
+    const operationId = randomUUID();
+
+    // Cancela qualquer editSet pendente das séries antigas deste exercício
+    const prefix = `${exerciseId}:`;
+    for (const [key, entry] of pendingSetEdits.entries()) {
+      if (key.startsWith(prefix)) {
+        entry.cancelled = true;
+        pendingSetEdits.delete(key);
+      }
+    }
+
+    const optimisticSetIds: string[] = [];
+    applyUpdate((prev) =>
+      prev
+        ? replaceExerciseLocally(prev, exerciseId, {
+            ...input,
+            previewLastPerformance,
+            generateSetId: () => {
+              const id = randomUUID();
+              optimisticSetIds.push(id);
+              return id;
+            },
+          })
+        : prev
+    );
+
+    await enqueueMutation(
+      async () => {
+        const resolvedExerciseId = resolveEntityId(exerciseId);
+        const updated = await strengthApi.replaceExercise(sessionId, resolvedExerciseId, {
+          ...input,
+          operationId,
+        });
+
+        // Mapeia IDs otimistas das séries zeradas para os UUIDs gerados pelo servidor
+        const serverExercise = updated.exercises.find((e) => e.id === resolvedExerciseId);
+        if (serverExercise && serverExercise.sets.length === optimisticSetIds.length) {
+          optimisticSetIds.forEach((optId, idx) => {
+            const serverSet = serverExercise.sets[idx];
+            if (serverSet && serverSet.id !== optId) {
+              idMap.set(optId, serverSet.id);
+            }
+          });
+        }
+
+        return updated;
+      },
       {
         applyServerSession: (updated) => updated,
         fallbackSnapshot: snapshot,
@@ -566,6 +631,7 @@ export function createStrengthMutationController(deps: StrengthMutationControlle
     resume,
     addExercise,
     patchExercise,
+    replaceExercise,
     removeExercise,
     addSet,
     completeSet,
@@ -630,6 +696,7 @@ export function useStrengthMutations(
     resume: controller.resume,
     addExercise: controller.addExercise,
     patchExercise: controller.patchExercise,
+    replaceExercise: controller.replaceExercise,
     removeExercise: controller.removeExercise,
     addSet: controller.addSet,
     completeSet: controller.completeSet,

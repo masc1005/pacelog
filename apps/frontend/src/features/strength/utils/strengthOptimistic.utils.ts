@@ -1,5 +1,6 @@
 import type {
   ActiveStrengthSession,
+  ExerciseSubstituteLastPerformance,
   StrengthExerciseEntry,
   StrengthSet,
 } from '@pacelog/shared';
@@ -142,6 +143,104 @@ export function patchExerciseLocally(
       return {
         ...ex,
         ...changes,
+      };
+    }),
+  };
+}
+
+/**
+ * Substitui um exercício in-place na sessão ativa, zerando todas as séries para 'planned'
+ * (preservando quantidade, tipos e descanso) e pré-preenchendo carga/reps sugeridas se disponíveis.
+ * Não altera a ficha/template original.
+ */
+export function replaceExerciseLocally(
+  session: ActiveStrengthSession,
+  exerciseId: string,
+  replacement: {
+    newExerciseKey: string;
+    newExerciseNameSnapshot: string;
+    primaryMuscleGroup?: string;
+    equipment?: string;
+    reason?: NonNullable<StrengthExerciseEntry['substitutedFrom']>['reason'];
+    previewLastPerformance?: ExerciseSubstituteLastPerformance | null;
+    generateSetId: () => string;
+  }
+): ActiveStrengthSession {
+  const now = new Date().toISOString();
+  const targetExercise = session.exercises.find((ex) => ex.id === exerciseId);
+  const previousExerciseKey = targetExercise?.exerciseKey;
+
+  const nextProgressionGuides = Array.isArray(session.progressionGuides)
+    ? session.progressionGuides.filter(
+        (g) => g.exerciseId !== exerciseId && g.exerciseKey !== previousExerciseKey
+      )
+    : session.progressionGuides;
+
+  const nextBattleSnapshot =
+    session.battleSnapshot && Array.isArray(session.battleSnapshot.strikes)
+      ? {
+          ...session.battleSnapshot,
+          strikes: session.battleSnapshot.strikes.filter(
+            (strike) =>
+              strike.exerciseEntryId !== exerciseId &&
+              strike.exerciseId !== exerciseId &&
+              strike.exerciseKey !== previousExerciseKey
+          ),
+        }
+      : session.battleSnapshot;
+
+  return {
+    ...session,
+    clientVersion: session.clientVersion + 1,
+    lastActivityAt: now,
+    updatedAt: now,
+    progressionGuides: nextProgressionGuides,
+    battleSnapshot: nextBattleSnapshot,
+    exercises: session.exercises.map((ex) => {
+      if (ex.id !== exerciseId) return ex;
+
+      const rootOriginal = ex.substitutedFrom
+        ? {
+            exerciseKey: ex.substitutedFrom.exerciseKey,
+            exerciseNameSnapshot: ex.substitutedFrom.exerciseNameSnapshot,
+          }
+        : {
+            exerciseKey: ex.exerciseKey,
+            exerciseNameSnapshot: ex.exerciseNameSnapshot,
+          };
+
+      const isRevertingToOriginal = rootOriginal.exerciseKey === replacement.newExerciseKey;
+      const nextSubstitutedFrom = isRevertingToOriginal
+        ? undefined
+        : {
+            exerciseKey: rootOriginal.exerciseKey,
+            exerciseNameSnapshot: rootOriginal.exerciseNameSnapshot,
+            ...(replacement.reason ? { reason: replacement.reason } : {}),
+          };
+
+      const preview = replacement.previewLastPerformance;
+      const resetSets: StrengthSet[] = ex.sets.map((s, idx) => {
+        const isWorkingSet = s.type !== 'warmup' && s.type !== 'prep';
+        return {
+          id: replacement.generateSetId(),
+          setNumber: idx + 1,
+          status: 'planned',
+          type: s.type,
+          reps: isWorkingSet && preview?.reps != null ? preview.reps : s.reps,
+          load: isWorkingSet && preview?.load != null ? preview.load : undefined,
+          loadUnit: isWorkingSet && preview?.loadUnit ? preview.loadUnit : (s.loadUnit ?? 'kg'),
+          restSeconds: s.restSeconds,
+        };
+      });
+
+      return {
+        ...ex,
+        exerciseKey: replacement.newExerciseKey,
+        exerciseNameSnapshot: replacement.newExerciseNameSnapshot,
+        primaryMuscleGroup: replacement.primaryMuscleGroup ?? ex.primaryMuscleGroup,
+        equipment: replacement.equipment ?? ex.equipment,
+        substitutedFrom: nextSubstitutedFrom,
+        sets: resetSets,
       };
     }),
   };

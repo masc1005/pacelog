@@ -9,7 +9,7 @@ import {
   type StrengthSet,
   type StrengthSetType,
 } from '@pacelog/shared';
-import { Zap } from 'lucide-react';
+import { ArrowLeftRight, Zap } from 'lucide-react';
 import { SetRow } from './SetRow';
 import { ExerciseProgressionBanner } from './ExerciseProgressionBanner';
 
@@ -32,6 +32,7 @@ interface ExerciseEntryCardProps {
   ) => void;
   onRemoveSet: (exerciseId: string, setId: string) => void;
   onRemoveExercise: (exerciseId: string) => void;
+  onSubstituteExercise?: (exercise: StrengthExerciseEntry) => void;
   onToggleRole?: (exerciseId: string, nextRole: ExerciseEntryRole) => void;
   onOpenRpePicker?: (exerciseId: string, exerciseName: string, set: StrengthSet) => void;
 }
@@ -47,11 +48,17 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
   onEditSet,
   onRemoveSet,
   onRemoveExercise,
+  onSubstituteExercise,
   onToggleRole,
   onOpenRpePicker,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
   const isStimulus = isStimulusExercise(exercise);
+
+  const handleSubstituteExercise = useCallback(() => {
+    setShowMenu(false);
+    onSubstituteExercise?.(exercise);
+  }, [exercise, onSubstituteExercise]);
 
   const handleToggleRole = useCallback(() => {
     onToggleRole?.(exercise.id, isStimulus ? 'primary' : 'stimulus');
@@ -69,23 +76,33 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
 
   return (
     <div className="flex flex-col bg-[#151E2C] border border-white/[0.06] rounded-[4px] overflow-hidden" id={`exercise-${exercise.id}`}>
-      <div className="flex items-center justify-between p-4 bg-[#0E1520] border-b border-white/[0.06]">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="font-sans font-bold text-[#F1F5F9] text-base">{exercise.exerciseNameSnapshot}</h3>
-          {exercise.primaryMuscleGroup && (
-            <span className="px-2 py-0.5 rounded-[2px] bg-[#9B7BFF]/10 text-[#9B7BFF] font-mono text-[10px] uppercase font-bold tracking-widest">
-              {exercise.primaryMuscleGroup}
-            </span>
-          )}
-          {isStimulus && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-sky-400/10 text-sky-300 border border-sky-400/25 font-mono text-[10px] uppercase font-bold tracking-widest">
-              <Zap className="w-2.5 h-2.5" />
-              ESTÍMULO
+      <div className="flex items-center justify-between p-4 bg-[#0E1520] border-b border-white/[0.06] gap-2">
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-sans font-bold text-[#F1F5F9] text-base">{exercise.exerciseNameSnapshot}</h3>
+            {exercise.primaryMuscleGroup && (
+              <span className="px-2 py-0.5 rounded-[2px] bg-[#9B7BFF]/10 text-[#9B7BFF] font-mono text-[10px] uppercase font-bold tracking-widest">
+                {exercise.primaryMuscleGroup}
+              </span>
+            )}
+            {isStimulus && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-sky-400/10 text-sky-300 border border-sky-400/25 font-mono text-[10px] uppercase font-bold tracking-widest">
+                <Zap className="w-2.5 h-2.5" />
+                ESTÍMULO
+              </span>
+            )}
+          </div>
+          {exercise.substitutedFrom && (
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#94A3B8]">
+              <ArrowLeftRight className="w-3 h-3 text-[#C8FF47] shrink-0" />
+              <span className="truncate">
+                Substituiu: {exercise.substitutedFrom.exerciseNameSnapshot}
+              </span>
             </span>
           )}
         </div>
 
-        <div className="relative">
+        <div className="relative shrink-0">
           <button
             id={`btn-exercise-menu-${exercise.id}`}
             className="flex items-center justify-center w-8 h-8 rounded-[2px] text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#0E1520] transition-colors"
@@ -102,6 +119,17 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
               role="menu"
               aria-label="Opções do exercício"
             >
+              {onSubstituteExercise && (
+                <button
+                  type="button"
+                  className="w-full text-left px-4 py-2 font-mono text-xs uppercase tracking-wider text-[#C8FF47] hover:bg-[#C8FF47]/10 flex items-center gap-2"
+                  onClick={handleSubstituteExercise}
+                  role="menuitem"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+                  <span>Substituir exercício</span>
+                </button>
+              )}
               {onToggleRole && (
                 <button
                   type="button"

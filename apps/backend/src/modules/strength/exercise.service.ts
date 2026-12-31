@@ -1,8 +1,23 @@
 import { randomUUID } from 'crypto';
+import {
+  rankExerciseSubstitutes,
+  type ExerciseSubstituteCandidateDTO,
+  type ExerciseSubstituteLastPerformance,
+} from '@pacelog/shared';
 import { ExerciseModel, type IExerciseDocument } from './exercise.model.js';
+import { ActiveStrengthSessionModel } from './strength-session.model.js';
 import { LibraryExerciseNotFoundError } from './strength-session.errors.js';
-import type { ExerciseSearchQuery, CreateCustomExerciseInput } from './strength-session.schemas.js';
+import type {
+  ExerciseSearchQuery,
+  CreateCustomExerciseInput,
+  ExerciseSubstitutesQuery,
+} from './strength-session.schemas.js';
 import { cache } from '../../config/cache.js';
+import { InjuryModel } from '../injuries/injury.model.js';
+import {
+  isHighPriorityInjury,
+  mapInjuryRegionToBlockedMuscleGroups,
+} from './strength-ai.service.js';
 
 const SYSTEM_CATALOG_KEY = 'exercise_catalog:system';
 const USER_CATALOG_PREFIX = 'exercise_catalog:user:';
@@ -179,6 +194,101 @@ export class ExerciseService {
     const exercise = await ExerciseModel.findOne({ key, isActive: true });
     if (!exercise) throw new LibraryExerciseNotFoundError(key);
     return exercise;
+  }
+
+  /**
+   * Retorna substitutos biomecanicamente equivalentes (custo zero de IA),
+   * enriquecidos com última carga/reps do atleta e checagem de lesões ativas.
+   */
+  async getExerciseSubstitutes(
+    userId: string,
+    sourceKey: string,
+    query: ExerciseSubstitutesQuery
+  ): Promise<{
+    sourceKey: string;
+    items: ExerciseSubstituteCandidateDTO[];
+  }> {
+    const [catalogRes, recentSessions, activeInjuries] = await Promise.all([
+      this.searchExercises(userId, { page: 1, limit: 1000, includeCustom: true }),
+      ActiveStrengthSessionModel.find({ userId, status: 'completed' })
+        .sort({ startedAt: -1 })
+        .limit(25)
+        .select('startedAt exercises.exerciseKey exercises.sets')
+        .lean()
+        .catch(() => []),
+      InjuryModel.find({ userId, status: { $in: ['active', 'recovering'] } })
+        .select('region severity category')
+        .lean()
+        .catch(() => []),
+    ]);
+
+    const lastPerformanceByKey = new Map<string, ExerciseSubstituteLastPerformance>();
+    for (const session of recentSessions as any[]) {
+      const dateStr = session.startedAt ? new Date(session.startedAt).toISOString() : undefined;
+      for (const ex of session.exercises ?? []) {
+        if (!ex?.exerciseKey || lastPerformanceByKey.has(ex.exerciseKey)) continue;
+        const completedSets = (ex.sets ?? []).filter(
+          (s: any) => s.status === 'completed' && s.type !== 'warmup' && s.type !== 'prep'
+        );
+        const fallbackCompleted =
+          completedSets.length > 0
+            ? completedSets
+            : (ex.sets ?? []).filter((s: any) => s.status === 'completed');
+        if (fallbackCompleted.length === 0) continue;
+
+        // Seleciona a série válida de maior carga (ou última série válida quando sem carga numérica)
+        const bestSet = fallbackCompleted.reduce((best: any, current: any) => {
+          const bestLoad = Number(best?.load ?? -1);
+          const curLoad = Number(current?.load ?? -1);
+          return curLoad >= bestLoad ? current : best;
+        }, fallbackCompleted[0]);
+
+        lastPerformanceByKey.set(ex.exerciseKey, {
+          ...(bestSet.load != null ? { load: bestSet.load } : {}),
+          ...(bestSet.loadUnit ? { loadUnit: bestSet.loadUnit } : {}),
+          ...(bestSet.reps != null ? { reps: bestSet.reps } : {}),
+          ...(dateStr ? { date: dateStr } : {}),
+        });
+      }
+    }
+
+    const blockedMuscleGroups = new Set<string>(
+      (activeInjuries as any[])
+        .filter((injury) => isHighPriorityInjury(injury))
+        .flatMap((injury) => mapInjuryRegionToBlockedMuscleGroups(String(injury.region ?? '')))
+    );
+
+    const excludeKeys = (query.excludeKeys ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const items = rankExerciseSubstitutes({
+      source: {
+        key: sourceKey,
+        name: query.sourceName,
+        primaryMuscleGroup: query.primaryMuscleGroup,
+        equipment: query.avoidEquipment,
+      },
+      catalog: catalogRes.items.map((doc: any) => ({
+        id: doc.id ?? doc._id?.toString(),
+        key: doc.key,
+        name: doc.name,
+        primaryMuscleGroup: doc.primaryMuscleGroup,
+        secondaryMuscleGroups: doc.secondaryMuscleGroups ?? [],
+        equipment: doc.equipment,
+        type: doc.type,
+      })),
+      excludeKeys,
+      avoidEquipment: query.avoidEquipment,
+      equipmentFilter: query.equipment,
+      strictAvoidEquipment: query.strictAvoidEquipment ?? false,
+      lastPerformanceByKey,
+      blockedMuscleGroups,
+      limit: query.limit ?? 20,
+    });
+
+    return { sourceKey, items };
   }
 
   /**
