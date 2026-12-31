@@ -7,6 +7,7 @@ import {
   EXERCISE_ENTRY_ROLES,
   STIMULUS_GOALS,
   STRENGTH_RPE_SOURCES,
+  EXERCISE_SUBSTITUTION_REASONS,
 } from './strength.enums.js';
 
 const setRpeSchema = z
@@ -50,6 +51,12 @@ export const strengthSetSchema = z.object({
 // EXERCÍCIO DENTRO DA SESSÃO
 // ==========================================
 
+export const exerciseSubstitutionMetaSchema = z.object({
+  exerciseKey: z.string().min(1),
+  exerciseNameSnapshot: z.string().min(1).max(200),
+  reason: z.enum(EXERCISE_SUBSTITUTION_REASONS).optional(),
+});
+
 export const strengthExerciseEntrySchema = z.object({
   id: z.string().uuid(),
   exerciseKey: z.string().min(1),
@@ -59,6 +66,7 @@ export const strengthExerciseEntrySchema = z.object({
   order: z.number().int().nonnegative(),
   role: z.enum(EXERCISE_ENTRY_ROLES).default('primary'),
   stimulusGoal: z.enum(STIMULUS_GOALS).optional(),
+  substitutedFrom: exerciseSubstitutionMetaSchema.optional(),
   notes: z.string().max(500).optional(),
   sets: z.array(strengthSetSchema).default([]),
 });
@@ -184,6 +192,16 @@ export const patchExerciseInputSchema = z.object({
   notes: z.string().max(500).optional(),
 });
 export type PatchExerciseInput = z.infer<typeof patchExerciseInputSchema>;
+
+export const replaceExerciseInputSchema = z.object({
+  operationId: z.string().uuid(),
+  newExerciseKey: z.string().min(1),
+  newExerciseNameSnapshot: z.string().min(1).max(200),
+  primaryMuscleGroup: z.string().max(100).optional(),
+  equipment: z.string().max(100).optional(),
+  reason: z.enum(EXERCISE_SUBSTITUTION_REASONS).optional(),
+});
+export type ReplaceExerciseInput = z.infer<typeof replaceExerciseInputSchema>;
 
 export const addSetInputSchema = z.object({
   id: z.string().uuid().optional(),

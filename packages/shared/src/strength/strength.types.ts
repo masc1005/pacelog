@@ -7,6 +7,8 @@ import type {
   ExerciseEntryRole,
   StimulusGoal,
   StrengthRpeSource,
+  ExerciseSubstitutionReason,
+  ExerciseMovementPattern,
 } from './strength.enums.js';
 import type {
   ExerciseProgressionGuide,
@@ -45,6 +47,12 @@ export type StrengthSet = {
 // EXERCÍCIO DENTRO DA SESSÃO
 // ==========================================
 
+export type ExerciseSubstitutionMeta = {
+  exerciseKey: string;
+  exerciseNameSnapshot: string;
+  reason?: ExerciseSubstitutionReason;
+};
+
 export type StrengthExerciseEntry = {
   id: string;
   /** Chave estável do exercício na biblioteca */
@@ -58,8 +66,35 @@ export type StrengthExerciseEntry = {
   role?: ExerciseEntryRole;
   /** Tag opcional para enriquecer a Análise IA em exercícios de estímulo */
   stimulusGoal?: StimulusGoal;
+  /** Metadado de rastreabilidade quando este exercício substituiu outro na sessão */
+  substitutedFrom?: ExerciseSubstitutionMeta;
   notes?: string;
   sets: StrengthSet[];
+};
+
+export type ExerciseSubstituteLastPerformance = {
+  load?: number;
+  loadUnit?: LoadUnit;
+  reps?: number;
+  date?: string;
+};
+
+export type ExerciseSubstituteCandidateDTO = {
+  exercise: {
+    id?: string;
+    key: string;
+    name: string;
+    primaryMuscleGroup: string;
+    secondaryMuscleGroups?: string[];
+    equipment: string;
+    type: string;
+  };
+  matchTier: 'direct' | 'same_muscle';
+  movementPattern: ExerciseMovementPattern | null;
+  score: number;
+  reasonLabel: string;
+  lastPerformance?: ExerciseSubstituteLastPerformance | null;
+  hasInjuryConflict?: boolean;
 };
 
 // ==========================================
