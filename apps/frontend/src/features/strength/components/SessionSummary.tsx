@@ -19,6 +19,7 @@ import { Bookmark, Check, Clock, Zap } from 'lucide-react';
 import { detectForgottenTimer } from '../utils/strengthOptimistic.utils';
 import { normalizePrimarySetType } from './SetRow';
 import { SessionRpeCard } from './SessionRpeCard';
+import { BattleSummaryCard } from './BattleSummaryCard';
 
 interface SessionSummaryProps {
   session: CompletedStrengthSession;
@@ -204,6 +205,11 @@ export const SessionSummary: React.FC<SessionSummaryProps> = ({
           </span>
         )}
       </div>
+
+      <BattleSummaryCard
+        battleSnapshot={session.battleSnapshot}
+        battleResult={session.battleResult ?? session.battleSnapshot?.battleResult}
+      />
 
       {sourceTemplate && templateDiff.hasDiff && templateDiffState === 'pending' && (
         <div

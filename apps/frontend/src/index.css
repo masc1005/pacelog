@@ -449,8 +449,22 @@ input[type='time'] {
   animation: boss-hit-shake-finisher 640ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
+.boss-hit-shake {
+  animation: boss-hit-shake-heavy 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
 .boss-hit-flash {
   animation: boss-hit-flash 580ms ease-out forwards;
+}
+
+@keyframes boss-strike-card-flash {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  45% { box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+
+.boss-strike-card-flash {
+  animation: boss-strike-card-flash 650ms ease-out forwards;
 }
 
 .boss-slash-sweep {
@@ -470,11 +484,13 @@ input[type='time'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .boss-hit-shake,
   .boss-hit-shake-light,
   .boss-hit-shake-heavy,
   .boss-hit-shake-critical,
   .boss-hit-shake-finisher,
   .boss-hit-flash,
+  .boss-strike-card-flash,
   .boss-slash-sweep,
   .boss-slash-sweep-reverse,
   .boss-shockwave-ring,
