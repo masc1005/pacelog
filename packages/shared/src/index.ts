@@ -11,6 +11,9 @@ export * from './strength/strength.session.js';
 export * from './strength/strength-insight.js';
 export * from './strength/routine.types.js';
 export * from './strength/routine.schemas.js';
+export * from './strength/boss-strikes.types.js';
+export * from './strength/boss-strikes.schemas.js';
+export * from './strength/progression.engine.js';
 
 // ==========================================
 // MÓDULO DE EXERCÍCIOS
