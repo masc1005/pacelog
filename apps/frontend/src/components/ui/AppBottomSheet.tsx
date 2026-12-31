@@ -397,7 +397,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
           willChange: 'transform',
         }}
         className={clsx(
-          'w-full max-h-[88dvh] flex flex-col rounded-t-[28px] sm:rounded-[24px] bg-[#0E1520] border-t sm:border border-white/[0.06] shadow-2xl overflow-hidden',
+          'w-full max-h-[88dvh] flex flex-col rounded-t-[28px] sm:rounded-[24px] bg-[#0E1520] border-t sm:border border-white/[0.06] shadow-surface-lg overflow-hidden',
           maxWidthClassName
         )}
       >
