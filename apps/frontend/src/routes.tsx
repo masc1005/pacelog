@@ -117,6 +117,12 @@ const RankDetailsPage = React.lazy(() =>
   }))
 );
 
+const LiveGpsTrackerPage = React.lazy(() =>
+  import('./features/gps/pages/LiveGpsTrackerPage').then((m) => ({
+    default: m.LiveGpsTrackerPage,
+  }))
+);
+
 const TacticalPageLoader: React.FC = () => (
   <div
     className="flex flex-col items-center justify-center min-h-dvh w-full bg-[#070B11] gap-3 p-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))]"
@@ -166,6 +172,16 @@ export const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute>
               <OnboardingPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Rastreador GPS Ao Vivo (tela cheia, sem BottomNav e sem pull-to-refresh) */}
+        <Route
+          path="/gps/track"
+          element={
+            <ProtectedRoute>
+              <LiveGpsTrackerPage />
             </ProtectedRoute>
           }
         />

@@ -15,11 +15,15 @@ import {
   calculateAvgMinutesPerSong,
   calculateFitDanceIntensityIndex,
   type SessionDTO,
+  type SessionRouteDTO,
+  type GpsRouteStreamPoint,
+  type GpsSportSlug,
   type FitDanceClassFormat,
   type FitDanceChoreographyMastery,
 } from '@pacelog/shared';
+import { clsx } from 'clsx';
 import { formatDuration } from '../../lib/utils';
-import { Pencil, Trash2, ArrowLeft, BookOpen } from 'lucide-react';
+import { Pencil, Trash2, ArrowLeft, BookOpen, Shield } from 'lucide-react';
 import type { AIInsightDTO } from '@pacelog/shared';
 import { TelemetryInsightCard } from '../../components/ui/TelemetryInsightCard';
 import { RunningSplitsCard } from '../../components/sessions/RunningSplitsCard';
@@ -27,6 +31,8 @@ import {
   EditRunningSplitsSheet,
   type SaveRunningSplitsPayload,
 } from '../../components/sessions/EditRunningSplitsSheet';
+import { GpsRouteMap } from '../../features/gps/components/GpsRouteMap';
+import { GpsElevationPaceChart } from '../../features/gps/components/GpsElevationPaceChart';
 import { SPORT_META } from '../../config/sportMeta';
 import { emitBossDefeatedEvent } from '../../features/ranking/components/BossDefeatedModal';
 import {
@@ -64,6 +70,10 @@ export const SessionDetailPage: React.FC = () => {
   const [isEditingSplits, setIsEditingSplits] = useState(false);
   const [isSavingSplits, setIsSavingSplits] = useState(false);
 
+  const [routeStream, setRouteStream] = useState<GpsRouteStreamPoint[]>([]);
+  const [routeMapMode, setRouteMapMode] = useState<'standard' | 'pace'>('pace');
+  const [hideEndpoints200m, setHideEndpoints200m] = useState(false);
+
   useEffect(() => {
     async function load() {
       try {
@@ -73,6 +83,18 @@ export const SessionDetailPage: React.FC = () => {
           return;
         }
         setSession(data);
+
+        if (data.routeSummary) {
+          apiClient<SessionRouteDTO>(`/api/sessions/${id}/route`)
+            .then((routeRes) => {
+              if (Array.isArray(routeRes?.stream)) {
+                setRouteStream(routeRes.stream);
+              }
+            })
+            .catch(() => {
+              // Offline ou rota detalhada indisponível — usa encodedPolyline do summary
+            });
+        }
         
         // Tenta buscar insight já existente para esta sessão (falha silenciosamente se não existir)
         try {
@@ -794,7 +816,111 @@ export const SessionDetailPage: React.FC = () => {
         </Card>
       )}
 
-      {/* Parciais da Corrida (Telemetria Tática + Edição Rápida via AppBottomSheet) */}
+      {/* Trajeto GPS & Altimetria (somente para sessões gravadas com GPS ou importadas de .GPX) */}
+      {session.routeSummary && (
+        <>
+          <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <h2 className="font-sans text-sm font-semibold text-[#F1F5F9]">Trajeto</h2>
+                {hideEndpoints200m && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#34D399]/15 border border-[#34D399]/30 font-mono text-[10px] font-bold text-[#34D399]">
+                    🛡 INÍCIO E FIM OCULTOS
+                  </span>
+                )}
+              </div>
+
+              <div className="inline-flex p-0.5 rounded-lg bg-[#0E1520] border border-white/[0.06]">
+                {(
+                  [
+                    { id: 'standard', label: 'Padrão' },
+                    { id: 'pace', label: 'Ritmo' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setRouteMapMode(mode.id)}
+                    className={clsx(
+                      'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold transition-colors cursor-pointer',
+                      routeMapMode === mode.id
+                        ? 'bg-[#151E2C] text-[#F1F5F9]'
+                        : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                    )}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {routeMapMode === 'pace' && (
+              <div className="flex items-center gap-3 font-mono text-[10px] text-[#94A3B8]">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#0088A8]" /> Leve
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#00DFFC]" /> Médio
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#C8FF47]" /> Forte
+                </span>
+              </div>
+            )}
+
+            <GpsRouteMap
+              encodedPolyline={session.routeSummary.encodedPolyline}
+              streamPoints={routeStream}
+              sportSlug={(session.sportKey === 'cycling' ? 'cycling' : 'running') as GpsSportSlug}
+              colorMode={routeMapMode}
+              hideEndpoints200m={hideEndpoints200m}
+              height={280}
+            />
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hideEndpoints200m}
+              onClick={() => setHideEndpoints200m((prev) => !prev)}
+              className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-[#0E1520] border border-white/[0.06] text-left cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 font-sans text-xs text-[#CBD5E1]">
+                <Shield className="h-4 w-4 text-[#34D399] shrink-0" />
+                Proteger início e fim do trajeto (200 m)
+              </span>
+              <span
+                className={clsx(
+                  'w-9 h-5 rounded-full transition-colors relative shrink-0',
+                  hideEndpoints200m ? 'bg-[#34D399]' : 'bg-[#1E293B]'
+                )}
+              >
+                <span
+                  className={clsx(
+                    'absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all',
+                    hideEndpoints200m ? 'left-4.5' : 'left-0.5'
+                  )}
+                />
+              </span>
+            </button>
+          </Card>
+
+          {routeStream.length >= 2 && (
+            <Card className="p-5 bg-[#151E2C] border-white/[0.06] flex flex-col gap-3">
+              <h2 className="font-sans text-sm font-semibold text-[#F1F5F9]">
+                {session.sportKey === 'cycling'
+                  ? 'Elevação × Velocidade'
+                  : 'Elevação × Ritmo'}
+              </h2>
+              <GpsElevationPaceChart
+                streamPoints={routeStream}
+                sportSlug={(session.sportKey === 'cycling' ? 'cycling' : 'running') as GpsSportSlug}
+              />
+            </Card>
+          )}
+        </>
+      )}
+
+      {/* Parciais por km (Corrida + Ciclismo GPS quando existirem) */}
       {session.sportKey === 'running' && (
         <>
           <RunningSplitsCard
@@ -816,6 +942,16 @@ export const SessionDetailPage: React.FC = () => {
           />
         </>
       )}
+
+      {session.sportKey === 'cycling' &&
+        Array.isArray(session.metrics?.splits) &&
+        session.metrics.splits.length > 0 && (
+          <RunningSplitsCard
+            splits={session.metrics.splits}
+            sessionDistanceMeters={Math.round(cyclingDistKm * 1000)}
+            sessionDurationSeconds={session.durationSeconds}
+          />
+        )}
 
       {/* Notes */}
       {session.notes && (

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ChevronRight,
+  Navigation,
   Plus,
 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -44,6 +45,19 @@ export const SessionCreatorSheet: React.FC<SessionCreatorSheetProps> = ({
       onSelect: () => {
         onClose();
         navigate(activeStrengthSession ? '/strength/active' : '/sessions?tab=strength');
+      },
+    },
+    {
+      key: 'gps-track',
+      title: 'Gravar com GPS (Corrida / Ciclismo)',
+      description: 'Mapa ao vivo, parciais por km e Modo OLED',
+      icon: Navigation,
+      highlight: false,
+      iconColor: '#00DFFC',
+      iconBg: 'rgba(0, 223, 252, 0.14)',
+      onSelect: () => {
+        onClose();
+        navigate('/gps/track');
       },
     },
     {

@@ -276,6 +276,50 @@ export const NewSessionPage: React.FC = () => {
               </div>
             </div>
 
+            {(sportKey === 'running' || sportKey === 'cycling') && (
+              <div className="flex flex-col gap-2.5 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/gps/track?sport=${sportKey}`)}
+                    className="p-3.5 rounded-xl bg-[#0E1520] hover:bg-[#1C2738] border border-white/[0.08] hover:border-[#00DFFC]/45 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-sans text-sm font-bold text-[#00DFFC]">
+                        Gravar com GPS
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-[#00DFFC] shrink-0" />
+                    </div>
+                    <p className="font-sans text-xs text-[#94A3B8] mt-1">
+                      Mapa ao vivo e parciais
+                    </p>
+                  </button>
+
+                  <div className="p-3.5 rounded-xl bg-[#C8FF47]/[0.07] border border-[#C8FF47]/35 text-left">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-sans text-sm font-bold text-[#C8FF47]">
+                        Registro Manual
+                      </span>
+                      <CheckCircle className="h-4 w-4 text-[#C8FF47] shrink-0" />
+                    </div>
+                    <p className="font-sans text-xs text-[#94A3B8] mt-1">
+                      Esteira, indoor ou pós-treino
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate(`/gps/track?sport=${sportKey}&importGpx=1`)}
+                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#0E1520] border border-white/[0.06] hover:border-[#00DFFC]/35 font-sans text-xs text-[#CBD5E1] transition-colors cursor-pointer"
+                >
+                  <Watch className="h-3.5 w-3.5 text-[#00DFFC]" />
+                  <span>Treinou no relógio?</span>
+                  <span className="font-semibold text-[#00DFFC]">Importar .GPX</span>
+                </button>
+              </div>
+            )}
+
             <div className="border-t border-white/[0.06] pt-4 flex flex-col gap-4">
               <label className="block font-mono text-xs text-[#CBD5E1] uppercase tracking-widest">
                 Parâmetros Básicos
