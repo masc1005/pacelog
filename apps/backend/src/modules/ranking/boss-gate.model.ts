@@ -31,6 +31,19 @@ export interface IStoredActiveBoss {
   lore: string;
   tacticalTip: string;
   hpRemainingPercent: number;
+  /** Delta acumulado de HP aplicado por Golpes de Série / Contra-Ataques (negativo = dano, positivo = cura) */
+  strikeHpDeltaPercent?: number;
+  /** Sessões de musculação já aplicadas sobre este Boss (idempotência) */
+  appliedStrikeSessions?: Array<{
+    sessionId: string;
+    mode: 'direct' | 'flank';
+    damagePct: number;
+    healPct: number;
+    netHpDeltaPct: number;
+    hitsLanded: number;
+    missedStrikesCount: number;
+    appliedAt: string;
+  }>;
   gateMinPoints: number;
   windowDays: number | null;
   spawnedAt: Date;
@@ -101,6 +114,25 @@ const activeBossSubSchema = new Schema<IStoredActiveBoss>(
     lore: { type: String, required: true },
     tacticalTip: { type: String, required: true },
     hpRemainingPercent: { type: Number, required: true, default: 100 },
+    strikeHpDeltaPercent: { type: Number, default: 0 },
+    appliedStrikeSessions: {
+      type: [
+        new Schema(
+          {
+            sessionId: { type: String, required: true },
+            mode: { type: String, enum: ['direct', 'flank'], required: true },
+            damagePct: { type: Number, required: true },
+            healPct: { type: Number, required: true },
+            netHpDeltaPct: { type: Number, required: true },
+            hitsLanded: { type: Number, required: true },
+            missedStrikesCount: { type: Number, required: true },
+            appliedAt: { type: String, required: true },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     gateMinPoints: { type: Number, required: true },
     windowDays: { type: Number, default: null },
     spawnedAt: { type: Date, required: true, default: Date.now },

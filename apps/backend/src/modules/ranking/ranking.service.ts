@@ -136,6 +136,12 @@ export interface ComputeRankingInput {
   physiqueAssessmentsCount?: number;
   convergenceFocusDomains?: AthleticDomainId[];
   equippedSynergyTitleId?: string | null;
+  strengthBossBonusEvents?: Array<{
+    sessionId: string;
+    date: string;
+    bonusXp: number;
+    bossName?: string;
+  }>;
 }
 
 interface NormalizedRankingSession {
@@ -957,7 +963,11 @@ export function computeRankingSummaryFromData(input: ComputeRankingInput): Ranki
   const scaledTalentPoints = Math.round(
     talentEval.allTimeRawTalentXp * overallScore.decayMultiplier
   );
-  const totalOverallPoints = overallScore.points + scaledTalentPoints;
+  const strengthBossBonusXp = (input.strengthBossBonusEvents ?? []).reduce(
+    (sum, ev) => sum + Math.max(0, Math.min(40, Math.round(ev.bonusXp || 0))),
+    0
+  );
+  const totalOverallPoints = overallScore.points + scaledTalentPoints + strengthBossBonusXp;
 
   const overallTierInfo = resolveTierByPoints(totalOverallPoints);
 
@@ -1075,7 +1085,11 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
   const scaledTalentPoints = Math.round(
     talentEval.allTimeRawTalentXp * overallScore.decayMultiplier
   );
-  const totalPoints = overallScore.points + scaledTalentPoints;
+  const strengthBossBonusXp = (input.strengthBossBonusEvents ?? []).reduce(
+    (sum, ev) => sum + Math.max(0, Math.min(40, Math.round(ev.bonusXp || 0))),
+    0
+  );
+  const totalPoints = overallScore.points + scaledTalentPoints + strengthBossBonusXp;
   const overallTierInfo = resolveTierByPoints(totalPoints);
 
   const convergence = buildConvergenceFromNormalized(normalizedSessions, input, {
@@ -1089,6 +1103,7 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     totalPoints > 0 ? Math.min(100, Math.max(0, Math.round((part / totalPoints) * 100))) : 0;
 
   const baselineBreakthroughsCount = overallScore.progressionCycles.length;
+  const effectiveProgressionPoints = overallScore.progressionPoints + strengthBossBonusXp;
 
   const pillarsBreakdown: RankingPillarBreakdownItem[] = [
     {
@@ -1125,15 +1140,18 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     {
       key: 'progression',
       label: 'Evolução vs. Base',
-      points: overallScore.progressionPoints,
-      sharePercent: pct(overallScore.progressionPoints),
-      metricSummary: `${baselineBreakthroughsCount} ${
-        baselineBreakthroughsCount === 1
-          ? 'superação de linha de base'
-          : 'superações de linha de base'
-      }`,
+      points: effectiveProgressionPoints,
+      sharePercent: pct(effectiveProgressionPoints),
+      metricSummary:
+        strengthBossBonusXp > 0
+          ? `${baselineBreakthroughsCount} superações + ${strengthBossBonusXp} XP em Desafios da Sombra`
+          : `${baselineBreakthroughsCount} ${
+              baselineBreakthroughsCount === 1
+                ? 'superação de linha de base'
+                : 'superações de linha de base'
+            }`,
       explanation:
-        'Atribui +35 a +70 pts por ciclo de 4 semanas quando pace, carga ou volume superam sua linha de base anterior.',
+        'Atribui +35 a +70 pts por ciclo de 4 semanas quando pace, carga ou volume superam sua linha de base anterior, além de bônus de desafios táticos na musculação.',
     },
     {
       key: 'talents',
@@ -1380,6 +1398,27 @@ export function computeRankingDetailsFromData(input: ComputeRankingInput): Ranki
     });
   }
 
+  for (const ev of input.strengthBossBonusEvents ?? []) {
+    const xp = Math.max(0, Math.min(40, Math.round(ev.bonusXp || 0)));
+    if (xp <= 0) continue;
+    const ms = new Date(ev.date).getTime();
+    rawEvents.push({
+      id: `shadow-strike-${ev.sessionId}`,
+      timestampMs: Number.isFinite(ms) ? ms : referenceDate.getTime(),
+      orderPriority: 5,
+      date: ev.date,
+      type: 'progression_bonus',
+      title: 'Acerto na Sombra (Desafios IA)',
+      subtitle: ev.bossName
+        ? `Bônus tático na musculação (${ev.bossName})`
+        : 'Bônus tático em desafios de série na musculação',
+      sportSlug: 'strength',
+      rawPoints: xp,
+      displayPoints: xp,
+      emitInTimeline: true,
+    });
+  }
+
   rawEvents.sort(
     (a, b) => a.timestampMs - b.timestampMs || a.orderPriority - b.orderPriority
   );
@@ -1593,7 +1632,7 @@ export class RankingService {
         .lean(),
       ActiveStrengthSessionModel.find(scopedFilter(userId, { status: 'completed' }))
         .select(
-          'routineName startedAt finishedAt durationSeconds rpe totalVolumeKg totalSets completedSets totalReps estimatedOneRepMax exercises'
+          'routineName startedAt finishedAt durationSeconds rpe totalVolumeKg totalSets completedSets totalReps estimatedOneRepMax exercises battleSnapshot'
         )
         .sort({ startedAt: 1 })
         .lean(),
@@ -1613,6 +1652,25 @@ export class RankingService {
 
     const seenIds = new Set<string>();
     const unifiedSessions: RankingSessionRecord[] = [];
+    const strengthBossBonusEvents: Array<{
+      sessionId: string;
+      date: string;
+      bonusXp: number;
+      bossName?: string;
+    }> = [];
+
+    for (const st of strengthSessions) {
+      const bonusXp = Number((st as any).battleSnapshot?.appliedBonusXp ?? 0);
+      if (bonusXp > 0 && (st as any).battleSnapshot?.appliedAt) {
+        const dt = st.finishedAt ?? st.startedAt ?? new Date();
+        strengthBossBonusEvents.push({
+          sessionId: String(st._id),
+          date: dt instanceof Date ? dt.toISOString() : new Date(dt).toISOString(),
+          bonusXp: Math.min(40, Math.round(bonusXp)),
+          bossName: (st as any).battleSnapshot?.bossName,
+        });
+      }
+    }
 
     for (const s of mainSessions) {
       const id = String(s._id);
@@ -1694,7 +1752,14 @@ export class RankingService {
       physiqueAssessmentsCount,
       convergenceFocusDomains: (userProfile?.convergenceFocusDomains as AthleticDomainId[]) ?? [],
       equippedSynergyTitleId: userProfile?.equippedSynergyTitleId ?? null,
+      strengthBossBonusEvents,
     };
+  }
+
+  async getTotalOverallPointsForUser(userId: string): Promise<number> {
+    const input = await this.loadUserRankingInput(userId);
+    const baseSummary = computeRankingSummaryFromData(input);
+    return baseSummary.overall.points;
   }
 
   async getUserRanking(

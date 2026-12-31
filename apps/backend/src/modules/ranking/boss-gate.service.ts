@@ -10,6 +10,7 @@ import {
   type BossGateKeyStatus,
   type BossRerollReason,
   type BossStatus,
+  type BossStrikeMode,
   type DefeatedBossSummaryDTO,
   type RankingTier,
 } from '@pacelog/shared';
@@ -888,6 +889,8 @@ export class BossGateService {
     if (doc.activeBoss) {
       const previousHp = doc.activeBoss.hpRemainingPercent;
       const previousConditions = (doc.activeBoss.conditions ?? []).map((c) => toPlainObject(c));
+      const strikeHpDelta = Number(doc.activeBoss.strikeHpDeltaPercent ?? 0);
+      const isStrengthDirectBoss = (doc.activeBoss.drawnSports ?? []).includes('strength');
 
       const evaluation = evaluateBossConditionsAgainstSessions({
         conditions: previousConditions,
@@ -896,17 +899,31 @@ export class BossGateService {
         sessions,
       });
 
+      let effectiveHpRemainingPercent = evaluation.hpRemainingPercent;
+      if (!evaluation.isDefeated && strikeHpDelta !== 0) {
+        const combined = Math.round(evaluation.hpRemainingPercent + strikeHpDelta);
+        if (isStrengthDirectBoss) {
+          effectiveHpRemainingPercent = Math.max(0, Math.min(100, combined));
+        } else {
+          // Modo Flanco nunca derruba abaixo de 1% HP sozinho
+          const floor = evaluation.hpRemainingPercent >= 1 ? 1 : 0;
+          effectiveHpRemainingPercent = Math.max(floor, Math.min(100, combined));
+        }
+      }
+      const effectiveIsDefeated =
+        evaluation.isDefeated || (isStrengthDirectBoss && effectiveHpRemainingPercent === 0);
+
       const hasProgressChanged =
-        previousHp !== evaluation.hpRemainingPercent ||
+        previousHp !== effectiveHpRemainingPercent ||
         !areBossConditionsEqual(previousConditions, evaluation.conditions);
 
-      if (hasProgressChanged || evaluation.isDefeated) {
+      if (hasProgressChanged || effectiveIsDefeated) {
         doc.activeBoss.conditions = evaluation.conditions;
-        doc.activeBoss.hpRemainingPercent = evaluation.hpRemainingPercent;
+        doc.activeBoss.hpRemainingPercent = effectiveHpRemainingPercent;
         dirty = true;
       }
 
-      if (evaluation.isDefeated) {
+      if (effectiveIsDefeated) {
         const defeatedBoss = toPlainObject(doc.activeBoss);
         const prevTier = getRankingTierByLevel(Math.max(1, defeatedBoss.lockedLevel));
         const nextUnlockedTier = getRankingTierByLevel(Math.max(2, defeatedBoss.targetLevel));
@@ -1343,6 +1360,331 @@ export class BossGateService {
       await doc.save();
 
       return updated;
+    });
+  }
+
+  /**
+   * Aplica de forma atômica e idempotente o saldo líquido dos Boss Strikes de uma sessão de musculação
+   * (dano por acertos, regeneração por falhas respeitando as 3 travas de justiça, trava de 1% HP no Flanco,
+   * nocaute imediato com Crônica da Vitória IA em Direto e bônus de XP em Sombra).
+   */
+  async applyStrengthBossStrikesOutcome(params: {
+    userId: string;
+    sessionId: string;
+    bossGateId: string | null;
+    mode: BossStrikeMode;
+    damagePct: number;
+    healPct: number;
+    bonusXp: number;
+    hitsLanded: number;
+    missedStrikesCount: number;
+    readinessShieldActive?: boolean;
+    totalOverallPoints?: number;
+    decisiveSession?: BossCalibrationSessionItem | null;
+    allowAI?: boolean;
+    aiClientOverride?: GoogleGenAI | null;
+  }): Promise<{
+    applied: boolean;
+    bossHpBefore: number;
+    bossHpAfter: number;
+    appliedDamagePct: number;
+    appliedHealPct: number;
+    appliedNetHpDeltaPct: number;
+    appliedBonusXp: number;
+    bossDefeated: boolean;
+    leveledUp: boolean;
+    bossDefeatedEvent: BossDefeatedEventDTO | null;
+  }> {
+    const {
+      userId,
+      sessionId,
+      bossGateId,
+      mode,
+      damagePct,
+      healPct,
+      bonusXp,
+      hitsLanded,
+      missedStrikesCount,
+      readinessShieldActive = false,
+      totalOverallPoints = 0,
+      decisiveSession = null,
+      allowAI = true,
+      aiClientOverride,
+    } = params;
+
+    if (mode === 'xp_shadow') {
+      const safeBonusXp = Math.max(0, Math.min(40, Math.round(bonusXp || 0)));
+      return {
+        applied: true,
+        bossHpBefore: 0,
+        bossHpAfter: 0,
+        appliedDamagePct: 0,
+        appliedHealPct: 0,
+        appliedNetHpDeltaPct: 0,
+        appliedBonusXp: safeBonusXp,
+        bossDefeated: false,
+        leveledUp: false,
+        bossDefeatedEvent: null,
+      };
+    }
+
+    return this.withUserLock(userId, async () => {
+      const doc = await BossGateProgressModel.findOne({ userId });
+      if (!doc || !doc.activeBoss) {
+        return {
+          applied: false,
+          bossHpBefore: 0,
+          bossHpAfter: 0,
+          appliedDamagePct: 0,
+          appliedHealPct: 0,
+          appliedNetHpDeltaPct: 0,
+          appliedBonusXp: 0,
+          bossDefeated: false,
+          leveledUp: false,
+          bossDefeatedEvent: null,
+        };
+      }
+
+      const activeBoss = toPlainObject(doc.activeBoss);
+      if (bossGateId && activeBoss.id !== bossGateId) {
+        return {
+          applied: false,
+          bossHpBefore: activeBoss.hpRemainingPercent,
+          bossHpAfter: activeBoss.hpRemainingPercent,
+          appliedDamagePct: 0,
+          appliedHealPct: 0,
+          appliedNetHpDeltaPct: 0,
+          appliedBonusXp: 0,
+          bossDefeated: false,
+          leveledUp: false,
+          bossDefeatedEvent: null,
+        };
+      }
+
+      // Idempotência no documento do Boss
+      const alreadyApplied = (activeBoss.appliedStrikeSessions ?? []).find(
+        (entry) => entry.sessionId === sessionId
+      );
+      if (alreadyApplied) {
+        return {
+          applied: false,
+          bossHpBefore: activeBoss.hpRemainingPercent,
+          bossHpAfter: activeBoss.hpRemainingPercent,
+          appliedDamagePct: alreadyApplied.damagePct,
+          appliedHealPct: alreadyApplied.healPct,
+          appliedNetHpDeltaPct: alreadyApplied.netHpDeltaPct,
+          appliedBonusXp: 0,
+          bossDefeated: false,
+          leveledUp: false,
+          bossDefeatedEvent: null,
+        };
+      }
+
+      const currentHp = Math.max(0, Math.min(100, Math.round(activeBoss.hpRemainingPercent)));
+      const maxDmgCap = mode === 'direct' ? 25 : 15;
+      const maxHealCap = mode === 'direct' ? 9 : 3;
+      const safeDamage = Math.max(0, Math.min(maxDmgCap, Math.round(damagePct || 0)));
+      const safeHeal = readinessShieldActive
+        ? 0
+        : Math.max(0, Math.min(maxHealCap, Math.round(healPct || 0)));
+
+      if (mode === 'direct') {
+        // Trava 2: Nocaute imediato vence a cura
+        if (currentHp > 0 && currentHp - safeDamage <= 0) {
+          const prevTier = getRankingTierByLevel(Math.max(1, activeBoss.lockedLevel));
+          const nextUnlockedTier = getRankingTierByLevel(Math.max(2, activeBoss.targetLevel));
+          const hasReachedXpGate = totalOverallPoints >= activeBoss.gateMinPoints;
+          const unlockedBankedXp = hasReachedXpGate
+            ? Math.max(0, Math.round(totalOverallPoints - activeBoss.gateMinPoints))
+            : 0;
+          const defeatedAtIso = new Date().toISOString();
+          const completedConditionsSnapshot = (activeBoss.conditions ?? []).map((c) => {
+            const plainC = toPlainObject(c);
+            return {
+              label: plainC.label,
+              sportName: plainC.sportName,
+              targetValue: plainC.targetValue,
+              currentValue: plainC.currentValue,
+              unit: plainC.unit,
+            };
+          });
+
+          const athleteName = await this.loadAthleteName(userId);
+          const narrativeResult = await generateBossDefeatNarrative({
+            athleteName,
+            boss: {
+              bossName: activeBoss.bossName,
+              bossTitle: activeBoss.bossTitle,
+              lockedLevel: activeBoss.lockedLevel,
+              targetLevel: activeBoss.targetLevel,
+              sourceTierTitle: activeBoss.sourceTierTitle ?? prevTier.title,
+              targetTierTitle: activeBoss.targetTierTitle,
+              universe: activeBoss.universe,
+              difficultyBadge: activeBoss.difficultyBadge,
+              lore: activeBoss.lore,
+              drawnSportNames: activeBoss.drawnSportNames,
+              completedConditions: completedConditionsSnapshot,
+            },
+            decisiveSessions: decisiveSession ? [decisiveSession] : [],
+            promoted: hasReachedXpGate,
+            unlockedBankedXp,
+            allowAI,
+            aiClientOverride,
+          });
+
+          const summaryItem: DefeatedBossSummaryDTO = {
+            id: activeBoss.id,
+            sourceTierLevel: activeBoss.sourceTierLevel ?? activeBoss.lockedLevel,
+            sourceTierTitle: activeBoss.sourceTierTitle ?? prevTier.title,
+            sourceUniverse: activeBoss.sourceUniverse ?? activeBoss.universe,
+            lockedLevel: activeBoss.lockedLevel,
+            targetLevel: activeBoss.targetLevel,
+            targetTierTitle: activeBoss.targetTierTitle,
+            universe: activeBoss.universe,
+            bossName: activeBoss.bossName,
+            bossTitle: activeBoss.bossTitle,
+            difficultyTier: activeBoss.difficultyTier,
+            difficultyBadge: activeBoss.difficultyBadge,
+            isEraMilestone: activeBoss.isEraMilestone,
+            drawnSports: activeBoss.drawnSports,
+            drawnSportNames: activeBoss.drawnSportNames,
+            lore: activeBoss.lore,
+            defeatNarrative: narrativeResult.narrative,
+            defeatNarrativeModelUsed: narrativeResult.modelUsed,
+            completedConditions: completedConditionsSnapshot,
+            defeatedAt: defeatedAtIso,
+            decisiveSessionIds: [sessionId],
+            unlockedBankedXp,
+          };
+
+          const bossDefeatedEvent: BossDefeatedEventDTO = {
+            bossId: activeBoss.id,
+            bossName: activeBoss.bossName,
+            bossTitle: activeBoss.bossTitle,
+            difficultyBadge: activeBoss.difficultyBadge,
+            drawnSportNames: activeBoss.drawnSportNames,
+            promoted: hasReachedXpGate,
+            previousLevel: prevTier.level,
+            previousTitle: prevTier.title,
+            newLevel: nextUnlockedTier.level,
+            newTitle: nextUnlockedTier.title,
+            accentColor: nextUnlockedTier.accentColor,
+            universe: nextUnlockedTier.universe,
+            unlockedBankedXp,
+            defeatNarrative: narrativeResult.narrative,
+            defeatedAt: defeatedAtIso,
+          };
+
+          const prevHighestLevel = doc.highestUnlockedLevel;
+          doc.defeatedBosses = [
+            summaryItem,
+            ...(doc.defeatedBosses ?? []).map((b) => toPlainObject(b)),
+          ];
+          doc.lastDrawnSports = activeBoss.drawnSports;
+          doc.activeBoss = null;
+          if (hasReachedXpGate) {
+            doc.highestUnlockedLevel = Math.max(doc.highestUnlockedLevel, activeBoss.targetLevel);
+          }
+          doc.lastDefeatedEvent = {
+            bossId: summaryItem.id,
+            eventPayload: bossDefeatedEvent,
+            createdAt: new Date(),
+          };
+          doc.markModified('activeBoss');
+          doc.markModified('defeatedBosses');
+          await doc.save();
+
+          return {
+            applied: true,
+            bossHpBefore: currentHp,
+            bossHpAfter: 0,
+            appliedDamagePct: currentHp,
+            appliedHealPct: 0,
+            appliedNetHpDeltaPct: -currentHp,
+            appliedBonusXp: 0,
+            bossDefeated: true,
+            leveledUp: doc.highestUnlockedLevel > prevHighestLevel,
+            bossDefeatedEvent,
+          };
+        }
+
+        const afterDmg = Math.max(0, currentHp - safeDamage);
+        const effectiveHeal = currentHp < 100 ? Math.min(100 - afterDmg, safeHeal) : 0;
+        const nextHp = Math.min(100, afterDmg + effectiveHeal);
+        const appliedDamagePct = Math.max(0, currentHp - afterDmg);
+        const appliedNetHpDeltaPct = nextHp - currentHp;
+
+        doc.activeBoss.hpRemainingPercent = nextHp;
+        doc.activeBoss.strikeHpDeltaPercent =
+          Number(activeBoss.strikeHpDeltaPercent ?? 0) + appliedNetHpDeltaPct;
+        doc.activeBoss.appliedStrikeSessions = [
+          ...(activeBoss.appliedStrikeSessions ?? []),
+          {
+            sessionId,
+            mode: 'direct',
+            damagePct: appliedDamagePct,
+            healPct: effectiveHeal,
+            netHpDeltaPct: appliedNetHpDeltaPct,
+            hitsLanded,
+            missedStrikesCount,
+            appliedAt: new Date().toISOString(),
+          },
+        ];
+        doc.markModified('activeBoss');
+        await doc.save();
+
+        return {
+          applied: true,
+          bossHpBefore: currentHp,
+          bossHpAfter: nextHp,
+          appliedDamagePct,
+          appliedHealPct: effectiveHeal,
+          appliedNetHpDeltaPct,
+          appliedBonusXp: 0,
+          bossDefeated: false,
+          leveledUp: false,
+          bossDefeatedEvent: null,
+        };
+      }
+
+      // Modo Flanco: trava rígida de 1% HP no dano, depois eventual cura (se < 100% HP e sem escudo)
+      const afterDmg = currentHp >= 1 ? Math.max(1, currentHp - safeDamage) : 0;
+      const effectiveHeal = currentHp < 100 ? Math.min(100 - afterDmg, safeHeal) : 0;
+      const nextHp = Math.min(100, afterDmg + effectiveHeal);
+      const appliedDamagePct = Math.max(0, currentHp - afterDmg);
+      const appliedNetHpDeltaPct = nextHp - currentHp;
+
+      doc.activeBoss.hpRemainingPercent = nextHp;
+      doc.activeBoss.strikeHpDeltaPercent =
+        Number(activeBoss.strikeHpDeltaPercent ?? 0) + appliedNetHpDeltaPct;
+      doc.activeBoss.appliedStrikeSessions = [
+        ...(activeBoss.appliedStrikeSessions ?? []),
+        {
+          sessionId,
+          mode: 'flank',
+          damagePct: appliedDamagePct,
+          healPct: effectiveHeal,
+          netHpDeltaPct: appliedNetHpDeltaPct,
+          hitsLanded,
+          missedStrikesCount,
+          appliedAt: new Date().toISOString(),
+        },
+      ];
+      doc.markModified('activeBoss');
+      await doc.save();
+
+      return {
+        applied: true,
+        bossHpBefore: currentHp,
+        bossHpAfter: nextHp,
+        appliedDamagePct,
+        appliedHealPct: effectiveHeal,
+        appliedNetHpDeltaPct,
+        appliedBonusXp: 0,
+        bossDefeated: false,
+        leveledUp: false,
+        bossDefeatedEvent: null,
+      };
     });
   }
 }
