@@ -26,6 +26,7 @@ import type {
   CreateStrengthRoutineInput,
   AddExerciseInput,
   PatchExerciseInput,
+  ReplaceExerciseInput,
   AddSetInput,
   CompleteSetInput,
   EditSetInput,
@@ -759,6 +760,143 @@ export class StrengthSessionService {
     }
 
     return saved;
+  }
+
+  /**
+   * Substitui um exercício da sessão ativa no mesmo lugar (order/role preservados),
+   * zerando todas as séries para `planned` e hidratando com cargas fantasma do novo exercício.
+   * Nunca modifica a ficha/template original.
+   */
+  async replaceExercise(
+    userId: string,
+    sessionId: string,
+    exerciseId: string,
+    input: ReplaceExerciseInput
+  ): Promise<IActiveStrengthSessionDocument> {
+    const session = await repo.findByIdOrFail(userId, sessionId);
+    this.assertIsEditable(session);
+
+    // Idempotência
+    if (repo.isOperationProcessed(session, input.operationId)) {
+      return session;
+    }
+
+    const exercise = session.exercises.find((e) => e.id === exerciseId);
+    if (!exercise) throw new StrengthExerciseNotFoundError(exerciseId);
+
+    // Carrega última execução concluída do exercício substituto para hidratar cargas fantasma
+    const previousSessionWithSub = await ActiveStrengthSessionModel.findOne({
+      userId,
+      status: 'completed',
+      'exercises.exerciseKey': input.newExerciseKey,
+    })
+      .sort({ startedAt: -1 })
+      .select('exercises')
+      .lean()
+      .catch(() => null);
+
+    const prevSubExercise = (previousSessionWithSub as any)?.exercises?.find(
+      (ex: any) => ex.exerciseKey === input.newExerciseKey
+    );
+    const prevCompletedWorkingSets = (prevSubExercise?.sets ?? []).filter(
+      (s: any) => s.status === 'completed' && s.type !== 'warmup' && s.type !== 'prep'
+    );
+    const prevCompletedAnySets =
+      prevCompletedWorkingSets.length > 0
+        ? prevCompletedWorkingSets
+        : (prevSubExercise?.sets ?? []).filter((s: any) => s.status === 'completed');
+
+    const previousExerciseKey = exercise.exerciseKey;
+
+    // Preserva a origem raiz da substituição; se reverter para o exercício original, limpa o metadado
+    const rootOriginal = exercise.substitutedFrom
+      ? {
+          exerciseKey: exercise.substitutedFrom.exerciseKey,
+          exerciseNameSnapshot: exercise.substitutedFrom.exerciseNameSnapshot,
+        }
+      : {
+          exerciseKey: exercise.exerciseKey,
+          exerciseNameSnapshot: exercise.exerciseNameSnapshot,
+        };
+    const isRevertingToOriginal = rootOriginal.exerciseKey === input.newExerciseKey;
+
+    exercise.exerciseKey = input.newExerciseKey;
+    exercise.exerciseNameSnapshot = input.newExerciseNameSnapshot;
+    if (input.primaryMuscleGroup !== undefined) {
+      exercise.primaryMuscleGroup = input.primaryMuscleGroup;
+    }
+    if (input.equipment !== undefined) {
+      exercise.equipment = input.equipment;
+    }
+    exercise.substitutedFrom = isRevertingToOriginal
+      ? undefined
+      : {
+          exerciseKey: rootOriginal.exerciseKey,
+          exerciseNameSnapshot: rootOriginal.exerciseNameSnapshot,
+          ...(input.reason ? { reason: input.reason } : {}),
+        };
+
+    // Zera todas as séries para planned, mantendo quantidade/tipos/descanso e hidratando carga fantasma do substituto
+    let workingIndex = 0;
+    exercise.sets = exercise.sets.map((s, idx) => {
+      const isWarmupOrPrep = s.type === 'warmup' || s.type === 'prep';
+      const ghostSet = !isWarmupOrPrep
+        ? prevCompletedAnySets[workingIndex] ?? prevCompletedAnySets[prevCompletedAnySets.length - 1]
+        : undefined;
+      if (!isWarmupOrPrep) {
+        workingIndex += 1;
+      }
+
+      return {
+        id: randomUUID(),
+        setNumber: idx + 1,
+        status: 'planned',
+        type: s.type,
+        reps: ghostSet?.reps ?? s.reps,
+        load: ghostSet?.load ?? undefined,
+        loadUnit: ghostSet?.loadUnit ?? s.loadUnit ?? 'kg',
+        restSeconds: s.restSeconds,
+        durationSeconds: s.durationSeconds,
+      };
+    });
+
+    session.markModified('exercises');
+
+    // Recalcula o Guia de Sobrecarga Progressiva para o exercício substituto
+    try {
+      const plainExercises = session.exercises.map((e) => toPlainSubdoc(e));
+      const { progressionGuides } = await this.buildSessionGuidesAndBattleSnapshot(
+        userId,
+        plainExercises,
+        session.templateId
+      );
+      session.progressionGuides = progressionGuides;
+      session.markModified('progressionGuides');
+    } catch (err) {
+      logger.warn(
+        '[StrengthSessionService] Falha ao recalcular guia determinístico após substituição:',
+        (err as Error)?.message
+      );
+    }
+
+    // Remove eventual Boss Strike vinculado ao exercício substituído para evitar contra-ataque injusto
+    if (session.battleSnapshot && Array.isArray(session.battleSnapshot.strikes)) {
+      const filteredStrikes = session.battleSnapshot.strikes.filter(
+        (strike) =>
+          strike.exerciseEntryId !== exercise.id &&
+          strike.exerciseId !== exercise.id &&
+          strike.exerciseKey !== previousExerciseKey
+      );
+      if (filteredStrikes.length !== session.battleSnapshot.strikes.length) {
+        session.battleSnapshot.strikes = filteredStrikes;
+        session.markModified('battleSnapshot');
+      }
+    }
+
+    session.clientVersion += 1;
+    session.lastActivityAt = new Date();
+
+    return repo.markOperationAndSave(session, input.operationId);
   }
 
   async removeExercise(

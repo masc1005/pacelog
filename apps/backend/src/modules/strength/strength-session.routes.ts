@@ -34,6 +34,7 @@ import {
   cancelSessionController,
   addExerciseController,
   patchExerciseController,
+  replaceExerciseController,
   removeExerciseController,
   reorderExercisesController,
   addSetController,
@@ -47,6 +48,7 @@ import {
 import {
   searchExercisesController,
   getExerciseByKeyController,
+  getExerciseSubstitutesController,
   createCustomExerciseController,
 } from './exercises.controller.js';
 import {
@@ -63,6 +65,7 @@ import {
   applyWorkoutTemplateInputSchema,
   addExerciseInputSchema,
   patchExerciseInputSchema,
+  replaceExerciseInputSchema,
   addSetInputSchema,
   completeSetInputSchema,
   editSetInputSchema,
@@ -71,6 +74,7 @@ import {
   patchSessionInputSchema,
   listStrengthSessionsQuerySchema,
   exerciseSearchQuerySchema,
+  exerciseSubstitutesQuerySchema,
   createCustomExerciseSchema,
   reorderExercisesInputSchema,
 } from './strength-session.schemas.js';
@@ -238,6 +242,11 @@ strengthRoutes.patch(
   validate(patchExerciseInputSchema),
   patchExerciseController
 );
+strengthRoutes.post(
+  '/sessions/:id/exercises/:exerciseId/replace',
+  validate(replaceExerciseInputSchema),
+  replaceExerciseController
+);
 strengthRoutes.delete(
   '/sessions/:id/exercises/:exerciseId',
   removeExerciseController
@@ -291,6 +300,12 @@ strengthRoutes.post(
   '/exercises/custom',
   validate(createCustomExerciseSchema),
   createCustomExerciseController
+);
+
+strengthRoutes.get(
+  '/exercises/:key/substitutes',
+  validateQuery(exerciseSubstitutesQuerySchema),
+  getExerciseSubstitutesController
 );
 
 strengthRoutes.get('/exercises/:key', getExerciseByKeyController);

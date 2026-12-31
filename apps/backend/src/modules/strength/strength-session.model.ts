@@ -11,6 +11,7 @@ import {
   BOSS_STRIKE_MODES,
   BOSS_STRIKE_CONDITION_TYPES,
   BOSS_STRIKES_STATUSES,
+  EXERCISE_SUBSTITUTION_REASONS,
   type StrengthSessionStatus,
   type SetStatus,
   type StrengthSetType,
@@ -22,6 +23,7 @@ import {
   type BossStrike,
   type SessionBattleSnapshot,
   type SessionBattleResultSummary,
+  type ExerciseSubstitutionReason,
 } from '@pacelog/shared';
 
 export interface IStrengthSetDocument {
@@ -52,6 +54,11 @@ export interface IStrengthExerciseEntryDocument {
   order: number;
   role?: ExerciseEntryRole;
   stimulusGoal?: StimulusGoal;
+  substitutedFrom?: {
+    exerciseKey: string;
+    exerciseNameSnapshot: string;
+    reason?: ExerciseSubstitutionReason;
+  };
   notes?: string;
   sets: IStrengthSetDocument[];
 }
@@ -88,6 +95,17 @@ const strengthExerciseEntrySchema = new Schema<IStrengthExerciseEntryDocument>(
     order: { type: Number, required: true, min: 0 },
     role: { type: String, enum: EXERCISE_ENTRY_ROLES, default: 'primary' },
     stimulusGoal: { type: String, enum: STIMULUS_GOALS },
+    substitutedFrom: {
+      type: new Schema(
+        {
+          exerciseKey: { type: String, required: true },
+          exerciseNameSnapshot: { type: String, required: true, maxlength: 200 },
+          reason: { type: String, enum: EXERCISE_SUBSTITUTION_REASONS },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     notes: { type: String, maxlength: 500 },
     sets: { type: [strengthSetSchema], default: [] },
   },

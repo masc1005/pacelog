@@ -1046,6 +1046,7 @@ DELOAD DETERMINÍSTICO: ${JSON.stringify(deload)}`;
         muscleGroup: exercise.primaryMuscleGroup ?? 'geral',
         role: getExerciseRole(exercise),
         stimulusGoal: exercise.stimulusGoal ?? null,
+        substitutedFrom: exercise.substitutedFrom ?? null,
         sets: (exercise.sets ?? []).map((set: any) => ({
           type: set.type === 'warmup' || set.type === 'prep' ? 'AQ' : 'VÁLIDA',
           status: set.status,
@@ -1160,6 +1161,9 @@ DELOAD DETERMINÍSTICO: ${JSON.stringify(deload)}`;
       muscleGroup: exercise.muscleGroup,
       ...(exercise.role !== 'primary' ? { role: exercise.role } : {}),
       ...(exercise.stimulusGoal ? { stimulusGoal: exercise.stimulusGoal } : {}),
+      ...(exercise.substitutedFrom?.exerciseNameSnapshot
+        ? { substitutedFrom: exercise.substitutedFrom.exerciseNameSnapshot }
+        : {}),
       sets: exercise.sets.map((set: any) => ({
         ...(set.type === 'AQ' ? { type: 'AQ' } : {}),
         ...(set.status !== 'completed' ? { status: set.status } : {}),
