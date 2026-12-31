@@ -8,6 +8,11 @@ import type {
   StimulusGoal,
   StrengthRpeSource,
 } from './strength.enums.js';
+import type {
+  ExerciseProgressionGuide,
+  SessionBattleResultSummary,
+  SessionBattleSnapshot,
+} from './boss-strikes.types.js';
 
 // ==========================================
 // SÉRIE DE MUSCULAÇÃO
@@ -75,6 +80,10 @@ export type ActiveStrengthSession = {
   lastActivityAt: string;
 
   exercises: StrengthExerciseEntry[];
+  /** Micro-metas determinísticas de Sobrecarga Progressiva (snapshot da sessão) */
+  progressionGuides?: ExerciseProgressionGuide[];
+  /** Snapshot do Modo Sombra + Boss Strikes (batalha ao vivo) */
+  battleSnapshot?: SessionBattleSnapshot | null;
   notes?: string;
   templateId?: string;
   routinePlanId?: string;
@@ -106,6 +115,9 @@ export type CompletedStrengthSession = {
   totalPausedSeconds: number;
 
   exercises: StrengthExerciseEntry[];
+  progressionGuides?: ExerciseProgressionGuide[];
+  battleSnapshot?: SessionBattleSnapshot | null;
+  battleResult?: SessionBattleResultSummary | null;
   totalSets: number;
   completedSets: number;
   totalReps: number;

@@ -1,16 +1,24 @@
 import React, { useState, useCallback } from 'react';
 import {
   isStimulusExercise,
+  type BossStrikeMode,
+  type EvaluatedBossStrikeItem,
   type ExerciseEntryRole,
+  type ExerciseProgressionGuide,
   type StrengthExerciseEntry,
   type StrengthSet,
   type StrengthSetType,
 } from '@pacelog/shared';
 import { Zap } from 'lucide-react';
 import { SetRow } from './SetRow';
+import { ExerciseProgressionBanner } from './ExerciseProgressionBanner';
 
 interface ExerciseEntryCardProps {
   exercise: StrengthExerciseEntry;
+  progressionGuide?: ExerciseProgressionGuide | null;
+  evaluatedStrike?: EvaluatedBossStrikeItem | null;
+  battleMode?: BossStrikeMode;
+  justCompletedStrike?: boolean;
   onAddSet: (exerciseId: string, setType?: StrengthSetType) => void;
   onCompleteSet: (
     exerciseId: string,
@@ -30,6 +38,10 @@ interface ExerciseEntryCardProps {
 
 export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
   exercise,
+  progressionGuide,
+  evaluatedStrike,
+  battleMode,
+  justCompletedStrike = false,
   onAddSet,
   onCompleteSet,
   onEditSet,
@@ -113,6 +125,14 @@ export const ExerciseEntryCard: React.FC<ExerciseEntryCardProps> = ({
           )}
         </div>
       </div>
+
+      {/* Guia Determinístico de Sobrecarga Progressiva + Desafio IA (Boss Strike) */}
+      <ExerciseProgressionBanner
+        guide={progressionGuide}
+        evaluatedStrike={isStimulus ? null : evaluatedStrike}
+        battleMode={battleMode}
+        justCompletedStrike={justCompletedStrike}
+      />
 
       <div className="flex flex-col p-2 gap-1">
         {/* Linha de cabeçalho */}

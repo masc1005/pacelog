@@ -4,9 +4,16 @@ import { StrengthRoutineModel, type IStrengthRoutineDocument } from './strength-
 import { strengthRoutineService } from './strength-routine.service.js';
 import { strengthSessionRepository } from './strength-session.repository.js';
 import { computeFinalMetrics } from './strength-session.metrics.js';
+import { mapInjuryRegionToBlockedMuscleGroups } from './strength-ai.service.js';
 import { HttpError } from '../../utils/httpError.js';
 import { logger } from '../../utils/logger.js';
+import { scopedFilter } from '../../utils/scopedQuery.js';
 import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
+import { cache } from '../../config/cache.js';
+import { InjuryModel } from '../injuries/injury.model.js';
+import { DailyReadinessModel } from '../readiness/readiness.model.js';
+import { BossGateProgressModel } from '../ranking/boss-gate.model.js';
+import { bossGateService } from '../ranking/boss-gate.service.js';
 import {
   StrengthSessionNotActiveError,
   StrengthExerciseNotFoundError,
@@ -26,15 +33,45 @@ import type {
   FinishSessionInput,
   PatchSessionInput,
   StrengthRoutineExerciseTemplate,
+  ExerciseProgressionGuide,
+  SessionBattleSnapshot,
+  SessionBattleResultSummary,
+  BossDefeatedEventDTO,
 } from '@pacelog/shared';
 import {
   computeStrengthSessionRpeMetrics,
+  computeExerciseProgressionTarget,
+  computeShadowDelta,
+  evaluateBossStrikes,
   reorderExercises,
 } from '@pacelog/shared';
 import type { IActiveStrengthSessionDocument } from './strength-session.model.js';
 import type { ListStrengthSessionsQuery } from './strength-session.schemas.js';
 
 const repo = strengthSessionRepository;
+
+function toPlainSubdoc<T>(value: T): T {
+  if (value && typeof (value as any).toObject === 'function') {
+    return (value as any).toObject({ depopulate: true, virtuals: false }) as T;
+  }
+  return value;
+}
+
+function formatDayMonthBr(date: Date | string): string {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return '';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}`;
+}
+
+function normalizeMuscleKey(value?: string | null): string {
+  return (value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
 
 export class StrengthSessionService {
   // ==========================================
@@ -82,6 +119,14 @@ export class StrengthSessionService {
       preloadedExercises.push(...mapped);
     }
 
+    const { progressionGuides, battleSnapshot } =
+      await this.buildSessionGuidesAndBattleSnapshot(
+        userId,
+        preloadedExercises,
+        templateId,
+        sourceExercises
+      );
+
     const session = await ActiveStrengthSessionModel.create({
       userId,
       sportKey: 'strength',
@@ -90,6 +135,8 @@ export class StrengthSessionService {
       lastActivityAt: new Date(),
       totalPausedSeconds: 0,
       exercises: preloadedExercises,
+      progressionGuides,
+      battleSnapshot,
       notes: routineNotes,
       templateId,
       routinePlanId,
@@ -120,10 +167,264 @@ export class StrengthSessionService {
     if (notes && !session.notes) {
       session.notes = notes;
     }
+
+    const plainExercises = session.exercises.map((e) => toPlainSubdoc(e));
+    const { progressionGuides, battleSnapshot } =
+      await this.buildSessionGuidesAndBattleSnapshot(
+        userId,
+        plainExercises,
+        session.templateId,
+        exercises
+      );
+    session.progressionGuides = progressionGuides;
+    if (!session.battleSnapshot || session.battleSnapshot.strikesStatus === 'idle') {
+      session.battleSnapshot = battleSnapshot;
+      session.markModified('battleSnapshot');
+    }
+    session.markModified('progressionGuides');
+
     session.clientVersion += 1;
     session.lastActivityAt = new Date();
 
     return session.save();
+  }
+
+  private async buildSessionGuidesAndBattleSnapshot(
+    userId: string,
+    exercises: readonly any[],
+    templateId?: string,
+    sourceTemplates?: readonly StrengthRoutineExerciseTemplate[]
+  ): Promise<{
+    progressionGuides: ExerciseProgressionGuide[];
+    battleSnapshot: SessionBattleSnapshot;
+  }> {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    const [
+      previousTemplateSession,
+      recentSessions,
+      activeInjuries,
+      latestReadiness,
+      bossProgress,
+    ] = await Promise.all([
+      templateId
+        ? ActiveStrengthSessionModel.findOne(
+            scopedFilter(userId, { status: 'completed', templateId })
+          )
+            .sort({ startedAt: -1 })
+            .select('startedAt exercises')
+            .lean()
+            .catch(() => null)
+        : Promise.resolve(null),
+      ActiveStrengthSessionModel.find(scopedFilter(userId, { status: 'completed' }))
+        .sort({ startedAt: -1 })
+        .limit(25)
+        .select('startedAt exercises')
+        .lean()
+        .catch(() => []),
+      InjuryModel.find(
+        scopedFilter(userId, {
+          status: { $in: ['active', 'recovering'] },
+          severity: { $gte: 4 },
+        })
+      )
+        .select('region severity status')
+        .lean()
+        .catch(() => []),
+      DailyReadinessModel.findOne(
+        scopedFilter(userId, {
+          $or: [{ dateKey: todayKey }, { createdAt: { $gte: twentyFourHoursAgo } }],
+        })
+      )
+        .sort({ dateKey: -1, updatedAt: -1 })
+        .select('readinessScore dateKey')
+        .lean()
+        .catch(() => null),
+      BossGateProgressModel.findOne({ userId })
+        .select('activeBoss')
+        .lean()
+        .catch(() => null),
+    ]);
+
+    const blockedMuscleReasons = new Map<string, string>();
+    for (const injury of activeInjuries as any[]) {
+      const regionLabel = String(injury.region ?? '').trim();
+      const muscles = mapInjuryRegionToBlockedMuscleGroups(regionLabel);
+      for (const m of muscles) {
+        const key = normalizeMuscleKey(m);
+        if (key && !blockedMuscleReasons.has(key)) {
+          blockedMuscleReasons.set(
+            key,
+            regionLabel
+              ? `Proteção ativa na região (${regionLabel})`
+              : 'Proteção de região sensível ativa'
+          );
+        }
+      }
+    }
+
+    const readinessScore =
+      latestReadiness && Number.isFinite(Number((latestReadiness as any).readinessScore))
+        ? Number((latestReadiness as any).readinessScore)
+        : null;
+    const readinessShieldActive = readinessScore !== null && readinessScore < 50;
+
+    // Últimas séries válidas concluídas por exerciseKey (prioriza execução da mesma ficha se existir)
+    const latestValidSetsByKey = new Map<string, any[]>();
+    const sessionsOrdered = [
+      ...(previousTemplateSession ? [previousTemplateSession] : []),
+      ...(recentSessions as any[]),
+    ];
+
+    for (const past of sessionsOrdered) {
+      for (const ex of past?.exercises ?? []) {
+        if (!ex?.exerciseKey || latestValidSetsByKey.has(ex.exerciseKey)) continue;
+        const completedValid = (ex.sets ?? []).filter(
+          (s: any) => s.status === 'completed' && s.type !== 'warmup' && s.type !== 'prep'
+        );
+        if (completedValid.length > 0) {
+          latestValidSetsByKey.set(ex.exerciseKey, completedValid);
+        }
+      }
+    }
+
+    const templateByKey = new Map<string, StrengthRoutineExerciseTemplate>();
+    for (const tpl of sourceTemplates ?? []) {
+      if (tpl?.exerciseKey && !templateByKey.has(tpl.exerciseKey)) {
+        templateByKey.set(tpl.exerciseKey, tpl);
+      }
+    }
+
+    const progressionGuides: ExerciseProgressionGuide[] = (exercises ?? []).map((rawEx) => {
+      const ex = toPlainSubdoc(rawEx);
+      const tpl = templateByKey.get(ex.exerciseKey);
+      const workingTplSet = (tpl?.sets ?? []).find(
+        (s) => s.type !== 'warmup' && s.type !== 'prep'
+      );
+      const muscleKey = normalizeMuscleKey(ex.primaryMuscleGroup);
+      const injuryReason = muscleKey ? (blockedMuscleReasons.get(muscleKey) ?? null) : null;
+
+      return computeExerciseProgressionTarget({
+        exerciseId: ex.id,
+        exerciseKey: ex.exerciseKey,
+        exerciseName: ex.exerciseNameSnapshot,
+        primaryMuscleGroup: ex.primaryMuscleGroup,
+        equipment: ex.equipment,
+        lastValidSets: latestValidSetsByKey.get(ex.exerciseKey) ?? [],
+        targetRepsMin: workingTplSet?.targetRepsMin ?? workingTplSet?.reps ?? null,
+        targetRepsMax: workingTplSet?.targetRepsMax ?? workingTplSet?.reps ?? null,
+        hasActiveInjuryOnMuscle: Boolean(injuryReason),
+        injuryReason,
+        readinessScore,
+      });
+    });
+
+    // Volume de referência do Modo Sombra (mesma ficha anterior ou soma histórica dos exercícios)
+    let shadowReferenceVolumeKg = 0;
+    let shadowSourceLabel: string | null = null;
+    if (previousTemplateSession && Array.isArray((previousTemplateSession as any).exercises)) {
+      const prevShadow = computeShadowDelta((previousTemplateSession as any).exercises, 0);
+      shadowReferenceVolumeKg = prevShadow.currentValidVolumeKg;
+      const dateLabel = formatDayMonthBr((previousTemplateSession as any).startedAt);
+      shadowSourceLabel = dateLabel ? `Última vez (${dateLabel})` : 'Última execução da ficha';
+    } else {
+      shadowReferenceVolumeKg = Math.round(
+        progressionGuides.reduce((acc, g) => acc + (g.lastValidVolumeKg || 0), 0)
+      );
+      shadowSourceLabel = shadowReferenceVolumeKg > 0 ? 'Histórico anterior' : null;
+    }
+
+    // Montagem do Battle Snapshot a partir do Guardião ativo
+    const activeBoss = (bossProgress as any)?.activeBoss ?? null;
+    let battleSnapshot: SessionBattleSnapshot;
+
+    if (activeBoss) {
+      const drawnSports: string[] = Array.isArray(activeBoss.drawnSports)
+        ? activeBoss.drawnSports
+        : [];
+      const isDirect = drawnSports.includes('strength');
+      const mode = isDirect ? 'direct' : 'flank';
+      const initialHpPct = Math.max(
+        0,
+        Math.min(100, Math.round(Number(activeBoss.hpRemainingPercent ?? 100)))
+      );
+
+      battleSnapshot = {
+        mode,
+        bossGateId: activeBoss.id ?? null,
+        bossName: activeBoss.bossName || 'Guardião do Patamar',
+        bossSubtitle: activeBoss.bossTitle || '',
+        bossSportSlug: drawnSports[0] ?? null,
+        bossUniverse: activeBoss.universe ?? null,
+        bossEra: activeBoss.era ?? null,
+        initialHpPct,
+        maxSessionDamageCapPct: isDirect ? 25 : 15,
+        minFloorHpPct: isDirect ? 0 : 1,
+        healPerMissedStrikePct: isDirect ? 3 : 1,
+        maxSessionHealCapPct: isDirect ? 9 : 3,
+        readinessShieldActive,
+        maxSessionBonusXp: 0,
+        shadowReferenceVolumeKg,
+        shadowSourceLabel,
+        strikesStatus: 'idle',
+        generatedAt: null,
+        strikes: [],
+        appliedAt: null,
+      };
+    } else {
+      battleSnapshot = {
+        mode: 'xp_shadow',
+        bossGateId: null,
+        bossName: 'Sombra de Treino',
+        bossSubtitle: 'Desafios táticos de XP bônus',
+        bossSportSlug: 'strength',
+        bossUniverse: null,
+        bossEra: null,
+        initialHpPct: 0,
+        maxSessionDamageCapPct: 0,
+        minFloorHpPct: 0,
+        healPerMissedStrikePct: 0,
+        maxSessionHealCapPct: 0,
+        readinessShieldActive,
+        maxSessionBonusXp: 40,
+        shadowReferenceVolumeKg,
+        shadowSourceLabel,
+        strikesStatus: 'idle',
+        generatedAt: null,
+        strikes: [],
+        appliedAt: null,
+      };
+    }
+
+    return { progressionGuides, battleSnapshot };
+  }
+
+  async ensureSessionBattleSnapshot(userId: string, sessionId: string): Promise<void> {
+    const session = await repo.findByIdOrFail(userId, sessionId);
+    if (!['active', 'paused', 'finishing'].includes(session.status)) return;
+
+    const plainExercises = (session.exercises ?? []).map((e) => toPlainSubdoc(e));
+    const existingGuides = (session.progressionGuides ?? []).map((g) => toPlainSubdoc(g));
+    const missingGuides =
+      !session.battleSnapshot ||
+      plainExercises.some((ex) => !existingGuides.some((g) => g.exerciseId === ex.id));
+
+    if (!missingGuides) return;
+
+    const { progressionGuides, battleSnapshot } =
+      await this.buildSessionGuidesAndBattleSnapshot(userId, plainExercises, session.templateId);
+
+    session.progressionGuides = progressionGuides;
+    if (!session.battleSnapshot) {
+      session.battleSnapshot = battleSnapshot;
+    } else if (session.battleSnapshot.strikesStatus === 'idle' && !session.templateId) {
+      session.battleSnapshot.shadowReferenceVolumeKg = battleSnapshot.shadowReferenceVolumeKg;
+      session.battleSnapshot.shadowSourceLabel = battleSnapshot.shadowSourceLabel;
+    }
+    session.markModified('progressionGuides');
+    session.markModified('battleSnapshot');
+    await session.save();
   }
 
   private async buildPreloadedExercisesWithGhostValues(
@@ -268,7 +569,21 @@ export class StrengthSessionService {
   async getActiveSession(
     userId: string
   ): Promise<IActiveStrengthSessionDocument | null> {
-    return repo.findActive(userId);
+    const active = await repo.findActive(userId);
+    if (!active) return null;
+
+    if (!active.battleSnapshot) {
+      const plainExercises = (active.exercises ?? []).map((e) => toPlainSubdoc(e));
+      const { progressionGuides, battleSnapshot } =
+        await this.buildSessionGuidesAndBattleSnapshot(userId, plainExercises, active.templateId);
+      active.progressionGuides = progressionGuides;
+      active.battleSnapshot = battleSnapshot;
+      active.markModified('progressionGuides');
+      active.markModified('battleSnapshot');
+      await active.save();
+    }
+
+    return active;
   }
 
   async getSessionById(
@@ -365,6 +680,26 @@ export class StrengthSessionService {
 
     // Reordenar para garantir consistência
     session.exercises.sort((a, b) => a.order - b.order);
+
+    // Calcula micro-meta determinística para o exercício recém-adicionado
+    try {
+      const plainExercises = session.exercises.map((e) => toPlainSubdoc(e));
+      const { progressionGuides, battleSnapshot } =
+        await this.buildSessionGuidesAndBattleSnapshot(userId, plainExercises, session.templateId);
+      session.progressionGuides = progressionGuides;
+      session.markModified('progressionGuides');
+      if (!session.battleSnapshot) {
+        session.battleSnapshot = battleSnapshot;
+        session.markModified('battleSnapshot');
+      } else if (!session.templateId && session.battleSnapshot.strikesStatus === 'idle') {
+        session.battleSnapshot.shadowReferenceVolumeKg = battleSnapshot.shadowReferenceVolumeKg;
+        session.battleSnapshot.shadowSourceLabel = battleSnapshot.shadowSourceLabel;
+        session.markModified('battleSnapshot');
+      }
+    } catch (err) {
+      logger.warn('[StrengthSessionService] Falha ao atualizar guia determinístico ao adicionar exercício:', (err as Error)?.message);
+    }
+
     session.clientVersion += 1;
 
     return repo.markOperationAndSave(session, input.operationId);
@@ -811,6 +1146,174 @@ export class StrengthSessionService {
     // Sincroniza com a coleção principal (SessionModel) para aparecer no Diário (/sessions),
     // Dashboard (/), Progresso (ACWR), Metas e Alertas.
     await this.syncToMainSessions(savedSession, session.rpe);
+
+    // Avalia e aplica de forma atômica e idempotente o saldo líquido dos Boss Strikes / Modo Sombra
+    let bossDefeatedEvent: BossDefeatedEventDTO | null = null;
+    if (savedSession.battleSnapshot && !savedSession.battleSnapshot.appliedAt) {
+      const plainExercises = (savedSession.exercises ?? []).map((e) => toPlainSubdoc(e));
+      const plainSnapshot = toPlainSubdoc(savedSession.battleSnapshot);
+      const shadowEval = computeShadowDelta(
+        plainExercises,
+        plainSnapshot.shadowReferenceVolumeKg ?? 0
+      );
+
+      // 1. Verifica primeiro se a própria sessão já cumpriu a condição principal do Boss Gate
+      //    (Trava de Nocaute com a Condição Principal: se nocauteou, não aplica regeneração de falhas!)
+      const { rankingService } = await import('../ranking/ranking.service.js');
+      const mainConditionDefeat = await rankingService
+        .evaluateBossAfterWorkout(userId)
+        .catch(() => null);
+      if (mainConditionDefeat) {
+        bossDefeatedEvent = mainConditionDefeat;
+      }
+
+      const appliedAtIso = new Date().toISOString();
+      const hasStrikes = Array.isArray(plainSnapshot.strikes) && plainSnapshot.strikes.length > 0;
+
+      if (hasStrikes) {
+        const strikeEval = evaluateBossStrikes(plainExercises, plainSnapshot, {
+          includeMissedHeal: !mainConditionDefeat,
+        });
+
+        let bossHpBefore = plainSnapshot.initialHpPct;
+        let bossHpAfter = strikeEval.projectedHpPct;
+        let appliedDamagePct = strikeEval.effectiveDamagePct;
+        let appliedHealPct = mainConditionDefeat ? 0 : strikeEval.effectiveHealPct;
+        let appliedNetHpDeltaPct = mainConditionDefeat
+          ? -plainSnapshot.initialHpPct
+          : strikeEval.netHpDeltaPct;
+        let appliedBonusXp = strikeEval.effectiveBonusXp;
+        let bossDefeated = Boolean(mainConditionDefeat || strikeEval.isKnockout);
+        let leveledUp = Boolean(mainConditionDefeat?.promoted);
+
+        if (!mainConditionDefeat) {
+          const totalOverallPoints = await rankingService
+            .getTotalOverallPointsForUser(userId)
+            .catch(() => 0);
+
+          const outcome = await bossGateService.applyStrengthBossStrikesOutcome({
+            userId,
+            sessionId: savedSession.id,
+            bossGateId: plainSnapshot.bossGateId,
+            mode: plainSnapshot.mode,
+            damagePct: strikeEval.effectiveDamagePct,
+            healPct: strikeEval.effectiveHealPct,
+            bonusXp: strikeEval.effectiveBonusXp,
+            hitsLanded: strikeEval.hitsLanded,
+            missedStrikesCount: strikeEval.missedStrikesCount,
+            readinessShieldActive: plainSnapshot.readinessShieldActive,
+            totalOverallPoints,
+            decisiveSession: {
+              id: savedSession.id,
+              sportKey: 'strength',
+              startedAt: savedSession.startedAt,
+              durationSeconds: savedSession.durationSeconds ?? 1800,
+              rpe: savedSession.rpe ?? 6,
+              metrics: {
+                totalVolumeKg: savedSession.totalVolumeKg ?? 0,
+                completedSets: savedSession.completedSets ?? 0,
+              },
+            },
+          });
+
+          bossHpBefore = outcome.bossHpBefore;
+          bossHpAfter = outcome.bossHpAfter;
+          appliedDamagePct = outcome.appliedDamagePct;
+          appliedHealPct = outcome.appliedHealPct;
+          appliedNetHpDeltaPct = outcome.appliedNetHpDeltaPct;
+          appliedBonusXp = outcome.appliedBonusXp;
+          bossDefeated = outcome.bossDefeated;
+          leveledUp = outcome.leveledUp;
+          if (outcome.bossDefeatedEvent) {
+            bossDefeatedEvent = outcome.bossDefeatedEvent;
+          }
+        } else {
+          bossHpAfter = 0;
+        }
+
+        const battleResult: SessionBattleResultSummary = {
+          mode: plainSnapshot.mode,
+          bossName: plainSnapshot.bossName,
+          shadowReferenceVolumeKg: shadowEval.shadowReferenceVolumeKg,
+          currentValidVolumeKg: shadowEval.currentValidVolumeKg,
+          shadowDeltaKg: shadowEval.deltaKg,
+          surpassedShadow: shadowEval.surpassedShadow,
+          hitsLanded: strikeEval.hitsLanded,
+          missedStrikesCount: strikeEval.missedStrikesCount,
+          totalStrikes: strikeEval.totalStrikes,
+          appliedDamagePct,
+          appliedHealPct,
+          appliedNetHpDeltaPct,
+          healBlockedByReadinessShield: strikeEval.healBlockedByReadinessShield,
+          healBlockedByFullHp: strikeEval.healBlockedByFullHp,
+          flankFloorClamped: strikeEval.flankFloorClamped,
+          appliedBonusXp,
+          bossHpBefore,
+          bossHpAfter,
+          bossDefeated,
+          leveledUp,
+        };
+
+        savedSession.battleSnapshot = {
+          ...plainSnapshot,
+          appliedAt: appliedAtIso,
+          appliedDamagePct,
+          appliedHealPct,
+          appliedNetHpDeltaPct,
+          appliedBonusXp,
+          shadowDeltaKg: shadowEval.deltaKg,
+          battleResult,
+        };
+        savedSession.battleResult = battleResult;
+        savedSession.markModified('battleSnapshot');
+        savedSession.markModified('battleResult');
+        await savedSession.save();
+      } else {
+        // Sem strikes gerados (idle / unavailable): nunca aplica cura; apenas registra delta da Sombra
+        const battleResult: SessionBattleResultSummary = {
+          mode: plainSnapshot.mode,
+          bossName: plainSnapshot.bossName,
+          shadowReferenceVolumeKg: shadowEval.shadowReferenceVolumeKg,
+          currentValidVolumeKg: shadowEval.currentValidVolumeKg,
+          shadowDeltaKg: shadowEval.deltaKg,
+          surpassedShadow: shadowEval.surpassedShadow,
+          hitsLanded: 0,
+          missedStrikesCount: 0,
+          totalStrikes: 0,
+          appliedDamagePct: 0,
+          appliedHealPct: 0,
+          appliedNetHpDeltaPct: 0,
+          healBlockedByReadinessShield: plainSnapshot.readinessShieldActive,
+          healBlockedByFullHp: plainSnapshot.initialHpPct >= 100,
+          flankFloorClamped: false,
+          appliedBonusXp: 0,
+          bossHpBefore: plainSnapshot.initialHpPct,
+          bossHpAfter: mainConditionDefeat ? 0 : plainSnapshot.initialHpPct,
+          bossDefeated: Boolean(mainConditionDefeat),
+          leveledUp: Boolean(mainConditionDefeat?.promoted),
+        };
+
+        savedSession.battleSnapshot = {
+          ...plainSnapshot,
+          appliedAt: appliedAtIso,
+          appliedDamagePct: 0,
+          appliedHealPct: 0,
+          appliedNetHpDeltaPct: 0,
+          appliedBonusXp: 0,
+          shadowDeltaKg: shadowEval.deltaKg,
+          battleResult,
+        };
+        savedSession.battleResult = battleResult;
+        savedSession.markModified('battleSnapshot');
+        savedSession.markModified('battleResult');
+        await savedSession.save();
+      }
+    }
+
+    if (bossDefeatedEvent) {
+      (savedSession as any)._bossDefeatedEvent = bossDefeatedEvent;
+    }
+
     await this.invalidateUserCache(userId);
 
     return savedSession;
@@ -1131,8 +1634,16 @@ export class StrengthSessionService {
 
   private async invalidateUserCache(userId: string): Promise<void> {
     try {
-      // Invalidação determinística O(1) de ranking, progress e goals sem varrer KEYS no Redis
       await invalidateUserDomainCaches(userId);
+      const extraKeys = await Promise.all([
+        cache.keys(`user:${userId}:strength*`).catch(() => []),
+        cache.keys(`user:${userId}:fatigue*`).catch(() => []),
+        cache.keys(`user:${userId}:insights*`).catch(() => []),
+      ]);
+      const flatKeys = extraKeys.flat();
+      if (flatKeys.length > 0) {
+        await cache.delMany(flatKeys);
+      }
     } catch (err) {
       logger.warn('[StrengthSessionService] Erro ao invalidar cache do usuário:', (err as Error)?.message);
     }

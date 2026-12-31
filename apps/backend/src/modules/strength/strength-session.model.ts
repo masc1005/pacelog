@@ -7,6 +7,10 @@ import {
   EXERCISE_ENTRY_ROLES,
   STIMULUS_GOALS,
   STRENGTH_RPE_SOURCES,
+  PROGRESSION_ACTIONS,
+  BOSS_STRIKE_MODES,
+  BOSS_STRIKE_CONDITION_TYPES,
+  BOSS_STRIKES_STATUSES,
   type StrengthSessionStatus,
   type SetStatus,
   type StrengthSetType,
@@ -14,6 +18,10 @@ import {
   type ExerciseEntryRole,
   type StimulusGoal,
   type StrengthRpeSource,
+  type ExerciseProgressionGuide,
+  type BossStrike,
+  type SessionBattleSnapshot,
+  type SessionBattleResultSummary,
 } from '@pacelog/shared';
 
 export interface IStrengthSetDocument {
@@ -86,6 +94,107 @@ const strengthExerciseEntrySchema = new Schema<IStrengthExerciseEntryDocument>(
   { _id: false }
 );
 
+const exerciseProgressionGuideSubSchema = new Schema<ExerciseProgressionGuide>(
+  {
+    exerciseId: { type: String, required: true },
+    exerciseKey: { type: String },
+    action: { type: String, enum: PROGRESSION_ACTIONS, required: true },
+    lastSummary: { type: String, required: true, maxlength: 180 },
+    targetSummary: { type: String, required: true, maxlength: 220 },
+    lastBestWeightKg: { type: Number, default: null },
+    lastAvgReps: { type: Number, default: null },
+    lastAvgRpe: { type: Number, default: null },
+    lastValidVolumeKg: { type: Number, required: true, default: 0 },
+    suggestedWeightKg: { type: Number, default: null },
+    suggestedRepsMin: { type: Number, default: null },
+    suggestedRepsMax: { type: Number, default: null },
+    blockedByInjury: { type: Boolean, required: true, default: false },
+    injuryReason: { type: String, default: null },
+    safeMaxWeightKg: { type: Number, default: null },
+    safeMaxReps: { type: Number, default: null },
+    safeTargetVolumeKg: { type: Number, default: null },
+  },
+  { _id: false }
+);
+
+const bossStrikeSubSchema = new Schema<BossStrike>(
+  {
+    id: { type: String, required: true },
+    exerciseEntryId: { type: String, required: true },
+    exerciseId: { type: String },
+    exerciseKey: { type: String },
+    exerciseName: { type: String, required: true, maxlength: 200 },
+    conditionType: { type: String, enum: BOSS_STRIKE_CONDITION_TYPES, required: true },
+    title: { type: String, required: true, maxlength: 90 },
+    taunt: { type: String, required: true, maxlength: 140 },
+    targetWeightKg: { type: Number, default: null },
+    targetReps: { type: Number, default: null },
+    maxRpe: { type: Number, default: null },
+    targetVolumeKg: { type: Number, default: null },
+    damagePct: { type: Number, required: true, min: 0, max: 25 },
+    bonusXp: { type: Number, required: true, min: 0, max: 40 },
+  },
+  { _id: false }
+);
+
+const sessionBattleResultSubSchema = new Schema<SessionBattleResultSummary>(
+  {
+    mode: { type: String, enum: BOSS_STRIKE_MODES, required: true },
+    bossName: { type: String, required: true },
+    shadowReferenceVolumeKg: { type: Number, required: true, default: 0 },
+    currentValidVolumeKg: { type: Number, required: true, default: 0 },
+    shadowDeltaKg: { type: Number, required: true, default: 0 },
+    surpassedShadow: { type: Boolean, required: true, default: false },
+    hitsLanded: { type: Number, required: true, default: 0 },
+    missedStrikesCount: { type: Number, required: true, default: 0 },
+    totalStrikes: { type: Number, required: true, default: 0 },
+    appliedDamagePct: { type: Number, required: true, default: 0 },
+    appliedHealPct: { type: Number, required: true, default: 0 },
+    appliedNetHpDeltaPct: { type: Number, required: true, default: 0 },
+    healBlockedByReadinessShield: { type: Boolean, required: true, default: false },
+    healBlockedByFullHp: { type: Boolean, required: true, default: false },
+    flankFloorClamped: { type: Boolean, required: true, default: false },
+    appliedBonusXp: { type: Number, required: true, default: 0 },
+    bossHpBefore: { type: Number, required: true, default: 0 },
+    bossHpAfter: { type: Number, required: true, default: 0 },
+    bossDefeated: { type: Boolean, required: true, default: false },
+    leveledUp: { type: Boolean, required: true, default: false },
+  },
+  { _id: false }
+);
+
+const sessionBattleSnapshotSubSchema = new Schema<SessionBattleSnapshot>(
+  {
+    mode: { type: String, enum: BOSS_STRIKE_MODES, required: true },
+    bossGateId: { type: String, default: null },
+    bossName: { type: String, required: true, maxlength: 120 },
+    bossSubtitle: { type: String, required: true, maxlength: 160, default: '' },
+    bossSportSlug: { type: String, default: null },
+    bossUniverse: { type: String, default: null },
+    bossEra: { type: Number, default: null },
+    initialHpPct: { type: Number, required: true, min: 0, max: 100 },
+    maxSessionDamageCapPct: { type: Number, required: true, min: 0, max: 25 },
+    minFloorHpPct: { type: Number, required: true, min: 0, max: 100 },
+    healPerMissedStrikePct: { type: Number, required: true, min: 0, max: 10, default: 0 },
+    maxSessionHealCapPct: { type: Number, required: true, min: 0, max: 25, default: 0 },
+    readinessShieldActive: { type: Boolean, required: true, default: false },
+    maxSessionBonusXp: { type: Number, required: true, min: 0, max: 40, default: 0 },
+    shadowReferenceVolumeKg: { type: Number, required: true, min: 0, default: 0 },
+    shadowSourceLabel: { type: String, default: null },
+    strikesStatus: { type: String, enum: BOSS_STRIKES_STATUSES, required: true, default: 'idle' },
+    generatedAt: { type: String, default: null },
+    strikes: { type: [bossStrikeSubSchema], default: [] },
+    appliedAt: { type: String, default: null },
+    appliedDamagePct: { type: Number },
+    appliedHealPct: { type: Number },
+    appliedNetHpDeltaPct: { type: Number },
+    appliedBonusXp: { type: Number },
+    shadowDeltaKg: { type: Number },
+    battleResult: { type: sessionBattleResultSubSchema, default: null },
+  },
+  { _id: false }
+);
+
 export interface IActiveStrengthSessionDocument extends Document {
   userId: string;
   sportKey: 'strength';
@@ -97,6 +206,9 @@ export interface IActiveStrengthSessionDocument extends Document {
   lastActivityAt: Date;
 
   exercises: IStrengthExerciseEntryDocument[];
+  progressionGuides?: ExerciseProgressionGuide[];
+  battleSnapshot?: SessionBattleSnapshot | null;
+  battleResult?: SessionBattleResultSummary | null;
   notes?: string;
   templateId?: string;
   routinePlanId?: string;
@@ -143,6 +255,9 @@ const activeStrengthSessionSchema = new Schema<IActiveStrengthSessionDocument>(
     lastActivityAt: { type: Date, default: Date.now },
 
     exercises: { type: [strengthExerciseEntrySchema], default: [] },
+    progressionGuides: { type: [exerciseProgressionGuideSubSchema], default: undefined },
+    battleSnapshot: { type: sessionBattleSnapshotSubSchema, default: null },
+    battleResult: { type: sessionBattleResultSubSchema, default: null },
     notes: { type: String, maxlength: 1000 },
     templateId: { type: String, index: true },
     routinePlanId: { type: String, index: true },

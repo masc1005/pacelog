@@ -10,6 +10,7 @@ type SessionState = {
 };
 
 const RECOVERY_KEY = 'pacelog_strength_session_id';
+const ACTIVE_SESSION_CACHE_KEY = 'pacelog_strength_active_session_snapshot';
 
 export function normalizeActiveSession(
   candidate: ActiveStrengthSession | { status?: string } | null | undefined
@@ -76,11 +77,32 @@ function persistRecoveryId(session: ActiveStrengthSession | null) {
   try {
     if (session) {
       localStorage.setItem(RECOVERY_KEY, session.id);
+      localStorage.setItem(
+        ACTIVE_SESSION_CACHE_KEY,
+        JSON.stringify({
+          userId: session.userId,
+          session,
+        })
+      );
     } else {
       localStorage.removeItem(RECOVERY_KEY);
+      localStorage.removeItem(ACTIVE_SESSION_CACHE_KEY);
     }
   } catch {
     // ignore storage errors
+  }
+}
+
+function loadCachedActiveSession(userId: string | null): ActiveStrengthSession | null {
+  if (!userId) return null;
+  try {
+    const raw = localStorage.getItem(ACTIVE_SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { userId?: string; session?: ActiveStrengthSession };
+    if (parsed?.userId !== userId) return null;
+    return normalizeActiveSession(parsed.session);
+  } catch {
+    return null;
   }
 }
 
@@ -114,6 +136,16 @@ export async function fetchActiveSessionFromServer(): Promise<ActiveStrengthSess
       hasFetchedInitial = true;
       if (activeUserId !== userAtStart || mutationVersion !== versionAtStart) {
         return sharedState.session;
+      }
+      // Fallback offline PWA: preserva sessão ativa + progressionGuides + battleSnapshot do cache local
+      const cachedOffline = sharedState.session ?? loadCachedActiveSession(userAtStart);
+      if (cachedOffline) {
+        updateSharedState({
+          session: cachedOffline,
+          isLoading: false,
+          error: null,
+        });
+        return cachedOffline;
       }
       updateSharedState({
         ...sharedState,
