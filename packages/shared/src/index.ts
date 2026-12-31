@@ -86,6 +86,14 @@ export * from './running/running-splits.schemas.js';
 export * from './running/running-splits.metrics.js';
 import type { RunningSplit } from './running/running-splits.types.js';
 
+// Telemetria GPS & Trajetos (Corrida e Ciclismo)
+export * from './gps/gps.types.js';
+export * from './gps/gps.schemas.js';
+export * from './gps/gps.math.js';
+export * from './gps/gps-splits.builder.js';
+export * from './gps/gpx.parser.js';
+import type { GpsRouteSummary } from './gps/gps.types.js';
+
 export const SPORT_KEYS = [
   'running',
   'football',
@@ -248,6 +256,7 @@ export interface SessionDTO extends BaseEntity {
   sessionalLoad: number; // Foster TRIMP (minutos * RPE)
   status: SessionStatus;
   metrics: Record<string, any>;
+  routeSummary?: GpsRouteSummary | null;
   notes?: string;
 }
 
