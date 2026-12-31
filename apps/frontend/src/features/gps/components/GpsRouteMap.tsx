@@ -23,7 +23,34 @@ export interface GpsRouteMapProps {
   className?: string;
 }
 
-const DARK_TILES_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+export interface GpsTileLayerConfig {
+  url: string;
+  subdomains?: string;
+  attribution: string;
+  useDarkCssFilter: boolean;
+}
+
+/**
+ * Resolve o provedor de tiles do mapa:
+ * - Com VITE_CARTO_API_KEY: usa CARTO Dark Matter autenticado com ?key=...
+ * - Sem chave configurada: usa OpenStreetMap gratuito com filtro escuro apenas na camada de tiles.
+ */
+export function resolveGpsTileLayerConfig(cartoApiKey?: string | null): GpsTileLayerConfig {
+  const key = (cartoApiKey ?? '').trim();
+  if (key) {
+    return {
+      url: `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(key)}`,
+      subdomains: 'abcd',
+      attribution: '© OpenStreetMap, © CARTO',
+      useDarkCssFilter: false,
+    };
+  }
+  return {
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '© OpenStreetMap',
+    useDarkCssFilter: true,
+  };
+}
 
 export const GpsRouteMap: React.FC<GpsRouteMapProps> = ({
   encodedPolyline,
@@ -42,6 +69,11 @@ export const GpsRouteMap: React.FC<GpsRouteMapProps> = ({
   const mapInstanceRef = useRef<any>(null);
   const layerGroupRef = useRef<any>(null);
   const leafletRef = useRef<any>(null);
+
+  const tileConfig = useMemo(
+    () => resolveGpsTileLayerConfig(import.meta.env.VITE_CARTO_API_KEY),
+    []
+  );
 
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
@@ -106,8 +138,11 @@ export const GpsRouteMap: React.FC<GpsRouteMapProps> = ({
             scrollWheelZoom: false,
           });
 
-          const tileLayer = L.tileLayer(DARK_TILES_URL, {
-            subdomains: 'abcd',
+          L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(map);
+
+          const tileLayer = L.tileLayer(tileConfig.url, {
+            ...(tileConfig.subdomains ? { subdomains: tileConfig.subdomains } : {}),
+            attribution: tileConfig.attribution,
             maxZoom: 19,
           });
           let tileErrors = 0;
@@ -240,6 +275,7 @@ export const GpsRouteMap: React.FC<GpsRouteMapProps> = ({
     livePosition,
     showKmPins,
     sportSlug,
+    tileConfig,
     tileFailed,
   ]);
 
@@ -272,7 +308,7 @@ export const GpsRouteMap: React.FC<GpsRouteMapProps> = ({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl bg-[#070B11] border border-white/[0.06] ${className}`}
+      className={`pacelog-gps-map ${tileConfig.useDarkCssFilter ? 'pacelog-osm-dark-tiles ' : ''}relative overflow-hidden rounded-xl bg-[#070B11] border border-white/[0.06] ${className}`}
       style={{ height }}
       data-testid="gps-route-map"
     >

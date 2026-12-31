@@ -6,6 +6,7 @@ import { LiveGpsTrackerPage } from '../pages/LiveGpsTrackerPage';
 import { GpsOledOverlay } from '../components/GpsOledOverlay';
 import { ImportGpxSheet } from '../components/ImportGpxSheet';
 import { GpsRouteSvgPreview } from '../components/GpsRouteSvgPreview';
+import { resolveGpsTileLayerConfig } from '../components/GpsRouteMap';
 
 vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1', name: 'Leoni' } }),
@@ -128,5 +129,16 @@ describe('GPS Feature — SSR (react-dom/server) & UX Writing', () => {
     expect(svgHtml).toContain('<svg');
     expect(svgHtml).toContain('<path');
     expect(svgHtml).toContain('Modo offline');
+  });
+
+  it('resolveGpsTileLayerConfig usa CARTO autenticado quando há VITE_CARTO_API_KEY e OpenStreetMap escuro sem chave', () => {
+    const withKey = resolveGpsTileLayerConfig('my-carto-key-123');
+    expect(withKey.url).toContain('basemaps.cartocdn.com/dark_all');
+    expect(withKey.url).toContain('?key=my-carto-key-123');
+    expect(withKey.useDarkCssFilter).toBe(false);
+
+    const withoutKey = resolveGpsTileLayerConfig('');
+    expect(withoutKey.url).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    expect(withoutKey.useDarkCssFilter).toBe(true);
   });
 });
