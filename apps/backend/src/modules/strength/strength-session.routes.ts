@@ -30,6 +30,7 @@ import {
   pauseSessionController,
   resumeSessionController,
   finishSessionController,
+  generateBossStrikesController,
   cancelSessionController,
   addExerciseController,
   patchExerciseController,
@@ -92,6 +93,12 @@ const aiBuilderLimiter = createUserRateLimit({
 const strengthInsightLimiter = createUserRateLimit({
   scope: 'ai:strength-insight',
   maxRequests: 20,
+  windowSeconds: 60 * 60,
+});
+
+const bossStrikesLimiter = createUserRateLimit({
+  scope: 'ai:boss-strikes',
+  maxRequests: 30,
   windowSeconds: 60 * 60,
 });
 
@@ -185,11 +192,23 @@ strengthRoutes.post(
   applyWorkoutTemplateController
 );
 
+// Desafios Táticos de Série (Boss Strikes gerados pela IA em 1 chamada)
+strengthRoutes.post(
+  '/sessions/:sessionId/boss-strikes/generate',
+  bossStrikesLimiter,
+  generateBossStrikesController
+);
+
 // Ciclo de vida da sessão
 strengthRoutes.post('/sessions/:id/pause', pauseSessionController);
 strengthRoutes.post('/sessions/:id/resume', resumeSessionController);
 strengthRoutes.post(
   '/sessions/:id/finish',
+  validate(finishSessionInputSchema),
+  finishSessionController
+);
+strengthRoutes.post(
+  '/sessions/:id/complete',
   validate(finishSessionInputSchema),
   finishSessionController
 );

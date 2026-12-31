@@ -500,16 +500,42 @@ export async function finishSessionController(
       p(req.params.id),
       req.body as FinishSessionInput
     );
-    const bossDefeatedEvent = await rankingService
-      .evaluateBossAfterWorkout(userId)
-      .catch(() => null);
+    const strikeDefeatedEvent = (session as any)._bossDefeatedEvent ?? null;
+    const bossDefeatedEvent =
+      strikeDefeatedEvent ??
+      (await rankingService.evaluateBossAfterWorkout(userId).catch(() => null));
+    const jsonSession = session.toJSON();
     res.status(200).json({
       success: true,
       data: {
-        ...session.toJSON(),
+        ...jsonSession,
+        ...(jsonSession.battleResult ? { battleResult: jsonSession.battleResult } : {}),
         ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
       },
+      ...(jsonSession.battleResult ? { battleResult: jsonSession.battleResult } : {}),
       ...(bossDefeatedEvent ? { bossDefeatedEvent } : {}),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function generateBossStrikesController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const sessionId = p(req.params.sessionId ?? req.params.id);
+    const { generateBossStrikesForSession } = await import('./boss-strikes.generator.js');
+    const snapshot = await generateBossStrikesForSession(userId, sessionId, {
+      ensureBattleSnapshot: (uid, sid) =>
+        strengthSessionService.ensureSessionBattleSnapshot(uid, sid),
+    });
+    res.status(200).json({
+      success: true,
+      data: snapshot,
     });
   } catch (error) {
     next(error);
