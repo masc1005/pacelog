@@ -2,13 +2,19 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { getRankingTierByLevel, type DefeatedBossSummaryDTO } from '@pacelog/shared';
+import {
+  encodePolyline,
+  getRankingTierByLevel,
+  type DefeatedBossSummaryDTO,
+  type SessionDTO,
+} from '@pacelog/shared';
 import { ShareCardButton } from '../components/ShareCardButton';
 import { ShareCardSheetBody, ShareCardSheetFooter } from '../components/ShareCardSheet';
 import { DEFAULT_SHARE_CARD_OPTIONS } from '../types/shareCard.types';
 import {
   buildAthleteSignature,
   buildLevelUpShareCardData,
+  buildWorkoutShareCardData,
 } from '../utils/shareCardMappers';
 import { LevelUpModal, type LevelUpEventDTO } from '../../ranking/components/LevelUpModal';
 import { DefeatedBossDetailSheet } from '../../ranking/components/DefeatedBossDetailSheet';
@@ -77,13 +83,103 @@ describe('ShareCardSheet & ShareCardButton — SSR (react-dom/server)', () => {
 
     expect(html).toContain('Stories 9:16');
     expect(html).toContain('Feed 4:5');
-    expect(html).toContain('Telemetry Dark');
-    expect(html).toContain('Sticker PNG');
+    expect(html).toContain('Fundo Escuro');
+    expect(html).toContain('Transparente');
     expect(html).toContain('Assinatura');
     expect(html).toContain('Carga / XP');
     expect(html).toContain('Grade +');
-    expect(html).toContain('Baixar PNG');
-    expect(html).toContain('Compartilhar');
+    expect(html).toContain('Salvar');
+    expect(html).toContain('Compartilhar Imagem');
+  });
+
+  it('exibe Com Mapa | Sem Mapa e switch 200 m apenas para sessão com GPS e quando Com Mapa está ativo', () => {
+    const poly = encodePolyline([
+      { lat: -23.55, lng: -46.63 },
+      { lat: -23.552, lng: -46.632 },
+    ]);
+    const gpsSession: SessionDTO = {
+      id: 'sess-gps-1',
+      userId: 'u1',
+      sportKey: 'running',
+      startedAt: '2026-12-30T10:00:00.000Z',
+      durationSeconds: 1800,
+      rpe: 7,
+      sessionalLoad: 210,
+      status: 'completed',
+      metrics: { distanceMeters: 6000, durationSeconds: 1800, paceSecondsPerKm: 300 },
+      routeSummary: {
+        source: 'pwa_live',
+        encodedPolyline: poly,
+        bounds: { minLat: -23.552, maxLat: -23.55, minLng: -46.632, maxLng: -46.63 },
+        totalDistanceMeters: 6000,
+        movingDurationSeconds: 1800,
+        elapsedDurationSeconds: 1830,
+        elevationGainMeters: 48,
+        elevationLossMeters: 44,
+        pointsCount: 20,
+        hasBackgroundGaps: false,
+      },
+      createdAt: '2026-12-30T10:30:00.000Z',
+      updatedAt: '2026-12-30T10:30:00.000Z',
+    };
+
+    const gpsPayload = buildWorkoutShareCardData(gpsSession, {
+      athlete: buildAthleteSignature({ name: 'Leoni' }),
+    });
+    expect(gpsPayload.gpsRoute?.encodedPolyline).toBe(poly);
+
+    const canvasRef: React.RefObject<HTMLCanvasElement | null> = { current: null };
+
+    // Com Mapa ativo -> mostra Layout do Card + Com Mapa | Sem Mapa + switch 200 m
+    const withMapHtml = renderToStaticMarkup(
+      <ShareCardSheetBody
+        payload={gpsPayload}
+        options={{ ...DEFAULT_SHARE_CARD_OPTIONS, includeMap: true }}
+        onChangeOptions={() => {}}
+        canvasRef={canvasRef}
+      />
+    );
+    expect(withMapHtml).toContain('Layout do Card');
+    expect(withMapHtml).toContain('Com Mapa');
+    expect(withMapHtml).toContain('Sem Mapa');
+    expect(withMapHtml).toContain('Ocultar início e fim (200 m)');
+
+    // Sem Mapa ativo -> mantém toggle Layout do Card, mas oculta switch 200 m
+    const withoutMapHtml = renderToStaticMarkup(
+      <ShareCardSheetBody
+        payload={gpsPayload}
+        options={{ ...DEFAULT_SHARE_CARD_OPTIONS, includeMap: false }}
+        onChangeOptions={() => {}}
+        canvasRef={canvasRef}
+      />
+    );
+    expect(withoutMapHtml).toContain('Com Mapa');
+    expect(withoutMapHtml).toContain('Sem Mapa');
+    expect(withoutMapHtml).not.toContain('Ocultar início e fim (200 m)');
+
+    // Sessão manual (sem routeSummary) -> oculta totalmente toggle de mapa e switch 200 m
+    const manualSession: SessionDTO = {
+      ...gpsSession,
+      id: 'sess-manual-1',
+      routeSummary: undefined,
+    };
+    const manualPayload = buildWorkoutShareCardData(manualSession, {
+      athlete: buildAthleteSignature({ name: 'Leoni' }),
+    });
+    expect(manualPayload.gpsRoute).toBeNull();
+
+    const manualHtml = renderToStaticMarkup(
+      <ShareCardSheetBody
+        payload={manualPayload}
+        options={{ ...DEFAULT_SHARE_CARD_OPTIONS, includeMap: false }}
+        onChangeOptions={() => {}}
+        canvasRef={canvasRef}
+      />
+    );
+    expect(manualHtml).not.toContain('Com Mapa');
+    expect(manualHtml).not.toContain('Ocultar início e fim (200 m)');
+    expect(manualHtml).toContain('Fundo Escuro');
+    expect(manualHtml).toContain('Transparente');
   });
 
   it('renderiza botões de compartilhamento dentro de LevelUpModal e DefeatedBossDetailSheet', () => {
