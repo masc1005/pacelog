@@ -751,3 +751,59 @@ input[type='time'] {
 .pacelog-gps-map .leaflet-control-attribution a {
   color: rgba(148, 163, 184, 0.85) !important;
 }
+
+/* ==========================================
+   UI Craft Polish (Precision Telemetry v2)
+   ========================================== */
+
+/* 1. Evita pulo horizontal no desktop ao abrir modais ou alternar páginas curtas/longas */
+@media (min-width: 768px) {
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
+/* 2. Contorno nítido apenas na navegação por teclado (Tab), sem poluir cliques de mouse/toque */
+:where(a, button, [role='button'], [tabindex]:not([tabindex='-1']), summary):focus-visible {
+  outline: 2px solid rgba(200, 255, 71, 0.85);
+  outline-offset: 2px;
+}
+
+/* 3. Zero cortado + alinhamento tabular em métricas, códigos e rótulos monoespaçados */
+.font-mono,
+code,
+kbd,
+pre {
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: 'zero' 1;
+}
+
+/* 4. Aspas ópticas fora da margem em citações, crônicas e provocações */
+blockquote,
+q,
+.quote-hanging {
+  hanging-punctuation: first last;
+}
+
+/* 5. Destaque inline com respiro lateral além da palavra e sublinhado afastado */
+mark {
+  background-color: rgba(200, 255, 71, 0.16);
+  color: #f1f5f9;
+  padding: 0.06em 0.34em;
+  border-radius: 0.25rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+a.underline,
+.underline {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+/* 6. Sombra tintada no tom do fundo (#070B11 / azul-obsidiana) em vez de preto puro */
+.shadow-surface-lg {
+  box-shadow:
+    0 24px 60px -12px rgba(2, 6, 14, 0.85),
+    0 8px 24px -8px rgba(7, 11, 17, 0.72);
+}

@@ -58,7 +58,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
       return (
         <div className="flex-1 min-h-dvh bg-[#070B11] flex flex-col items-center justify-center p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] text-white font-sans text-center">
-          <div className="bg-[#151E2C] border border-white/[0.08] rounded-2xl p-6 max-w-md w-full flex flex-col items-center gap-4 shadow-2xl">
+          <div className="bg-[#151E2C] border border-white/[0.08] rounded-2xl p-6 max-w-md w-full flex flex-col items-center gap-4 shadow-surface-lg">
             <div
               className={`w-12 h-12 rounded-full flex items-center justify-center border ${
                 isUpdateMismatch
