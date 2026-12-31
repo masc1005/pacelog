@@ -1,4 +1,5 @@
 import { SessionModel } from './session.model.js';
+import { SessionRouteModel, type ISessionRouteDocument } from './session-route.model.js';
 import {
   enrichSportMetrics,
 } from './sport.rules.js';
@@ -13,13 +14,23 @@ import type {
 import { scopedFilter } from '../../utils/scopedQuery.js';
 import { HttpError } from '../../utils/httpError.js';
 import { logger } from '../../utils/logger.js';
+import { cache } from '../../config/cache.js';
 import { notificationService } from '../notifications/notification.service.js';
 import { progressService } from '../progress/progress.service.js';
 import { gearService } from '../gear/gear.service.js';
 import { calculateActiveStreak } from '../progress/streak.service.js';
 import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
-import { getGearImpact, RunningSplitsArraySchema } from '@pacelog/shared';
-import type { SessionSummaryDTO, SportKey, SportSummaryStats } from '@pacelog/shared';
+import {
+  compactStreamPoints,
+  getGearImpact,
+  MAX_GPS_STREAM_POINTS,
+  RunningSplitsArraySchema,
+  type GpsRouteData,
+  type GpsRouteSummary,
+  type SessionSummaryDTO,
+  type SportKey,
+  type SportSummaryStats,
+} from '@pacelog/shared';
 import { UserSportModel } from '../settings/userSport.model.js';
 import { UserSettingsModel } from '../settings/settings.model.js';
 import type { ISessionDocument } from './session.model.js';
@@ -74,6 +85,17 @@ export class SessionService {
     // sessionalLoad (legado) e load.srpe (oficial) sempre têm o mesmo valor
     const loadPayload = buildSessionLoad(input.rpe, durationSeconds, 'completed');
 
+    const isGpsEligibleSport = input.sportKey === 'running' || input.sportKey === 'cycling';
+    const rawRouteData =
+      isGpsEligibleSport && 'routeData' in input
+        ? (input.routeData as GpsRouteData | undefined)
+        : undefined;
+    const rawRouteSummary =
+      isGpsEligibleSport && 'routeSummary' in input
+        ? (input.routeSummary as GpsRouteSummary | undefined)
+        : undefined;
+    const effectiveRouteSummary = rawRouteData?.summary ?? rawRouteSummary;
+
     const sessionPayload: Record<string, any> = {
       userId,
       sportKey: input.sportKey,
@@ -87,6 +109,10 @@ export class SessionService {
       metrics: enrichedMetrics,
       notes: input.notes,
     };
+
+    if (effectiveRouteSummary) {
+      sessionPayload.routeSummary = effectiveRouteSummary;
+    }
 
     if (input.clientUuid) {
       sessionPayload.clientUuid = input.clientUuid;
@@ -132,6 +158,10 @@ export class SessionService {
         throw new HttpError(500, 'SESSION_UPSERT_FAILED');
       }
 
+      if (rawRouteData) {
+        await this.upsertSessionRoute(userId, session._id.toString(), rawRouteData);
+      }
+
       await this.applyGearUsage(
         userId,
         preImage ? getGearImpact(preImage.sportKey as SportKey, preImage.metrics as any) : null,
@@ -151,6 +181,10 @@ export class SessionService {
     // 6. Caso contrário, criar nova sessão
     const newSession = await SessionModel.create(sessionPayload);
 
+    if (rawRouteData) {
+      await this.upsertSessionRoute(userId, newSession._id.toString(), rawRouteData);
+    }
+
     // 7. Atualizar equipamento vinculado (se houver)
     await this.applyGearUsage(
       userId,
@@ -166,6 +200,31 @@ export class SessionService {
     });
 
     return newSession;
+  }
+
+  private async upsertSessionRoute(
+    userId: string,
+    sessionId: string,
+    routeData: GpsRouteData
+  ): Promise<void> {
+    const compactedStream = compactStreamPoints(routeData.stream ?? [], MAX_GPS_STREAM_POINTS);
+    await SessionRouteModel.findOneAndUpdate(
+      scopedFilter(userId, { sessionId }),
+      {
+        $set: {
+          userId,
+          sessionId,
+          summary: routeData.summary,
+          stream: compactedStream,
+        },
+      },
+      {
+        upsert: true,
+        new: true,
+        setDefaultsOnInsert: true,
+        runValidators: true,
+      }
+    );
   }
 
   /**
@@ -185,8 +244,21 @@ export class SessionService {
   }
 
   private async invalidateUserCache(userId: string): Promise<void> {
-    // Invalidação determinística O(1) de ranking, progress e goals sem varrer KEYS no Redis
-    await invalidateUserDomainCaches(userId);
+    // Invalidação determinística O(1) de ranking, progress e goals + caches de sessão/fadiga/insights
+    try {
+      await invalidateUserDomainCaches(userId);
+      const extraKeys = await Promise.all([
+        cache.keys(`user:${userId}:sessions*`).catch(() => []),
+        cache.keys(`user:${userId}:fatigue*`).catch(() => []),
+        cache.keys(`user:${userId}:insights*`).catch(() => []),
+      ]);
+      const flatKeys = extraKeys.flat();
+      if (flatKeys.length > 0) {
+        await cache.delMany(flatKeys);
+      }
+    } catch (err) {
+      logger.warn('[SessionService] Falha ao invalidar cache do usuário:', (err as Error)?.message);
+    }
   }
 
   private async dispatchAlerts(userId: string) {
@@ -270,6 +342,29 @@ export class SessionService {
   }
 
   /**
+   * Busca o stream detalhado de rota GPS de uma sessão (isolado por userId).
+   */
+  async getSessionRoute(userId: string, sessionId: string): Promise<Record<string, any>> {
+    const route = await SessionRouteModel.findOne(
+      scopedFilter(userId, { sessionId })
+    ).exec();
+
+    if (!route) {
+      throw new HttpError(404, 'SESSION_ROUTE_NOT_FOUND', { sessionId });
+    }
+
+    const plain = route.toObject({ depopulate: true, virtuals: false }) as ISessionRouteDocument & {
+      _id?: unknown;
+      __v?: unknown;
+    };
+    const { _id, __v, ...rest } = plain;
+    return {
+      ...rest,
+      id: route._id.toString(),
+    };
+  }
+
+  /**
    * Atualiza uma sessão existente recalculando sessionalLoad e métricas enriquecidas.
    */
   async updateSession(
@@ -308,6 +403,13 @@ export class SessionService {
     if (input.rpe) existingSession.rpe = input.rpe;
     if (input.notes !== undefined) existingSession.notes = input.notes;
 
+    const isGpsSport =
+      existingSession.sportKey === 'running' || existingSession.sportKey === 'cycling';
+    if (isGpsSport && (input.routeData?.summary || input.routeSummary)) {
+      existingSession.routeSummary = input.routeData?.summary ?? input.routeSummary;
+      existingSession.markModified('routeSummary');
+    }
+
     if (input.metrics || existingSession.sportKey === 'fitdance' || existingSession.sportKey === 'running') {
       existingSession.metrics = enrichSportMetrics(
         existingSession.sportKey,
@@ -328,6 +430,10 @@ export class SessionService {
     (existingSession as any).load = loadPayload.load;
 
     await existingSession.save();
+
+    if (isGpsSport && input.routeData) {
+      await this.upsertSessionRoute(userId, existingSession._id.toString(), input.routeData);
+    }
 
     await this.applyGearUsage(
       userId,
@@ -369,6 +475,14 @@ export class SessionService {
         await ActiveStrengthSessionModel.deleteOne(scopedFilter(userId, { _id: sessionId }));
       } catch (err) {
         logger.error('[SessionService] Failed to delete active strength session:', err);
+      }
+    }
+
+    if (session.routeSummary) {
+      try {
+        await SessionRouteModel.deleteOne(scopedFilter(userId, { sessionId }));
+      } catch (err) {
+        logger.error('[SessionService] Failed to delete session route:', err);
       }
     }
 

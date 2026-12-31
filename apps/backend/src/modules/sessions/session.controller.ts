@@ -88,6 +88,26 @@ export async function getSessionByIdController(
   }
 }
 
+export async function getSessionRouteController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = req.userId!;
+    const id = String(req.params.id);
+
+    const route = await sessionService.getSessionRoute(userId, id);
+
+    res.status(200).json({
+      success: true,
+      data: route,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function updateSessionController(
   req: Request,
   res: Response,

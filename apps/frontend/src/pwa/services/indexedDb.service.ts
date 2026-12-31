@@ -5,11 +5,29 @@
 // Object stores: sync_queue
 // ────────────────────────────────────────────────────────────────────────────
 
+import type { GpsSportSlug, GpsTrackPoint } from '@pacelog/shared';
 import type { SyncQueueItem } from '../pwa.types';
 
 const DB_NAME = 'pacelog_offline';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_SYNC_QUEUE = 'sync_queue';
+const STORE_ACTIVE_GPS = 'activeGpsSession';
+
+export interface ActiveGpsSessionDraft {
+  id: string; // chave fixa por usuário: `gps:${userId}`
+  userId: string;
+  sportSlug: GpsSportSlug;
+  startedAtMs: number;
+  accumulatedPausedMs: number;
+  movingDurationSeconds: number;
+  isPaused: boolean;
+  pausedAtMs: number | null;
+  autoPauseEnabled: boolean;
+  audioSplitsEnabled: boolean;
+  lastAnnouncedKm: number;
+  points: GpsTrackPoint[];
+  updatedAt: string;
+}
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -36,6 +54,11 @@ function openDb(): Promise<IDBDatabase> {
           unique: false,
         });
         store.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+
+      if (!db.objectStoreNames.contains(STORE_ACTIVE_GPS)) {
+        const gpsStore = db.createObjectStore(STORE_ACTIVE_GPS, { keyPath: 'id' });
+        gpsStore.createIndex('userId', 'userId', { unique: false });
       }
     };
 
@@ -185,5 +208,34 @@ export function dbPurgeUser(userId: string): Promise<void> {
         tx.onerror = () => reject(tx.error);
         tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
       })
+  );
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// API pública — activeGpsSession (recuperação offline de gravação GPS)
+// ────────────────────────────────────────────────────────────────────────────
+
+export async function dbSaveActiveGpsSession(draft: ActiveGpsSessionDraft): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  await runTransaction<IDBValidKey>(STORE_ACTIVE_GPS, 'readwrite', (store) =>
+    store.put(draft)
+  );
+}
+
+export async function dbGetActiveGpsSession(
+  userId: string
+): Promise<ActiveGpsSessionDraft | undefined> {
+  if (typeof indexedDB === 'undefined') return undefined;
+  return runTransaction<ActiveGpsSessionDraft | undefined>(
+    STORE_ACTIVE_GPS,
+    'readonly',
+    (store) => store.get(`gps:${userId}`)
+  );
+}
+
+export async function dbClearActiveGpsSession(userId: string): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  await runTransaction<undefined>(STORE_ACTIVE_GPS, 'readwrite', (store) =>
+    store.delete(`gps:${userId}`)
   );
 }

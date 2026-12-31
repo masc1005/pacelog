@@ -3,6 +3,8 @@ import {
   SPORT_KEYS,
   RunningSplitSchema,
   RunningSplitsArraySchema,
+  GpsRouteSummarySchema,
+  GpsRouteDataSchema,
 } from '@pacelog/shared';
 
 // ==========================================
@@ -181,6 +183,7 @@ export const cyclingMetricsSchema = z.object({
   elevationGainMeters: z.number().nonnegative().optional(),
   averageHeartRate: z.number().positive().optional(),
   maxHeartRate: z.number().positive().optional(),
+  splits: RunningSplitsArraySchema.optional(),
   bikeId: z.string().optional(),
   gearId: z.string().nullable().optional(),
   notes: z.string().max(500).optional(),
@@ -281,6 +284,8 @@ export const createRunningSessionSchema = z.object({
   sportKey: z.literal('running'),
   ...baseSessionFields,
   metrics: runningMetricsSchema,
+  routeSummary: GpsRouteSummarySchema.optional(),
+  routeData: GpsRouteDataSchema.optional(),
 });
 
 export const createFootballSessionSchema = z.object({
@@ -317,6 +322,8 @@ export const createCyclingSessionSchema = z.object({
   sportKey: z.literal('cycling'),
   ...baseSessionFields,
   metrics: cyclingMetricsSchema,
+  routeSummary: GpsRouteSummarySchema.optional(),
+  routeData: GpsRouteDataSchema.optional(),
 });
 
 export const createJiuJitsuSessionSchema = z.object({
@@ -356,6 +363,8 @@ export const updateSessionSchema = z.object({
   rpe: z.number().min(1).max(10).optional(),
   notes: z.string().max(1000).optional(),
   metrics: z.record(z.any()).optional(),
+  routeSummary: GpsRouteSummarySchema.optional(),
+  routeData: GpsRouteDataSchema.optional(),
 });
 
 export type UpdateSessionInput = z.infer<typeof updateSessionSchema>;

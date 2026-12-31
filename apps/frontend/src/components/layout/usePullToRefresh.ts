@@ -4,6 +4,7 @@ export const PULL_TO_REFRESH_THRESHOLD_PX = 72;
 export const PULL_TO_REFRESH_MAX_PX = 112;
 
 const DISABLED_ROUTE_PATTERNS = [
+  /^\/gps(?:\/|$)/,
   /^\/strength\/active(?:\/|$)/,
   /^\/strength\/review(?:\/|$)/,
   /^\/strength\/templates(?:\/|$)/,

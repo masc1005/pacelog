@@ -443,7 +443,8 @@ export function drawCardFooter(
   ctx: CanvasRenderingContext2D,
   bounds: CardLayoutBounds,
   athlete: ShareCardAthleteSignature | null | undefined,
-  showAthlete: boolean
+  showAthlete: boolean,
+  elevationGainMeters?: number | null
 ): void {
   const { contentX, contentWidth, footerTopY } = bounds;
 
@@ -462,7 +463,7 @@ export function drawCardFooter(
     const avatarCx = contentX + avatarR;
     const avatarCy = rowY;
 
-    // Avatar circular com aro Velocity
+    // Avatar circular com aro de destaque
     ctx.beginPath();
     ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
     ctx.fillStyle = '#151E2C';
@@ -478,7 +479,7 @@ export function drawCardFooter(
     ctx.fillText(athlete.initials || 'AT', avatarCx, avatarCy + 1);
 
     const infoX = avatarCx + avatarR + 18;
-    const maxNameW = contentWidth - 280;
+    const maxNameW = contentWidth - 320;
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
@@ -499,15 +500,19 @@ export function drawCardFooter(
     ctx.textBaseline = 'middle';
     ctx.font = `600 18px ${FONT_MONO}`;
     ctx.fillStyle = '#64748B';
-    ctx.fillText('PACELOG • PRECISION TELEMETRY', contentX, rowY);
+    ctx.fillText('PACELOG.APP', contentX, rowY);
   }
 
-  // Assinatura discreta à direita
+  // Direita: elevação opcional (se > 0) + PACELOG.APP
+  const hasElevation = typeof elevationGainMeters === 'number' && elevationGainMeters > 0;
+  const rightSignature = hasElevation
+    ? `↗ +${Math.round(elevationGainMeters)} m  •  PACELOG.APP`
+    : 'PACELOG.APP';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   ctx.font = `600 18px ${FONT_MONO}`;
-  ctx.fillStyle = '#64748B';
-  ctx.fillText('pacelog.app', contentX + contentWidth, rowY);
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText(rightSignature, contentX + contentWidth, rowY);
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';

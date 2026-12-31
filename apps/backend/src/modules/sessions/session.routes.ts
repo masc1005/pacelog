@@ -5,6 +5,7 @@ import {
   createSessionController,
   listSessionsController,
   getSessionByIdController,
+  getSessionRouteController,
   updateSessionController,
   deleteSessionController,
   getSessionSummaryController,
@@ -38,6 +39,11 @@ sessionRoutes.get(
   '/summary',
   validateQuery(sessionSummaryQuerySchema),
   getSessionSummaryController
+);
+
+sessionRoutes.get(
+  '/:id/route',
+  getSessionRouteController
 );
 
 sessionRoutes.get(

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Grid, Layers, Share2, User, Zap } from 'lucide-react';
+import { Download, Grid, Layers, Map as MapIcon, Share2, Shield, User, Zap } from 'lucide-react';
 import { clsx } from 'clsx';
 import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
 import { useOptionalToast } from '../../../contexts/ToastContext';
@@ -47,6 +47,10 @@ export const ShareCardSheetBody: React.FC<ShareCardSheetBodyProps> = ({
 }) => {
   const dimensions = SHARE_CARD_DIMENSIONS[options.format];
   const isSticker = options.bgMode === 'sticker';
+  const hasGpsRoute =
+    payload.kind === 'workout' && Boolean(payload.gpsRoute?.encodedPolyline);
+  const mapEnabled = hasGpsRoute && options.includeMap;
+
   const telemetryChipLabel =
     payload.kind === 'boss'
       ? 'Golpe decisivo'
@@ -62,7 +66,7 @@ export const ShareCardSheetBody: React.FC<ShareCardSheetBodyProps> = ({
 
   return (
     <div className="flex flex-col gap-4" data-testid="share-card-sheet-body">
-      {/* Preview Canvas ao vivo */}
+      {/* Preview ao vivo */}
       <div className="w-full flex items-center justify-center overflow-hidden">
         <div
           className={clsx(
@@ -83,6 +87,90 @@ export const ShareCardSheetBody: React.FC<ShareCardSheetBodyProps> = ({
 
       {/* Controles compactos */}
       <div className="flex flex-col gap-2.5">
+        {/* Layout do Card (Com Mapa | Sem Mapa) — somente sessões com GPS */}
+        {hasGpsRoute && (
+          <div className="flex flex-col gap-1.5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
+              Layout do Card
+            </span>
+            <div
+              role="group"
+              aria-label="Layout do Card"
+              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#151E2C] border border-white/[0.06]"
+            >
+              {(
+                [
+                  { key: true, label: 'Com Mapa' },
+                  { key: false, label: 'Sem Mapa' },
+                ] as const
+              ).map((item) => {
+                const active = options.includeMap === item.key;
+                return (
+                  <button
+                    key={String(item.key)}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      onChangeOptions((prev) => ({
+                        ...prev,
+                        includeMap: item.key,
+                      }))
+                    }
+                    className={clsx(
+                      'inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer',
+                      active
+                        ? 'bg-[#1C2738] text-[#F1F5F9] ring-1 ring-[#C8FF47]/50'
+                        : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                    )}
+                  >
+                    <MapIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Switch de privacidade 200 m — somente quando Com Mapa estiver ativo */}
+        {mapEnabled && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={options.hideEndpoints200m}
+            onClick={() =>
+              onChangeOptions((prev) => ({
+                ...prev,
+                hideEndpoints200m: !prev.hideEndpoints200m,
+              }))
+            }
+            className={clsx(
+              'flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl border font-sans text-xs transition-colors cursor-pointer',
+              options.hideEndpoints200m
+                ? 'bg-[#34D399]/10 border-[#34D399]/35 text-[#F1F5F9]'
+                : 'bg-[#0E1520] border-white/[0.06] text-[#CBD5E1]'
+            )}
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <Shield className="h-3.5 w-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
+              <span>🛡 Ocultar início e fim (200 m)</span>
+            </span>
+            <span
+              className={clsx(
+                'w-9 h-5 rounded-full transition-colors relative shrink-0',
+                options.hideEndpoints200m ? 'bg-[#34D399]' : 'bg-[#1E293B]'
+              )}
+            >
+              <span
+                className={clsx(
+                  'absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all',
+                  options.hideEndpoints200m ? 'left-4.5' : 'left-0.5'
+                )}
+              />
+            </span>
+          </button>
+        )}
+
         {/* Linha 1: Stories 9:16 | Feed 4:5 */}
         <div
           role="group"
@@ -115,7 +203,7 @@ export const ShareCardSheetBody: React.FC<ShareCardSheetBodyProps> = ({
           })}
         </div>
 
-        {/* Linha 2: Telemetry Dark | Sticker PNG */}
+        {/* Linha 2: Fundo Escuro | Transparente */}
         <div
           role="group"
           aria-label="Fundo do card"
@@ -123,8 +211,8 @@ export const ShareCardSheetBody: React.FC<ShareCardSheetBodyProps> = ({
         >
           {(
             [
-              { key: 'dark', label: 'Telemetry Dark' },
-              { key: 'sticker', label: 'Sticker PNG' },
+              { key: 'dark', label: 'Fundo Escuro' },
+              { key: 'sticker', label: 'Transparente' },
             ] as const
           ).map((item) => {
             const active = options.bgMode === item.key;
@@ -229,7 +317,7 @@ export const ShareCardSheetFooter: React.FC<ShareCardSheetFooterProps> = ({
       className="flex-1 inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-[#151E2C] hover:bg-[#1C2738] border border-white/[0.08] font-sans text-xs font-semibold text-[#F1F5F9] transition-colors cursor-pointer disabled:opacity-50"
     >
       <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{isExporting === 'download' ? 'Gerando…' : 'Baixar PNG'}</span>
+      <span>{isExporting === 'download' ? 'Salvando…' : 'Salvar'}</span>
     </button>
 
     <button
@@ -239,7 +327,7 @@ export const ShareCardSheetFooter: React.FC<ShareCardSheetFooterProps> = ({
       className="flex-1 inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-[#C8FF47] hover:bg-[#d4ff6b] font-sans text-xs font-bold text-[#070B11] shadow-[0_4px_18px_rgba(200,255,71,0.22)] transition-all active:scale-95 cursor-pointer disabled:opacity-50"
     >
       <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{isExporting === 'share' ? 'Preparando…' : 'Compartilhar'}</span>
+      <span>{isExporting === 'share' ? 'Preparando…' : 'Compartilhar Imagem'}</span>
     </button>
   </div>
 );
@@ -252,19 +340,37 @@ export const ShareCardSheet: React.FC<ShareCardSheetProps> = ({
 }) => {
   const toast = useOptionalToast();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hasGpsRoute =
+    payload?.kind === 'workout' && Boolean(payload.gpsRoute?.encodedPolyline);
+
   const [options, setOptions] = useState<ShareCardOptions>({
     ...DEFAULT_SHARE_CARD_OPTIONS,
     format: initialFormat,
+    includeMap: hasGpsRoute,
   });
   const [isExporting, setIsExporting] = useState<'share' | 'download' | null>(null);
+
+  // Mantém includeMap alinhado quando a sessão muda (GPS -> true por padrão; manual -> false)
+  useEffect(() => {
+    setOptions((prev) => ({
+      ...prev,
+      includeMap: hasGpsRoute,
+      hideEndpoints200m: hasGpsRoute ? prev.hideEndpoints200m : false,
+    }));
+  }, [hasGpsRoute]);
 
   useEffect(() => {
     if (!isOpen || !payload) return;
     let cancelled = false;
 
+    const effectiveOptions: ShareCardOptions = {
+      ...options,
+      includeMap: hasGpsRoute && options.includeMap,
+    };
+
     const draw = () => {
       if (cancelled || !canvasRef.current) return;
-      renderShareCard(canvasRef.current, payload, options);
+      renderShareCard(canvasRef.current, payload, effectiveOptions);
     };
 
     // Desenho imediato + re-desenho garantido após fontes carregarem (timeout 800ms offline)
@@ -274,7 +380,7 @@ export const ShareCardSheet: React.FC<ShareCardSheetProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, payload, options]);
+  }, [hasGpsRoute, isOpen, payload, options]);
 
   const handleClose = useCallback(() => {
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
@@ -287,39 +393,48 @@ export const ShareCardSheet: React.FC<ShareCardSheetProps> = ({
     async (mode: 'share' | 'download') => {
       if (!payload || !canvasRef.current || isExporting) return;
       setIsExporting(mode);
+      const effectiveOptions: ShareCardOptions = {
+        ...options,
+        includeMap: hasGpsRoute && options.includeMap,
+      };
       try {
-        // Garante frame atualizado antes do toBlob
         await waitForFontsReady(800);
-        renderShareCard(canvasRef.current, payload, options);
-        const result = await shareOrDownloadCard(canvasRef.current, payload, options, mode);
+        renderShareCard(canvasRef.current, payload, effectiveOptions);
+        const result = await shareOrDownloadCard(
+          canvasRef.current,
+          payload,
+          effectiveOptions,
+          mode
+        );
         if (result.status === 'shared') {
-          toast?.success('Card compartilhado com sucesso!');
+          toast?.success('Imagem compartilhada com sucesso!');
         } else if (result.status === 'downloaded') {
-          toast?.success('PNG em alta resolução salvo!');
+          toast?.success('Imagem salva em alta resolução!');
         }
       } catch (err: any) {
-        toast?.error(err?.message || 'Não foi possível gerar o card PNG.');
+        toast?.error(err?.message || 'Não foi possível gerar a imagem.');
       } finally {
         setIsExporting(null);
       }
     },
-    [payload, options, isExporting, toast]
+    [hasGpsRoute, payload, options, isExporting, toast]
   );
 
   if (!payload) return null;
 
+  const title = payload.kind === 'workout' ? 'Compartilhar Treino' : 'Compartilhar Conquista';
   const subtitle =
     payload.kind === 'workout'
-      ? `${payload.sportBadgeLabel} • 1080px`
+      ? `${payload.sportBadgeLabel}`
       : payload.kind === 'levelup'
-        ? `Patamar NV ${payload.newLevel} • 1080px`
-        : `${payload.bossName} • 1080px`;
+        ? `Patamar NV ${payload.newLevel}`
+        : `${payload.bossName}`;
 
   return (
     <AppBottomSheet
       isOpen={isOpen}
       onClose={handleClose}
-      title="Compartilhar Card"
+      title={title}
       subtitle={subtitle}
       maxWidthClassName="sm:max-w-md"
       icon={
@@ -337,7 +452,7 @@ export const ShareCardSheet: React.FC<ShareCardSheetProps> = ({
     >
       <ShareCardSheetBody
         payload={payload}
-        options={options}
+        options={{ ...options, includeMap: hasGpsRoute && options.includeMap }}
         onChangeOptions={setOptions}
         canvasRef={canvasRef}
       />
