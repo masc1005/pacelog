@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useActiveStrengthSession } from '../hooks/useActiveStrengthSession';
@@ -16,25 +16,44 @@ import { RestTimer } from '../components/RestTimer';
 import { AIWorkoutBuilderCard } from '../components/AIWorkoutBuilderCard';
 import { SetRpePickerSheet } from '../components/SetRpePickerSheet';
 import { SessionRpeCard } from '../components/SessionRpeCard';
+import { ShadowBossBar } from '../components/ShadowBossBar';
+import {
+  BossStrikeHitBanner,
+  type BossStrikeHitBannerEvent,
+} from '../components/BossStrikeHitBanner';
+import { BattleSummaryCard } from '../components/BattleSummaryCard';
 import { strengthApi } from '../../../services/strength.api';
 import { AppBottomSheet } from '../../../components/ui/AppBottomSheet';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useToast } from '../../../contexts/ToastContext';
 import { toLocalInputDateTime } from '../../../lib/utils';
 import { Clock, Zap } from 'lucide-react';
 import { detectForgottenTimer } from '../utils/strengthOptimistic.utils';
 import {
+  computeShadowDelta,
   computeStrengthSessionRpeMetrics,
+  evaluateBossStrikes,
   formatRpePtBr,
+  isStimulusExercise,
+  type EvaluatedBossStrikeItem,
   type Exercise,
   type ExerciseEntryRole,
+  type ExerciseProgressionGuide,
   type StrengthSet,
   type StrengthSetType,
   type GeneratedStrengthWorkoutDTO,
 } from '@pacelog/shared';
 
+function blurActiveElementSafely() {
+  if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+}
+
 export const ActiveStrengthSessionPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { info: toastInfo } = useToast();
   const { session, isLoading, error, setSession } = useActiveStrengthSession();
   const elapsedSeconds = useSessionTimer(session);
   const restTimerHook = useRestTimer();
@@ -44,6 +63,16 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [isGeneratingStrikes, setIsGeneratingStrikes] = useState(false);
+  const [activeHitBanner, setActiveHitBanner] = useState<BossStrikeHitBannerEvent | null>(null);
+  const [hitShakeKey, setHitShakeKey] = useState(0);
+  const [recentlyCompletedStrikeId, setRecentlyCompletedStrikeId] = useState<string | null>(null);
+
+  const autoTriggeredSessionsRef = useRef<Set<string>>(new Set());
+  const completedStrikeIdsRef = useRef<Set<string> | null>(null);
+  const trackedSessionIdRef = useRef<string | null>(null);
+  const hitBannerTimerRef = useRef<number | null>(null);
+  const cardFlashTimerRef = useRef<number | null>(null);
 
   // Modal de Finalização (RPE Automático + Notas)
   const [showFinishModal, setShowFinishModal] = useState(false);
@@ -112,6 +141,190 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     [session?.exercises, finishDurationMinutes, fallbackSessionRpe]
   );
 
+  // Modo Sombra (delta ao vivo de volume válido) e avaliação ao vivo dos Boss Strikes
+  const shadowDelta = useMemo(
+    () =>
+      computeShadowDelta(
+        session?.exercises ?? [],
+        session?.battleSnapshot?.shadowReferenceVolumeKg ?? 0
+      ),
+    [session?.exercises, session?.battleSnapshot?.shadowReferenceVolumeKg]
+  );
+
+  const liveBattleEvaluation = useMemo(
+    () =>
+      evaluateBossStrikes(session?.exercises ?? [], session?.battleSnapshot, {
+        includeMissedHeal: false,
+      }),
+    [session?.exercises, session?.battleSnapshot]
+  );
+
+  const finishBattleEvaluation = useMemo(
+    () =>
+      evaluateBossStrikes(session?.exercises ?? [], session?.battleSnapshot, {
+        includeMissedHeal: true,
+      }),
+    [session?.exercises, session?.battleSnapshot]
+  );
+
+  const guideByExerciseId = useMemo(() => {
+    const map = new Map<string, ExerciseProgressionGuide>();
+    for (const g of session?.progressionGuides ?? []) {
+      map.set(g.exerciseId, g);
+      if (g.exerciseKey && !map.has(g.exerciseKey)) {
+        map.set(g.exerciseKey, g);
+      }
+    }
+    return map;
+  }, [session?.progressionGuides]);
+
+  const strikeByExerciseId = useMemo(() => {
+    const map = new Map<string, EvaluatedBossStrikeItem>();
+    for (const item of liveBattleEvaluation.strikes) {
+      map.set(item.strike.exerciseEntryId, item);
+      if (item.strike.exerciseId) map.set(item.strike.exerciseId, item);
+      if (item.strike.exerciseKey && !map.has(item.strike.exerciseKey)) {
+        map.set(item.strike.exerciseKey, item);
+      }
+    }
+    return map;
+  }, [liveBattleEvaluation.strikes]);
+
+  const eligibleForStrikesCount = useMemo(() => {
+    if (!session?.exercises?.length) return 0;
+    let count = 0;
+    for (const ex of session.exercises) {
+      if (isStimulusExercise(ex)) continue;
+      const g = guideByExerciseId.get(ex.id) ?? guideByExerciseId.get(ex.exerciseKey);
+      if (
+        g &&
+        g.action !== 'establish_baseline' &&
+        !g.blockedByInjury &&
+        g.lastBestWeightKg != null &&
+        g.lastBestWeightKg > 0
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [session?.exercises, guideByExerciseId]);
+
+  const handleGenerateBossStrikes = useCallback(async () => {
+    if (!session?.id || isGeneratingStrikes) return;
+    setIsGeneratingStrikes(true);
+    try {
+      const updatedSnapshot = await strengthApi.generateBossStrikes(session.id);
+      if (updatedSnapshot) {
+        setSession((prev) =>
+          prev && prev.id === session.id
+            ? { ...prev, battleSnapshot: updatedSnapshot }
+            : prev
+        );
+      }
+    } catch {
+      // Silencioso: Guia Determinístico e Modo Sombra seguem 100% funcionais
+    } finally {
+      setIsGeneratingStrikes(false);
+    }
+  }, [session?.id, isGeneratingStrikes, setSession]);
+
+  // Auto-disparo em background (1 chamada) ao abrir sessão de ficha com strikesStatus === 'idle'
+  useEffect(() => {
+    if (!session?.id || !session.templateId) return;
+    if (session.battleSnapshot?.strikesStatus !== 'idle') return;
+    if (eligibleForStrikesCount < 1) return;
+    if (autoTriggeredSessionsRef.current.has(session.id)) return;
+
+    autoTriggeredSessionsRef.current.add(session.id);
+    void handleGenerateBossStrikes();
+  }, [
+    session?.id,
+    session?.templateId,
+    session?.battleSnapshot?.strikesStatus,
+    eligibleForStrikesCount,
+    handleGenerateBossStrikes,
+  ]);
+
+  // Detecção de transições de Boss Strikes (false -> true = HIT animado; true -> false = reversão discreta)
+  useEffect(() => {
+    const currentSessionId = session?.id ?? null;
+    if (!currentSessionId || !session?.battleSnapshot) {
+      trackedSessionIdRef.current = null;
+      completedStrikeIdsRef.current = null;
+      return;
+    }
+
+    const currentCompleted = new Set(
+      liveBattleEvaluation.strikes
+        .filter((item) => item.completed)
+        .map((item) => item.strike.id)
+    );
+
+    if (
+      trackedSessionIdRef.current !== currentSessionId ||
+      completedStrikeIdsRef.current === null
+    ) {
+      trackedSessionIdRef.current = currentSessionId;
+      completedStrikeIdsRef.current = currentCompleted;
+      return;
+    }
+
+    const prevCompleted = completedStrikeIdsRef.current;
+    const newlyCompleted = liveBattleEvaluation.strikes.filter(
+      (item) => item.completed && !prevCompleted.has(item.strike.id)
+    );
+    const newlyReverted = Array.from(prevCompleted).filter(
+      (id) => !currentCompleted.has(id)
+    );
+
+    completedStrikeIdsRef.current = currentCompleted;
+
+    if (newlyCompleted.length > 0) {
+      const hit = newlyCompleted[0].strike;
+      setHitShakeKey((k) => k + 1);
+      setRecentlyCompletedStrikeId(hit.id);
+      setActiveHitBanner({
+        id: `${hit.id}-${Date.now()}`,
+        mode: session.battleSnapshot.mode,
+        damagePct: hit.damagePct,
+        bonusXp: hit.bonusXp,
+        isKnockout: liveBattleEvaluation.isKnockout,
+        flankFloorClamped: liveBattleEvaluation.flankFloorClamped,
+        projectedHpPct: liveBattleEvaluation.projectedHpPct,
+        title: hit.title,
+      });
+
+      if (hitBannerTimerRef.current !== null) {
+        window.clearTimeout(hitBannerTimerRef.current);
+      }
+      hitBannerTimerRef.current = window.setTimeout(() => {
+        setActiveHitBanner(null);
+        hitBannerTimerRef.current = null;
+      }, 2400);
+
+      if (cardFlashTimerRef.current !== null) {
+        window.clearTimeout(cardFlashTimerRef.current);
+      }
+      cardFlashTimerRef.current = window.setTimeout(() => {
+        setRecentlyCompletedStrikeId(null);
+        cardFlashTimerRef.current = null;
+      }, 850);
+    } else if (newlyReverted.length > 0) {
+      toastInfo('Golpe revertido — HP projetado do Guardião restaurado.');
+    }
+  }, [session?.id, session?.battleSnapshot, liveBattleEvaluation, toastInfo]);
+
+  useEffect(() => {
+    return () => {
+      if (hitBannerTimerRef.current !== null) {
+        window.clearTimeout(hitBannerTimerRef.current);
+      }
+      if (cardFlashTimerRef.current !== null) {
+        window.clearTimeout(cardFlashTimerRef.current);
+      }
+    };
+  }, []);
+
   const activeRpePickerSet = useMemo(() => {
     if (!rpePickerTarget || !session) return null;
     const ex = session.exercises.find((e) => e.id === rpePickerTarget.exerciseId);
@@ -140,6 +353,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   }
 
   async function handleSelectExercise(exercise: Exercise, role: ExerciseEntryRole = 'primary') {
+    blurActiveElementSafely();
     setShowExerciseSearch(false);
     setMutationError(null);
     await mutations.addExercise({
@@ -184,6 +398,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
     setId: string,
     data: { reps?: number; load?: number; rpe?: number }
   ) {
+    blurActiveElementSafely();
     setMutationError(null);
     const targetExercise = session?.exercises.find((e) => e.id === exerciseId);
     const targetSet = targetExercise?.sets.find((s) => s.id === setId);
@@ -200,6 +415,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
   }
 
   function handleFinish() {
+    blurActiveElementSafely();
     if (!session || session.exercises.length === 0) {
       setShowDiscardModal(true);
       return;
@@ -287,7 +503,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
 
   return (
     <div className="flex flex-col bg-[#0E1520] rounded-xl border border-white/[0.06] relative">
-      {/* Header fixo */}
+      {/* Header fixo + Modo Sombra / Boss Bar */}
       <div className="sticky top-0 z-10 bg-[#0E1520] border-b border-white/[0.06] rounded-t-xl">
         <ActiveSessionHeader
           session={session}
@@ -298,7 +514,19 @@ export const ActiveStrengthSessionPage: React.FC = () => {
           onCancel={() => setShowDiscardModal(true)}
           onMinimize={() => navigate('/sessions?tab=strength')}
         />
+        <ShadowBossBar
+          battleSnapshot={session.battleSnapshot}
+          shadowDelta={shadowDelta}
+          evaluation={liveBattleEvaluation}
+          eligibleForFreeSummonCount={eligibleForStrikesCount}
+          isGeneratingStrikes={isGeneratingStrikes}
+          hitShakeKey={hitShakeKey}
+          onGenerateStrikes={handleGenerateBossStrikes}
+        />
       </div>
+
+      {/* Feedback animado de HIT em Boss Strike (sem transform-gpu em fixed) */}
+      <BossStrikeHitBanner event={activeHitBanner} />
 
       {/* Timer de descanso (sobreposto acima da BottomNav quando ativo) */}
       <RestTimer
@@ -354,29 +582,48 @@ export const ActiveStrengthSessionPage: React.FC = () => {
         {exercisesList
           .slice()
           .sort((a, b) => a.order - b.order)
-          .map((exercise) => (
-            <ExerciseEntryCard
-              key={exercise.id}
-              exercise={exercise}
-              onAddSet={handleAddSet}
-              onCompleteSet={handleCompleteSet}
-              onEditSet={(exerciseId, setId, data) =>
-                mutations.editSet(exerciseId, setId, data as Partial<StrengthSet>)
-              }
-              onRemoveSet={(exerciseId, setId) => mutations.removeSet(exerciseId, setId)}
-              onRemoveExercise={mutations.removeExercise}
-              onToggleRole={(exerciseId, nextRole) =>
-                mutations.patchExercise(exerciseId, { role: nextRole })
-              }
-              onOpenRpePicker={(exerciseId, exerciseName, targetSet) =>
-                setRpePickerTarget({
-                  exerciseId,
-                  exerciseName,
-                  setId: targetSet.id,
-                })
-              }
-            />
-          ))}
+          .map((exercise) => {
+            const guide =
+              guideByExerciseId.get(exercise.id) ??
+              guideByExerciseId.get(exercise.exerciseKey) ??
+              null;
+            const evaluatedStrike =
+              strikeByExerciseId.get(exercise.id) ??
+              strikeByExerciseId.get(exercise.exerciseKey) ??
+              null;
+            return (
+              <ExerciseEntryCard
+                key={exercise.id}
+                exercise={exercise}
+                progressionGuide={guide}
+                evaluatedStrike={evaluatedStrike}
+                battleMode={session.battleSnapshot?.mode}
+                justCompletedStrike={
+                  Boolean(
+                    evaluatedStrike &&
+                      recentlyCompletedStrikeId === evaluatedStrike.strike.id
+                  )
+                }
+                onAddSet={handleAddSet}
+                onCompleteSet={handleCompleteSet}
+                onEditSet={(exerciseId, setId, data) =>
+                  mutations.editSet(exerciseId, setId, data as Partial<StrengthSet>)
+                }
+                onRemoveSet={(exerciseId, setId) => mutations.removeSet(exerciseId, setId)}
+                onRemoveExercise={mutations.removeExercise}
+                onToggleRole={(exerciseId, nextRole) =>
+                  mutations.patchExercise(exerciseId, { role: nextRole })
+                }
+                onOpenRpePicker={(exerciseId, exerciseName, targetSet) =>
+                  setRpePickerTarget({
+                    exerciseId,
+                    exerciseName,
+                    setId: targetSet.id,
+                  })
+                }
+              />
+            );
+          })}
 
         {/* Adicionar exercício (Principal / Estímulo) */}
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 mt-2">
@@ -417,14 +664,20 @@ export const ActiveStrengthSessionPage: React.FC = () => {
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
             role="presentation"
             onClick={(e) => {
-              if (e.target === e.currentTarget) setShowExerciseSearch(false);
+              if (e.target === e.currentTarget) {
+                blurActiveElementSafely();
+                setShowExerciseSearch(false);
+              }
             }}
           >
             <ExerciseSearch
               initialRole={searchInitialRole}
               existingExercises={exercisesList}
               onSelect={handleSelectExercise}
-              onClose={() => setShowExerciseSearch(false)}
+              onClose={() => {
+                blurActiveElementSafely();
+                setShowExerciseSearch(false);
+              }}
             />
           </div>,
           document.body
@@ -441,23 +694,32 @@ export const ActiveStrengthSessionPage: React.FC = () => {
             rpe: nextRpe,
           });
         }}
-        onClose={() => setRpePickerTarget(null)}
+        onClose={() => {
+          blurActiveElementSafely();
+          setRpePickerTarget(null);
+        }}
       />
 
       {/* Modal de Finalização do Treino padronizado no AppBottomSheet */}
       <AppBottomSheet
         isOpen={showFinishModal}
         onClose={() => {
-          if (!isFinishing) setShowFinishModal(false);
+          if (!isFinishing) {
+            blurActiveElementSafely();
+            setShowFinishModal(false);
+          }
         }}
         title="Finalizar Treino"
-        subtitle="Revise a duração e o sRPE calculado das séries válidas"
+        subtitle="Revise a duração, o balanço de batalha e o sRPE calculado"
         footer={
           <div className="flex gap-3">
             <button
               type="button"
               className="py-2.5 px-4 border border-white/[0.06] text-[#CBD5E1] hover:bg-[#0E1520] font-mono text-xs uppercase font-bold tracking-widest rounded-lg transition-colors"
-              onClick={() => setShowFinishModal(false)}
+              onClick={() => {
+                blurActiveElementSafely();
+                setShowFinishModal(false);
+              }}
               disabled={isFinishing}
             >
               Voltar
@@ -504,6 +766,16 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               </span>
             </div>
           </div>
+
+          <BattleSummaryCard
+            battleSnapshot={session.battleSnapshot}
+            liveEvaluation={finishBattleEvaluation}
+            liveShadowDelta={shadowDelta}
+            onBackToSets={() => {
+              blurActiveElementSafely();
+              setShowFinishModal(false);
+            }}
+          />
 
           <div className="flex flex-col gap-1.5 p-3 bg-[#0E1520] border border-white/[0.06] rounded-lg min-w-0 overflow-hidden">
             <label
@@ -570,7 +842,10 @@ export const ActiveStrengthSessionPage: React.FC = () => {
             durationMinutes={finishDurationMinutes}
             fallbackRpe={fallbackSessionRpe}
             onChangeFallbackRpe={setFallbackSessionRpe}
-            onBackToSets={() => setShowFinishModal(false)}
+            onBackToSets={() => {
+              blurActiveElementSafely();
+              setShowFinishModal(false);
+            }}
           />
 
           <div className="flex flex-col gap-1.5">
@@ -586,7 +861,7 @@ export const ActiveStrengthSessionPage: React.FC = () => {
               maxLength={1000}
               value={finishNotes}
               onChange={(e) => setFinishNotes(e.target.value)}
-              placeholder="Como sentiu o treino? Dor articular, bom pump, ajuste de carga..."
+              placeholder="Como sentiu o treino? Bom pump, ajuste de carga, técnica..."
               className="w-full bg-[#0E1520] border border-white/[0.06] focus:border-[#C8FF47] text-[#F1F5F9] font-sans text-xs rounded-lg px-3 py-2 outline-none resize-none placeholder:text-[#64748B]"
             />
           </div>

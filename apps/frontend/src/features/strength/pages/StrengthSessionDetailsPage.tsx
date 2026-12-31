@@ -16,6 +16,7 @@ import { useActiveStrengthSession } from '../hooks/useActiveStrengthSession';
 import { formatDuration } from '../hooks/useSessionTimer';
 import { StrengthInsightCard } from '../components/StrengthInsightCard';
 import { EditCompletedExerciseSetsSheet } from '../components/EditCompletedExerciseSetsSheet';
+import { BattleSummaryCard } from '../components/BattleSummaryCard';
 import { SET_TYPE_META, normalizePrimarySetType } from '../components/SetRow';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
@@ -605,6 +606,12 @@ export const StrengthSessionDetailsPage: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* Balanço de Batalha & Modo Sombra */}
+      <BattleSummaryCard
+        battleSnapshot={session.battleSnapshot}
+        battleResult={session.battleResult ?? session.battleSnapshot?.battleResult}
+      />
 
       {/* Insight de IA */}
       <StrengthInsightCard

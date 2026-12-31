@@ -1,10 +1,13 @@
 import { apiClient } from '../lib/api';
+import { invalidateSwrByPrefix } from '../lib/swrCache';
 import { emitBossDefeatedEvent } from '../features/ranking/components/BossDefeatedModal';
 import { invalidateFrontendRankingCache } from '../features/ranking/hooks/useRankingSummary';
 import type {
   ActiveStrengthSession,
   BossDefeatedEventDTO,
   CompletedStrengthSession,
+  SessionBattleResultSummary,
+  SessionBattleSnapshot,
   StartStrengthSessionInput,
   CreateStrengthRoutineInput,
   CreateRoutinePlanInput,
@@ -52,6 +55,12 @@ export const strengthApi = {
     apiClient<ActiveStrengthSession>(`${BASE}/sessions/${sessionId}/apply-template`, {
       method: 'POST',
       body: JSON.stringify(input),
+    }),
+
+  /** Gera desafios táticos de série (Boss Strikes) via IA em 1 chamada idempotente por sessão */
+  generateBossStrikes: (sessionId: string) =>
+    apiClient<SessionBattleSnapshot>(`${BASE}/sessions/${sessionId}/boss-strikes/generate`, {
+      method: 'POST',
     }),
 
   // Rotinas / Fichas de Treino
@@ -196,12 +205,18 @@ export const strengthApi = {
 
   finishSession: async (id: string, input: FinishSessionInput) => {
     const res = await apiClient<
-      CompletedStrengthSession & { bossDefeatedEvent?: BossDefeatedEventDTO }
+      CompletedStrengthSession & {
+        bossDefeatedEvent?: BossDefeatedEventDTO;
+        battleResult?: SessionBattleResultSummary | null;
+      }
     >(`${BASE}/sessions/${id}/finish`, {
       method: 'POST',
       body: JSON.stringify(input),
     });
     invalidateFrontendRankingCache();
+    invalidateSwrByPrefix('strength:');
+    invalidateSwrByPrefix('sessions:');
+    invalidateSwrByPrefix('insights:');
     if (res?.bossDefeatedEvent) {
       emitBossDefeatedEvent(res.bossDefeatedEvent);
     }
