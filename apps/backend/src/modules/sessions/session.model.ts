@@ -5,7 +5,9 @@ import {
   type SportKey,
   type SessionStatus,
   type RunningSplit,
+  type GpsRouteSummary,
 } from '@pacelog/shared';
+import { gpsRouteSummarySubSchema } from './session-route.model.js';
 
 export interface ISessionLoad {
   srpe: number;               // sRPE-TL = rpe × (durationSeconds / 60)
@@ -28,6 +30,7 @@ export interface ISessionDocument extends Document {
   metrics: Record<string, any> & {
     splits?: RunningSplit[];
   };
+  routeSummary?: GpsRouteSummary;
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -95,6 +98,11 @@ const sessionSchema = new Schema<ISessionDocument>(
       type: Schema.Types.Mixed,
       required: true,
       default: {},
+    },
+    routeSummary: {
+      type: gpsRouteSummarySubSchema,
+      required: false,
+      default: undefined,
     },
     notes: {
       type: String,
