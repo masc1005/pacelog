@@ -729,3 +729,25 @@ input[type='time'] {
     animation: none !important;
   }
 }
+
+/* Mapa GPS — filtro escuro aplicado apenas nos tiles OSM quando sem chave CARTO,
+   preservando 100% intactas as cores do traçado e dos marcadores */
+.pacelog-osm-dark-tiles .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(86%) contrast(94%) saturate(60%);
+}
+
+.pacelog-gps-map .leaflet-container {
+  background: #070b11;
+}
+
+.pacelog-gps-map .leaflet-control-attribution {
+  background: rgba(7, 11, 17, 0.72) !important;
+  color: rgba(148, 163, 184, 0.72) !important;
+  font-size: 9px !important;
+  padding: 1px 6px !important;
+  border-top-left-radius: 6px;
+}
+
+.pacelog-gps-map .leaflet-control-attribution a {
+  color: rgba(148, 163, 184, 0.85) !important;
+}
