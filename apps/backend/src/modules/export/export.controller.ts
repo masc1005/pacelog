@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { exportService } from './export.service.js';
 import { importBackupSchema } from '@pacelog/shared';
+import { auditLog } from '../../utils/auditLog.js';
 
 export class ExportController {
   exportSessionsCSV = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -43,6 +44,7 @@ export class ExportController {
     try {
       const userId = req.userId!;
       const backup = await exportService.exportBackupJSON(userId);
+      auditLog('backup.export', { userId, req });
 
       res.setHeader('Content-Type', 'application/json');
       res.setHeader('Content-Disposition', 'attachment; filename="pacelog-backup.json"');
@@ -58,6 +60,7 @@ export class ExportController {
       const validated = importBackupSchema.parse(req.body);
 
       const result = await exportService.importBackupData(userId, validated);
+      auditLog('backup.import', { userId, req });
       res.status(200).json(result);
     } catch (error) {
       next(error);
