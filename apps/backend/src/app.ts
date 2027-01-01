@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/node';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './config/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { sanitizeInput } from './middleware/sanitizeInput.js';
 import { env, getAllowedOrigins } from './config/env.js';
 import { HttpError } from './utils/httpError.js';
 import { sportRoutes } from './modules/sports/sport.routes.js';
@@ -107,6 +108,9 @@ app.use((req, res, next) => {
   }
   return defaultJsonParser(req, res, next);
 });
+
+// Remove chaves perigosas ($ / . / __proto__) de req.body, req.query e req.params
+app.use(sanitizeInput);
 
 // Rotas de Domínio
 app.use('/api/sports', sportRoutes);

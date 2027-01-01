@@ -2,6 +2,9 @@ import mongoose from 'mongoose';
 import { env } from './env.js';
 import { logger } from '../utils/logger.js';
 
+// Bloqueia operadores NoSQL ($gt, $ne, $where, etc.) injetados em filtros dinâmicos
+mongoose.set('sanitizeFilter', true);
+
 export async function connectDatabase(uri?: string): Promise<typeof mongoose> {
   const mongoUri = uri || env.MONGODB_URI;
 
