@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import * as profileService from './profile.service.js';
 import { HttpError } from '../../utils/httpError.js';
+import { auditLog } from '../../utils/auditLog.js';
 
 export async function getProfile(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -65,6 +66,7 @@ export async function deleteAccount(req: Request, res: Response, next: NextFunct
       });
     }
     await profileService.deleteAccountAndData(req.userId);
+    auditLog('account.delete', { userId: req.userId, req });
     res.status(200).json({ success: true, message: 'Conta e dados excluídos com sucesso' });
   } catch (error) {
     next(error);

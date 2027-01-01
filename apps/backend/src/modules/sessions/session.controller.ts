@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { sessionService } from './session.service.js';
 import { rankingService } from '../ranking/ranking.service.js';
+import { auditLog } from '../../utils/auditLog.js';
 import type {
   CreateSessionInput,
   UpdateSessionInput,
@@ -147,6 +148,7 @@ export async function deleteSessionController(
     const id = String(req.params.id);
 
     await sessionService.deleteSession(userId, id);
+    auditLog('session.delete', { userId, req, resourceId: id });
 
     res.status(204).send();
   } catch (error) {
