@@ -16,10 +16,10 @@
   },
   "devDependencies": {
     "@railway/cli": "^4.5.6",
-    "prettier": "^3.5.3",
-    "turbo": "^2.4.4",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.18",
     "typescript": "^5.8.2",
-    "wrangler": "^4.124.0"
+    "wrangler": "^4.177.0"
   },
   "packageManager": "pnpm@10.5.2",
   "onlyBuiltDependencies": [
