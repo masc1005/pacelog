@@ -18,8 +18,8 @@ importers:
   .:
     devDependencies:
       '@railway/cli':
-        specifier: ^4.5.6
-        version: 4.68.0
+        specifier: ^5.91.2
+        version: 5.91.2
       prettier:
         specifier: ^3.5.3
         version: 3.9.6
@@ -1569,9 +1569,6 @@ packages:
   '@mongodb-js/saslprep@1.4.13':
     resolution: {integrity: sha512-E3Sv4eCYAlKYUTx8S3ioQcDUscOif+8zZ5OnW1IzJ+Tt+EO+ke8mn+Y3FX6N1H79picwbdOavVOb1jPi2EOyrg==}
 
-  '@napi-rs/triples@1.2.0':
-    resolution: {integrity: sha512-HAPjR3bnCsdXBsATpDIP5WCrw0JcACwhhrwIAQhiR46n+jm+a2F8kBsfseAuWtSyQ+H3Yebt2k43B5dy+04yMA==}
-
   '@noble/ciphers@2.3.0':
     resolution: {integrity: sha512-Clu/xdfgVTf9o7ngLOURaxePwR0j8sjclKEtVij10/jGulwFsPWCvvRgG/XjUVf8Nei+jLG6uwyXzUTGY1DQrw==}
     engines: {node: '>= 20.19.0'}
@@ -1817,8 +1814,8 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@railway/cli@4.68.0':
-    resolution: {integrity: sha512-r0ekqrrjzXLgL8O1CYyh6J6ce+XDA2cNDmyAauJiqqSAiRj4Ay4pDutJJG8qoz4qoLcMzYBxM3z60j/OGKsj6w==}
+  '@railway/cli@5.91.2':
+    resolution: {integrity: sha512-HJwZ+sAFFTKMdQ4P8UD6qT8Bv1L7jerKBiF6fzZX1EwJY4shDprLI6E3Bxux5b//TITv3M7Bti/cxi0x3pim5g==}
     engines: {node: '>=16.0.0'}
     hasBin: true
 
@@ -5849,8 +5846,6 @@ snapshots:
     dependencies:
       sparse-bitfield: 3.0.3
 
-  '@napi-rs/triples@1.2.0': {}
-
   '@noble/ciphers@2.3.0': {}
 
   '@noble/hashes@1.8.2': {}
@@ -6142,9 +6137,8 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@railway/cli@4.68.0':
+  '@railway/cli@5.91.2':
     dependencies:
-      '@napi-rs/triples': 1.2.0
       node-fetch: 3.3.2
       tar: 6.2.1
 
