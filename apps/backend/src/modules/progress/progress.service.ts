@@ -4,6 +4,7 @@ import { ActiveStrengthSessionModel } from '../strength/strength-session.model.j
 import { ExerciseModel } from '../strength/exercise.model.js';
 import { InjuryModel } from '../injuries/injury.model.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 import { shouldRecommendDeload } from './fatigue.js';
 import { computeMuscleFatigueRegions, type MuscleFatigueRegionDTO } from './muscle-fatigue.js';
 import type {
@@ -169,28 +170,40 @@ export class ProgressService {
       const now = Date.now();
       const since = new Date(now - 72 * 60 * 60 * 1000);
       const [strengthSessions, generalSessions, readiness] = await Promise.all([
-        ActiveStrengthSessionModel.find({
-          userId,
-          status: 'completed',
-          finishedAt: { $gte: since },
-        }).lean(),
-        SessionModel.find({
-          userId,
-          status: 'completed',
-          startedAt: { $gte: since },
-          sportKey: { $ne: 'strength' },
-        }).select('sportKey startedAt durationSeconds rpe load sessionalLoad').lean(),
-        DailyReadinessModel.find({
-          userId,
-          createdAt: { $gte: since },
-        }).select('soreRegions').lean(),
+        ActiveStrengthSessionModel.find(
+          trustedFilter({
+            userId,
+            status: 'completed',
+            finishedAt: { $gte: since },
+          })
+        ).lean(),
+        SessionModel.find(
+          trustedFilter({
+            userId,
+            status: 'completed',
+            startedAt: { $gte: since },
+            sportKey: { $ne: 'strength' },
+          })
+        )
+          .select('sportKey startedAt durationSeconds rpe load sessionalLoad')
+          .lean(),
+        DailyReadinessModel.find(
+          trustedFilter({
+            userId,
+            createdAt: { $gte: since },
+          })
+        )
+          .select('soreRegions')
+          .lean(),
       ]);
       const exerciseKeys = strengthSessions.flatMap((session) =>
         (session.exercises ?? []).map((exercise) => exercise.exerciseKey)
       );
       const exerciseDefinitions =
         exerciseKeys.length > 0
-          ? await ExerciseModel.find({ key: { $in: exerciseKeys } })
+          ? await ExerciseModel.find(
+              trustedFilter({ key: { $in: exerciseKeys } })
+            )
               .select('key primaryMuscleGroup secondaryMuscleGroups type')
               .lean()
           : [];

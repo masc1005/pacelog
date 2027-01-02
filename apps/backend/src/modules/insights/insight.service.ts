@@ -39,6 +39,7 @@ import { scopedFilter } from '../../utils/scopedQuery.js';
 import { DailyReadinessModel } from '../readiness/readiness.model.js';
 import { compareSportSessions } from '../progress/comparison/compare-sport-sessions.js';
 import { formatDateInTimeZone, resolveValidTimeZone } from '../progress/streak.service.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 
 export const aiProgressInsightSchema = z.object({
   headline: z.string().describe('string, máximo 60 caracteres, foco na maior evolução do período'),
@@ -789,19 +790,23 @@ DELOAD DETERMINÍSTICO: ${JSON.stringify(deload)}`;
 
         const [exerciseHistory, activeInjuries, fatigueMap, schedule, timezone] = await Promise.all([
           ActiveStrengthSessionModel.find(
-            scopedFilter(userId, {
-              status: 'completed',
-              startedAt: { $lt: current.startedAt },
-              'exercises.exerciseKey': {
-                $in: (current.exercises ?? []).map((exercise: any) => exercise.exerciseKey),
-              },
-            })
+            trustedFilter(
+              scopedFilter(userId, {
+                status: 'completed',
+                startedAt: { $lt: current.startedAt },
+                'exercises.exerciseKey': {
+                  $in: (current.exercises ?? []).map((exercise: any) => exercise.exerciseKey),
+                },
+              })
+            )
           )
             .sort({ startedAt: -1 })
             .limit(40)
             .select('startedAt exercises.exerciseKey exercises.primaryMuscleGroup exercises.sets')
             .lean(),
-          InjuryModel.find(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+          InjuryModel.find(
+            trustedFilter(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+          )
             .select('region side severity status')
             .lean(),
           progressService.getMuscleFatigueMap(userId),
@@ -912,11 +917,13 @@ DELOAD DETERMINÍSTICO: ${JSON.stringify(deload)}`;
     // compara diretamente com a execução anterior da MESMA ficha (ex: Treino A vs Treino A anterior).
     if (currentSession.templateId) {
       const sameTemplatePrevious = await ActiveStrengthSessionModel.findOne(
-        scopedFilter(userId, {
-          status: 'completed',
-          templateId: currentSession.templateId,
-          startedAt: { $lt: currentSession.startedAt },
-        })
+        trustedFilter(
+          scopedFilter(userId, {
+            status: 'completed',
+            templateId: currentSession.templateId,
+            startedAt: { $lt: currentSession.startedAt },
+          })
+        )
       ).sort({ startedAt: -1 });
       if (sameTemplatePrevious) {
         return sameTemplatePrevious;
@@ -933,10 +940,12 @@ DELOAD DETERMINÍSTICO: ${JSON.stringify(deload)}`;
     const isCurrentLegs = currentGroups.every((g) => legGroups.has(g));
 
     const candidates = await ActiveStrengthSessionModel.find(
-      scopedFilter(userId, {
-        status: 'completed',
-        startedAt: { $lt: currentSession.startedAt },
-      })
+      trustedFilter(
+        scopedFilter(userId, {
+          status: 'completed',
+          startedAt: { $lt: currentSession.startedAt },
+        })
+      )
     )
       .sort({ startedAt: -1 })
       .limit(20);

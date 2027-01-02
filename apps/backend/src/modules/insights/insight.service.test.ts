@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
+import mongoose from 'mongoose';
 
 import {
   computeStrengthExerciseMetrics,
@@ -509,6 +510,32 @@ describe('InsightService — fuso horário, concorrência, fallback e séries em
 
     const parsed = telemetryInsightSchema.parse(JSON.parse(result.content));
     expect(parsed.highlights.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('preserva o filtro temporal da sessão anterior com sanitizeFilter habilitado', async () => {
+    const previousSanitizeFilter = mongoose.get('sanitizeFilter');
+    mongoose.set('sanitizeFilter', true);
+    const startedAt = new Date('2026-12-18T12:00:00.000Z');
+    const previousSession = { id: 'previous-session' };
+    const sort = vi.fn().mockResolvedValue(previousSession);
+    const findOne = vi
+      .spyOn(ActiveStrengthSessionModel, 'findOne')
+      .mockReturnValue({ sort } as any);
+    const service = new InsightService();
+
+    try {
+      const result = await (service as any).findPreviousMatchingStrengthSession('user-1', {
+        templateId: 'template-1',
+        startedAt,
+      });
+
+      expect(result).toBe(previousSession);
+      expect(findOne).toHaveBeenCalledOnce();
+      const filter = mongoose.sanitizeFilter(findOne.mock.calls[0][0] as any);
+      expect(filter.startedAt.$lt).toEqual(startedAt);
+    } finally {
+      mongoose.set('sanitizeFilter', previousSanitizeFilter ?? false);
+    }
   });
 
   it('resposta malformada do Gemini caindo em fallback determinístico não salva modelUsed do Gemini', async () => {
