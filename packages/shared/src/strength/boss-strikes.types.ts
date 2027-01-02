@@ -1,15 +1,16 @@
-export const PROGRESSION_ACTIONS = [
-  'increase_load',
-  'increase_reps',
-  'consolidate',
-  'establish_baseline',
-] as const;
+export const PROGRESSION_ACTIONS = ['increase_load', 'increase_reps', 'consolidate', 'establish_baseline'] as const;
 
 export type ProgressionAction = (typeof PROGRESSION_ACTIONS)[number];
 
 export interface ExerciseProgressionGuide {
   /** ID da entrada do exercício na sessão ativa (StrengthExerciseEntry.id) */
   exerciseId: string;
+  referenceSessionDate?: string | null;
+  lastPerformanceSummary?: string;
+  targetLoadKg?: number | null;
+  targetReps?: number | null;
+  progressionAction?: 'increase_load' | 'increase_reps' | 'consolidate' | 'first_time';
+  rationaleTag?: string;
   /** Chave canônica do exercício na biblioteca (fallback de lookup) */
   exerciseKey?: string;
   action: ProgressionAction;
@@ -100,6 +101,7 @@ export interface SessionBattleSnapshot {
   healPerMissedStrikePct: number;
   maxSessionHealCapPct: number;
   readinessShieldActive: boolean;
+  readinessAtStart?: number | null;
   maxSessionBonusXp: number;
   shadowReferenceVolumeKg: number;
   shadowSourceLabel: string | null;

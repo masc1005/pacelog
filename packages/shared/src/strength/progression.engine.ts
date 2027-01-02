@@ -37,6 +37,8 @@ export interface ComputeExerciseProgressionTargetInput {
   exerciseId: string;
   exerciseKey?: string;
   exerciseName?: string;
+  exerciseRole?: 'primary' | 'stimulus';
+  referenceSessionDate?: string | null;
   primaryMuscleGroup?: string | null;
   equipment?: string | null;
   /** Séries válidas concluídas da última execução real deste exercício */
@@ -77,8 +79,7 @@ function formatPtBrNumber(value: number): string {
  * Ignora AQ (`warmup`), PR (`prep`) e séries não concluídas.
  */
 export function isValidCompletedProgressionSet(set: ProgressionSetLike): boolean {
-  const isCompleted =
-    set.completed === true || set.status === 'completed';
+  const isCompleted = set.completed === true || set.status === 'completed';
   if (!isCompleted) return false;
 
   const rawType = (set.type ?? 'working').toString().toLowerCase();
@@ -95,12 +96,7 @@ export function extractSetWeightKg(set: ProgressionSetLike): number | null {
   if (set.loadUnit === 'bodyweight' || set.loadUnit === 'assisted' || set.loadUnit === 'none') {
     return null;
   }
-  const rawWeight =
-    set.weightKg != null
-      ? Number(set.weightKg)
-      : set.load != null
-        ? Number(set.load)
-        : null;
+  const rawWeight = set.weightKg != null ? Number(set.weightKg) : set.load != null ? Number(set.load) : null;
   if (rawWeight == null || !Number.isFinite(rawWeight) || rawWeight < 0) {
     return null;
   }
@@ -132,9 +128,7 @@ export function resolveSafeLoadIncrementKg(params: {
 
   const isHeavyLowerCompound =
     (muscle === 'quadriceps' || muscle === 'posteriores' || muscle === 'gluteos') &&
-    /(agachamento|squat|leg.?press|terra|deadlift|hack|stiff|hip.?thrust|elevacao.?pelvica)/.test(
-      nameOrKey
-    );
+    /(agachamento|squat|leg.?press|terra|deadlift|hack|stiff|hip.?thrust|elevacao.?pelvica)/.test(nameOrKey);
 
   if (isHeavyLowerCompound) {
     return 5;
@@ -147,9 +141,7 @@ export function resolveSafeLoadIncrementKg(params: {
  * Motor determinístico de Sobrecarga Progressiva (Double Progression).
  * 100% puro, sem IA e sem linguagem médica.
  */
-export function computeExerciseProgressionTarget(
-  input: ComputeExerciseProgressionTargetInput
-): ExerciseProgressionGuide {
+function calculateExerciseProgressionTarget(input: ComputeExerciseProgressionTargetInput): ExerciseProgressionGuide {
   const validSets = (input.lastValidSets ?? []).filter(isValidCompletedProgressionSet);
 
   if (validSets.length === 0) {
@@ -167,9 +159,7 @@ export function computeExerciseProgressionTarget(
       suggestedRepsMin: input.targetRepsMin ?? null,
       suggestedRepsMax: input.targetRepsMax ?? null,
       blockedByInjury: Boolean(input.hasActiveInjuryOnMuscle),
-      injuryReason: input.hasActiveInjuryOnMuscle
-        ? (input.injuryReason ?? 'Proteção de região sensível ativa')
-        : null,
+      injuryReason: input.hasActiveInjuryOnMuscle ? (input.injuryReason ?? 'Proteção de região sensível ativa') : null,
       safeMaxWeightKg: null,
       safeMaxReps: null,
       safeTargetVolumeKg: null,
@@ -183,9 +173,8 @@ export function computeExerciseProgressionTarget(
 
   for (const s of validSets) {
     const w = extractSetWeightKg(s);
-    const r = s.reps != null && Number.isFinite(Number(s.reps)) && Number(s.reps) > 0
-      ? Math.round(Number(s.reps))
-      : null;
+    const r =
+      s.reps != null && Number.isFinite(Number(s.reps)) && Number(s.reps) > 0 ? Math.round(Number(s.reps)) : null;
     if (w != null) numericWeights.push(w);
     if (r != null) repsList.push(r);
     if (w != null && r != null) {
@@ -199,13 +188,9 @@ export function computeExerciseProgressionTarget(
   lastValidVolumeKg = Math.round(lastValidVolumeKg);
   const lastBestWeightKg = numericWeights.length > 0 ? Math.max(...numericWeights) : null;
   const lastAvgReps =
-    repsList.length > 0
-      ? roundOneDecimal(repsList.reduce((sum, r) => sum + r, 0) / repsList.length)
-      : null;
+    repsList.length > 0 ? roundOneDecimal(repsList.reduce((sum, r) => sum + r, 0) / repsList.length) : null;
   const lastAvgRpe =
-    rpeList.length > 0
-      ? roundOneDecimal(rpeList.reduce((sum, r) => sum + r, 0) / rpeList.length)
-      : null;
+    rpeList.length > 0 ? roundOneDecimal(rpeList.reduce((sum, r) => sum + r, 0) / rpeList.length) : null;
 
   // Inferência de faixa de reps quando treino livre ou ficha sem faixa explícita
   const inferredBaseReps = lastAvgReps != null ? Math.max(1, Math.round(lastAvgReps)) : 10;
@@ -232,12 +217,10 @@ export function computeExerciseProgressionTarget(
   const lastSummary = `Última: ${validSets.length}×${repsDisplay}${weightDisplay}${rpeDisplay}`;
 
   // Limites seguros de guardrail para Boss Strikes
-  const safeMaxWeightKg =
-    lastBestWeightKg != null ? roundToHalf(lastBestWeightKg + safeIncrement) : null;
+  const safeMaxWeightKg = lastBestWeightKg != null ? roundToHalf(lastBestWeightKg + safeIncrement) : null;
   const maxPreviousReps = repsList.length > 0 ? Math.max(...repsList) : repMax;
   const safeMaxReps = Math.min(30, Math.max(repMax, maxPreviousReps + 2));
-  const safeTargetVolumeKg =
-    lastValidVolumeKg > 0 ? Math.round(lastValidVolumeKg * 1.08) : null;
+  const safeTargetVolumeKg = lastValidVolumeKg > 0 ? Math.round(lastValidVolumeKg * 1.08) : null;
 
   // 1. Proteção ativa por região sensível (severidade >= 4)
   if (input.hasActiveInjuryOnMuscle) {
@@ -264,17 +247,14 @@ export function computeExerciseProgressionTarget(
 
   // 2. Consolidação por esforço máximo anterior (RPE >= 9.5) ou Prontidão baixa (< 50)
   const lowReadiness =
-    input.readinessScore != null &&
-    Number.isFinite(input.readinessScore) &&
-    input.readinessScore < 50;
+    input.readinessScore != null && Number.isFinite(input.readinessScore) && input.readinessScore < 50;
   const highPreviousRpe = lastAvgRpe != null && lastAvgRpe >= 9.5;
 
   if (highPreviousRpe || lowReadiness) {
     const reasonText = lowReadiness
       ? 'Escudo de Recuperação: consolidar carga e técnica controlada'
       : 'Alvo hoje: consolidar carga anterior com execução firme';
-    const weightHint =
-      lastBestWeightKg != null ? ` (${formatPtBrNumber(lastBestWeightKg)} kg)` : '';
+    const weightHint = lastBestWeightKg != null ? ` (${formatPtBrNumber(lastBestWeightKg)} kg)` : '';
 
     return {
       exerciseId: input.exerciseId,
@@ -297,10 +277,34 @@ export function computeExerciseProgressionTarget(
     };
   }
 
+  const allSetsHitCeiling = repsList.length === validSets.length && repsList.every((r) => r >= repMax);
+
+  if (input.exerciseRole === 'stimulus' && allSetsHitCeiling) {
+    return {
+      exerciseId: input.exerciseId,
+      ...(input.exerciseKey ? { exerciseKey: input.exerciseKey } : {}),
+      action: 'consolidate',
+      lastSummary,
+      targetSummary:
+        lastBestWeightKg == null
+          ? 'Estímulo: consolide a faixa de repetições'
+          : `Estímulo: mantenha ${formatPtBrNumber(lastBestWeightKg)} kg e consolide a faixa`,
+      lastBestWeightKg,
+      lastAvgReps,
+      lastAvgRpe,
+      lastValidVolumeKg,
+      suggestedWeightKg: lastBestWeightKg,
+      suggestedRepsMin: repMin,
+      suggestedRepsMax: repMax,
+      blockedByInjury: false,
+      injuryReason: null,
+      safeMaxWeightKg: lastBestWeightKg,
+      safeMaxReps: maxPreviousReps,
+      safeTargetVolumeKg: lastValidVolumeKg,
+    };
+  }
+
   // 3. Double Progression — Subir carga se todas as séries VL bateram >= targetRepsMax com RPE <= 8.5 (ou sem RPE)
-  const allSetsHitCeiling =
-    repsList.length === validSets.length &&
-    repsList.every((r) => r >= repMax);
   const rpeAllowsLoadIncrease = lastAvgRpe == null || lastAvgRpe <= 8.5;
 
   if (lastBestWeightKg != null && allSetsHitCeiling && rpeAllowsLoadIncrease) {
@@ -330,8 +334,7 @@ export function computeExerciseProgressionTarget(
   // 4. Caso contrário: manter carga e buscar +1 a +2 reps nas séries finais
   const nextRepMin = Math.min(repMax + 2, Math.max(repMin, Math.round(lastAvgReps ?? repMin) + 1));
   const nextRepMax = Math.min(repMax + 2, nextRepMin + 1);
-  const weightPrefix =
-    lastBestWeightKg != null ? `manter ${formatPtBrNumber(lastBestWeightKg)} kg e ` : '';
+  const weightPrefix = lastBestWeightKg != null ? `manter ${formatPtBrNumber(lastBestWeightKg)} kg e ` : '';
 
   return {
     exerciseId: input.exerciseId,
@@ -354,6 +357,34 @@ export function computeExerciseProgressionTarget(
   };
 }
 
+/** Adiciona metadados de apresentação sem alterar os campos usados por clientes antigos. */
+export function computeExerciseProgressionTarget(
+  input: ComputeExerciseProgressionTargetInput
+): ExerciseProgressionGuide {
+  const guide = calculateExerciseProgressionTarget(input);
+  const rationaleTag =
+    guide.action === 'establish_baseline'
+      ? 'historico_insuficiente'
+      : guide.blockedByInjury
+        ? 'protecao_ativa'
+        : input.exerciseRole === 'stimulus' && guide.action === 'consolidate'
+          ? 'estimulo_conservador'
+          : guide.action === 'increase_load'
+            ? 'repeticoes_no_teto'
+            : guide.action === 'increase_reps'
+              ? 'buscar_repeticoes'
+              : 'consolidar';
+  return {
+    ...guide,
+    referenceSessionDate: input.referenceSessionDate ?? null,
+    lastPerformanceSummary: guide.lastSummary,
+    targetLoadKg: guide.suggestedWeightKg,
+    targetReps: guide.suggestedRepsMax,
+    progressionAction: guide.action === 'establish_baseline' ? 'first_time' : guide.action,
+    rationaleTag,
+  };
+}
+
 /**
  * Calcula o delta em tempo real do Modo Sombra (Live Ghost Delta).
  * Soma `reps * weightKg` exclusivamente de séries VL concluídas (ignora AQ, PR e não concluídas).
@@ -370,10 +401,7 @@ export function computeShadowDelta(
     for (const set of ex.sets ?? []) {
       if (!isValidCompletedProgressionSet(set)) continue;
       const w = extractSetWeightKg(set);
-      const r =
-        set.reps != null && Number.isFinite(Number(set.reps)) && Number(set.reps) > 0
-          ? Number(set.reps)
-          : null;
+      const r = set.reps != null && Number.isFinite(Number(set.reps)) && Number(set.reps) > 0 ? Number(set.reps) : null;
       if (w != null && r != null) {
         currentValidVolumeKg += w * r;
       }
@@ -456,13 +484,7 @@ function evaluateSingleStrike(
 
     if (strike.conditionType === 'SET_CONTROLLED_RPE') {
       const setRpe = s.rpe != null && Number.isFinite(Number(s.rpe)) ? Number(s.rpe) : null;
-      if (
-        w >= targetWeight &&
-        r >= targetReps &&
-        setRpe !== null &&
-        maxRpe !== null &&
-        setRpe <= maxRpe
-      ) {
+      if (w >= targetWeight && r >= targetReps && setRpe !== null && maxRpe !== null && setRpe <= maxRpe) {
         completed = true;
       }
     } else {
@@ -475,9 +497,7 @@ function evaluateSingleStrike(
 
   if (completed) {
     const rpeSuffix =
-      strike.conditionType === 'SET_CONTROLLED_RPE' && maxRpe != null
-        ? ` • RPE ≤ ${formatPtBrNumber(maxRpe)}`
-        : '';
+      strike.conditionType === 'SET_CONTROLLED_RPE' && maxRpe != null ? ` • RPE ≤ ${formatPtBrNumber(maxRpe)}` : '';
     return {
       strike,
       completed: true,
@@ -487,9 +507,7 @@ function evaluateSingleStrike(
 
   if (validSets.length === 0) {
     const rpeSuffix =
-      strike.conditionType === 'SET_CONTROLLED_RPE' && maxRpe != null
-        ? ` (RPE ≤ ${formatPtBrNumber(maxRpe)})`
-        : '';
+      strike.conditionType === 'SET_CONTROLLED_RPE' && maxRpe != null ? ` (RPE ≤ ${formatPtBrNumber(maxRpe)})` : '';
     return {
       strike,
       completed: false,
@@ -633,9 +651,7 @@ export function evaluateBossStrikes(
   const potentialMissedHealPct = Math.max(0, potentialProjectedWithHeal - hpAfterDamage);
 
   const effectiveHealPct = includeMissedHeal ? potentialMissedHealPct : 0;
-  const projectedHpPct = includeMissedHeal
-    ? Math.min(100, hpAfterDamage + effectiveHealPct)
-    : hpAfterDamage;
+  const projectedHpPct = includeMissedHeal ? Math.min(100, hpAfterDamage + effectiveHealPct) : hpAfterDamage;
   const netHpDeltaPct = projectedHpPct - initialHpPct;
 
   return {

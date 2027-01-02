@@ -49,6 +49,8 @@ export * from './ranking/unified-class.js';
 export * from './ranking/boss-gate.types.js';
 export * from './ranking/boss-gate.catalog.js';
 export * from './ranking/boss-gate.schemas.js';
+export * from './ranking/boss-strikes-unified.types.js';
+export * from './ranking/boss-strikes-unified.engine.js';
 export * from './onboarding/onboarding.schemas.js';
 import { ATHLETIC_DOMAINS, type AthleticDomainId } from './ranking/domains.catalog.js';
 
@@ -306,14 +308,7 @@ export type GoalType = (typeof GOAL_TYPES)[number];
 export const GOAL_PERIODS = ['weekly', 'monthly', 'custom'] as const;
 export type GoalPeriod = (typeof GOAL_PERIODS)[number];
 
-export const GOAL_STATUSES = [
-  'active',
-  'paused',
-  'completed',
-  'achieved',
-  'expired',
-  'cancelled',
-] as const;
+export const GOAL_STATUSES = ['active', 'paused', 'completed', 'achieved', 'expired', 'cancelled'] as const;
 export type GoalStatus = (typeof GOAL_STATUSES)[number];
 
 export interface GoalDTO extends BaseEntity {
@@ -350,27 +345,26 @@ export interface GoalDTO extends BaseEntity {
   }>;
 }
 
-
 // ==========================================
 // MÓDULO DE TELEMETRIA & EVOLUÇÃO (PROGRESS)
 // ==========================================
 
 export type AcwrStatus =
-  | 'baseline'              // dentro do padrão histórico
-  | 'below_baseline'        // abaixo da média recente
-  | 'elevated_vs_baseline'  // acima da média recente
-  | 'high_variation'        // variação relevante na carga
-  | 'insufficient_data';    // histórico insuficiente
+  | 'baseline' // dentro do padrão histórico
+  | 'below_baseline' // abaixo da média recente
+  | 'elevated_vs_baseline' // acima da média recente
+  | 'high_variation' // variação relevante na carga
+  | 'insufficient_data'; // histórico insuficiente
 
 export interface AcwrReadout {
-  acuteLoad: number;      // Soma de carga dos últimos 7 dias
-  chronicLoad: number;    // Média semanal de carga dos últimos 28 dias
-  ratio: number;          // acuteLoad / chronicLoad
-  status: AcwrStatus;     // Status descritivo (sem linguagem médica)
+  acuteLoad: number; // Soma de carga dos últimos 7 dias
+  chronicLoad: number; // Média semanal de carga dos últimos 28 dias
+  ratio: number; // acuteLoad / chronicLoad
+  status: AcwrStatus; // Status descritivo (sem linguagem médica)
   /** @deprecated Alias legado para clientes antigos. Use `status`. */
-  legacyStatus?: string;  // ex: 'danger_zone' — somente se necessário para compatibilidade
-  message: string;        // descrição comparativa com o histórico
-  disclaimer: string;     // lembrete: comparação descritiva, não avaliação médica
+  legacyStatus?: string; // ex: 'danger_zone' — somente se necessário para compatibilidade
+  message: string; // descrição comparativa com o histórico
+  disclaimer: string; // lembrete: comparação descritiva, não avaliação médica
 }
 
 export interface WeeklyTrendPoint {
@@ -484,7 +478,14 @@ export interface WeeklyReportDTO {
 export interface AIInsightDTO extends BaseEntity {
   userId: string;
   content: string;
-  type: 'daily_coach' | 'daily_progress' | 'weekly_progress' | 'recovery_warning' | 'milestone_celebration' | 'session_analysis' | 'strength_session_analysis';
+  type:
+    | 'daily_coach'
+    | 'daily_progress'
+    | 'weekly_progress'
+    | 'recovery_warning'
+    | 'milestone_celebration'
+    | 'session_analysis'
+    | 'strength_session_analysis';
   sessionId?: string;
   modelUsed?: string;
 }
@@ -575,43 +576,52 @@ export const createCustomSportSchema = z.object({
   displayName: z.string().min(2, 'Nome do esporte deve ter no mínimo 2 caracteres').max(50),
   domain: z.enum(ATHLETIC_DOMAINS).optional(),
   icon: z.string().default('Activity'),
-  color: z.string().regex(/^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$/, 'Cor deve ser hexadecimal válido').default('#D4F684'),
-  metricsConfig: z.array(
-    z.object({
-      metricKey: z.string(),
-      label: z.string(),
-      visible: z.boolean(),
-      order: z.number(),
-      isDefault: z.boolean(),
-      isMandatory: z.boolean().optional(),
-    })
-  ).optional(),
+  color: z
+    .string()
+    .regex(/^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$/, 'Cor deve ser hexadecimal válido')
+    .default('#D4F684'),
+  metricsConfig: z
+    .array(
+      z.object({
+        metricKey: z.string(),
+        label: z.string(),
+        visible: z.boolean(),
+        order: z.number(),
+        isDefault: z.boolean(),
+        isMandatory: z.boolean().optional(),
+      })
+    )
+    .optional(),
 });
 
 export const updateSportMetricsSchema = z.object({
   isActive: z.boolean().optional(),
   domain: z.enum(ATHLETIC_DOMAINS).optional(),
   defaultGearId: z.string().nullable().optional(),
-  metricsConfig: z.array(
-    z.object({
-      metricKey: z.string(),
-      label: z.string(),
-      visible: z.boolean(),
-      order: z.number(),
-      isDefault: z.boolean(),
-      isMandatory: z.boolean().optional(),
-    })
-  ).optional(),
+  metricsConfig: z
+    .array(
+      z.object({
+        metricKey: z.string(),
+        label: z.string(),
+        visible: z.boolean(),
+        order: z.number(),
+        isDefault: z.boolean(),
+        isMandatory: z.boolean().optional(),
+      })
+    )
+    .optional(),
 });
 
-export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(6, 'Senha atual é obrigatória'),
-  newPassword: z.string().min(6, 'Nova senha deve ter no mínimo 6 caracteres'),
-  confirmPassword: z.string().min(6, 'Confirmação de senha é obrigatória'),
-}).refine(data => data.newPassword === data.confirmPassword, {
-  message: 'Nova senha e confirmação não conferem',
-  path: ['confirmPassword'],
-});
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(6, 'Senha atual é obrigatória'),
+    newPassword: z.string().min(6, 'Nova senha deve ter no mínimo 6 caracteres'),
+    confirmPassword: z.string().min(6, 'Confirmação de senha é obrigatória'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Nova senha e confirmação não conferem',
+    path: ['confirmPassword'],
+  });
 
 export const deleteAccountSchema = z.object({
   confirmation: z.literal('EXCLUIR', {
@@ -623,10 +633,7 @@ const safeAvatarUrlSchema = z
   .string()
   .max(2048)
   .refine(
-    (val) =>
-      val === '' ||
-      /^https?:\/\//i.test(val) ||
-      /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val),
+    (val) => val === '' || /^https?:\/\//i.test(val) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val),
     'URL de avatar inválida'
   );
 
