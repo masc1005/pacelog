@@ -8,6 +8,7 @@ import { mapInjuryRegionToBlockedMuscleGroups } from './strength-ai.service.js';
 import { HttpError } from '../../utils/httpError.js';
 import { logger } from '../../utils/logger.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
 import { cache } from '../../config/cache.js';
 import { InjuryModel } from '../injuries/injury.model.js';
@@ -211,32 +212,38 @@ export class StrengthSessionService {
     ] = await Promise.all([
       templateId
         ? ActiveStrengthSessionModel.findOne(
-            scopedFilter(userId, { status: 'completed', templateId })
+            trustedFilter(scopedFilter(userId, { status: 'completed', templateId }))
           )
             .sort({ startedAt: -1 })
             .select('startedAt exercises')
             .lean()
             .catch(() => null)
         : Promise.resolve(null),
-      ActiveStrengthSessionModel.find(scopedFilter(userId, { status: 'completed' }))
+      ActiveStrengthSessionModel.find(
+        trustedFilter(scopedFilter(userId, { status: 'completed' }))
+      )
         .sort({ startedAt: -1 })
         .limit(25)
         .select('startedAt exercises')
         .lean()
         .catch(() => []),
       InjuryModel.find(
-        scopedFilter(userId, {
-          status: { $in: ['active', 'recovering'] },
-          severity: { $gte: 4 },
-        })
+        trustedFilter(
+          scopedFilter(userId, {
+            status: { $in: ['active', 'recovering'] },
+            severity: { $gte: 4 },
+          })
+        )
       )
         .select('region severity status')
         .lean()
         .catch(() => []),
       DailyReadinessModel.findOne(
-        scopedFilter(userId, {
-          $or: [{ dateKey: todayKey }, { createdAt: { $gte: twentyFourHoursAgo } }],
-        })
+        trustedFilter(
+          scopedFilter(userId, {
+            $or: [{ dateKey: todayKey }, { createdAt: { $gte: twentyFourHoursAgo } }],
+          })
+        )
       )
         .sort({ dateKey: -1, updatedAt: -1 })
         .select('readinessScore dateKey')
@@ -1026,7 +1033,7 @@ export class StrengthSessionService {
     }
 
     const updated = await ActiveStrengthSessionModel.findOneAndUpdate(
-      {
+      trustedFilter({
         _id: sessionId,
         userId,
         status: { $in: ['active', 'paused', 'finishing'] },
@@ -1037,7 +1044,7 @@ export class StrengthSessionService {
             'sets.id': input.setId,
           },
         },
-      },
+      }),
       updateDoc,
       {
         new: true,
@@ -1105,7 +1112,7 @@ export class StrengthSessionService {
     }
 
     const updated = await ActiveStrengthSessionModel.findOneAndUpdate(
-      {
+      trustedFilter({
         _id: sessionId,
         userId,
         status: { $in: ['active', 'paused', 'finishing'] },
@@ -1115,7 +1122,7 @@ export class StrengthSessionService {
             'sets.id': setId,
           },
         },
-      },
+      }),
       updateDoc,
       {
         new: true,

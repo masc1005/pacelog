@@ -10,10 +10,13 @@ import { auth } from '../../src/config/auth.js';
 describe('Strength Set Atomic Updates & Undo Integration Tests', () => {
   let mongoServer: MongoMemoryServer;
   let currentAuthUserId: string | null = null;
+  let previousSanitizeFilter: boolean | undefined;
 
   beforeAll(async () => {
     mongoServer = await MongoMemoryServer.create();
     await mongoose.connect(mongoServer.getUri());
+    previousSanitizeFilter = mongoose.get('sanitizeFilter');
+    mongoose.set('sanitizeFilter', true);
 
     vi.spyOn(auth.api, 'getSession').mockImplementation(async () => {
       if (!currentAuthUserId) return null;
@@ -43,6 +46,7 @@ describe('Strength Set Atomic Updates & Undo Integration Tests', () => {
     if (mongoServer) {
       await mongoServer.stop();
     }
+    mongoose.set('sanitizeFilter', previousSanitizeFilter ?? false);
     vi.restoreAllMocks();
   });
 
@@ -57,6 +61,11 @@ describe('Strength Set Atomic Updates & Undo Integration Tests', () => {
       .send({ operationId: randomUUID() })
       .expect(201);
     const sessionId = startRes.body.data.id;
+
+    const activeRes = await request(app)
+      .get('/api/strength/sessions/active')
+      .expect(200);
+    expect(activeRes.body.data.id).toBe(sessionId);
 
     const exId = randomUUID();
     await request(app)

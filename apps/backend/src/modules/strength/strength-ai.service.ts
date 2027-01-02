@@ -33,6 +33,7 @@ import type {
 } from '@pacelog/shared';
 import { InjuryModel } from '../injuries/injury.model.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 
 const HIGH_IMPACT_LOWER_SPORTS = new Set([
   'running',
@@ -1072,19 +1073,21 @@ export class StrengthAIService {
       fatigueMap,
       activeInjuries,
     ] = await Promise.all([
-      ExerciseModel.find({
-        isActive: true,
-        $or: [{ isSystem: true }, { ownerId: userId }],
-      }).lean(),
+      ExerciseModel.find(
+        trustedFilter({
+          isActive: true,
+          $or: [{ isSystem: true }, { ownerId: userId }],
+        })
+      ).lean(),
       ActiveStrengthSessionModel.find(scopedFilter(userId, { status: 'completed' }))
         .sort({ startedAt: -1 })
         .limit(20)
         .lean(),
       SessionModel.find(
-        scopedFilter(userId, {
+        trustedFilter(scopedFilter(userId, {
           status: 'completed',
           startedAt: { $gte: sevenDaysAgo },
-        })
+        }))
       )
         .sort({ startedAt: -1 })
         .lean(),
@@ -1097,7 +1100,9 @@ export class StrengthAIService {
         .lean()
         .catch(() => null),
       progressService.getMuscleFatigueMap(userId).catch(() => null),
-      InjuryModel.find(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+      InjuryModel.find(
+        trustedFilter(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+      )
         .sort({ severity: -1, updatedAt: -1 })
         .lean()
         .catch(() => []),
@@ -1457,10 +1462,12 @@ Retorne APENAS um JSON válido com a estrutura:
       existingRoutines,
       activeInjuries,
     ] = await Promise.all([
-      ExerciseModel.find({
-        isActive: true,
-        $or: [{ isSystem: true }, { ownerId: userId }],
-      }).lean(),
+      ExerciseModel.find(
+        trustedFilter({
+          isActive: true,
+          $or: [{ isSystem: true }, { ownerId: userId }],
+        })
+      ).lean(),
       ActiveStrengthSessionModel.find(scopedFilter(userId, { status: 'completed' }))
         .sort({ startedAt: -1 })
         .limit(12)
@@ -1478,7 +1485,9 @@ Retorne APENAS um JSON válido com a estrutura:
             .lean()
             .catch(() => [])
         : Promise.resolve([]),
-      InjuryModel.find(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+      InjuryModel.find(
+        trustedFilter(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+      )
         .sort({ severity: -1, updatedAt: -1 })
         .lean()
         .catch(() => []),
