@@ -4,6 +4,7 @@ import { ActiveStrengthSessionModel } from '../strength/strength-session.model.j
 import { ExerciseModel } from '../strength/exercise.model.js';
 import { InjuryModel } from '../injuries/injury.model.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 import { shouldRecommendDeload } from './fatigue.js';
 import { computeMuscleFatigueRegions, type MuscleFatigueRegionDTO } from './muscle-fatigue.js';
 import type {
@@ -169,28 +170,40 @@ export class ProgressService {
       const now = Date.now();
       const since = new Date(now - 72 * 60 * 60 * 1000);
       const [strengthSessions, generalSessions, readiness] = await Promise.all([
-        ActiveStrengthSessionModel.find({
-          userId,
-          status: 'completed',
-          finishedAt: { $gte: since },
-        }).lean(),
-        SessionModel.find({
-          userId,
-          status: 'completed',
-          startedAt: { $gte: since },
-          sportKey: { $ne: 'strength' },
-        }).select('sportKey startedAt durationSeconds rpe load sessionalLoad').lean(),
-        DailyReadinessModel.find({
-          userId,
-          createdAt: { $gte: since },
-        }).select('soreRegions').lean(),
+        ActiveStrengthSessionModel.find(
+          trustedFilter({
+            userId,
+            status: 'completed',
+            finishedAt: { $gte: since },
+          })
+        ).lean(),
+        SessionModel.find(
+          trustedFilter({
+            userId,
+            status: 'completed',
+            startedAt: { $gte: since },
+            sportKey: { $ne: 'strength' },
+          })
+        )
+          .select('sportKey startedAt durationSeconds rpe load sessionalLoad')
+          .lean(),
+        DailyReadinessModel.find(
+          trustedFilter({
+            userId,
+            createdAt: { $gte: since },
+          })
+        )
+          .select('soreRegions')
+          .lean(),
       ]);
       const exerciseKeys = strengthSessions.flatMap((session) =>
         (session.exercises ?? []).map((exercise) => exercise.exerciseKey)
       );
       const exerciseDefinitions =
         exerciseKeys.length > 0
-          ? await ExerciseModel.find({ key: { $in: exerciseKeys } })
+          ? await ExerciseModel.find(
+              trustedFilter({ key: { $in: exerciseKeys } })
+            )
               .select('key primaryMuscleGroup secondaryMuscleGroups type')
               .lean()
           : [];
@@ -270,14 +283,16 @@ export class ProgressService {
     const cacheKey = buildProgressCacheKey(userId, `weight:${periodDays}`);
     return getOrSetJsonCache(cacheKey, PROGRESS_CACHE_TTL_SECONDS, async () => {
       const start = new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000);
-      const entries = await DailyReadinessModel.find({
-        userId,
-        dateKey: { $gte: start.toISOString().slice(0, 10) },
-        $or: [
-          { bodyWeightKg: { $exists: true, $ne: null } },
-          { weightKg: { $exists: true, $ne: null } },
-        ],
-      })
+      const entries = await DailyReadinessModel.find(
+        trustedFilter({
+          userId,
+          dateKey: { $gte: start.toISOString().slice(0, 10) },
+          $or: [
+            { bodyWeightKg: { $exists: true, $ne: null } },
+            { weightKg: { $exists: true, $ne: null } },
+          ],
+        })
+      )
         .sort({ dateKey: 1 })
         .select('dateKey bodyWeightKg weightKg')
         .lean();
@@ -308,16 +323,20 @@ export class ProgressService {
     const baselineStart = new Date(now.getTime() - periodDays * 2 * 24 * 60 * 60 * 1000);
 
     const [currentSessions, baselineSessions, userSettings] = await Promise.all([
-      SessionModel.find({
-        userId,
-        startedAt: { $gte: periodStart },
-        status: 'completed',
-      }).sort({ startedAt: 1 }).exec(),
-      SessionModel.find({
-        userId,
-        startedAt: { $gte: baselineStart, $lt: periodStart },
-        status: 'completed',
-      }).sort({ startedAt: 1 }).exec(),
+      SessionModel.find(
+        trustedFilter({
+          userId,
+          startedAt: { $gte: periodStart },
+          status: 'completed',
+        })
+      ).sort({ startedAt: 1 }).exec(),
+      SessionModel.find(
+        trustedFilter({
+          userId,
+          startedAt: { $gte: baselineStart, $lt: periodStart },
+          status: 'completed',
+        })
+      ).sort({ startedAt: 1 }).exec(),
       UserSettingsModel.findOne({ userId }).select('timezone').lean(),
     ]);
 
@@ -532,16 +551,20 @@ export class ProgressService {
 
     // Sessões do período selecionado, do baseline e primeira sessão histórica
     const [currentSessions, baselineSessions, firstSession] = await Promise.all([
-      SessionModel.find({
-        userId,
-        startedAt: { $gte: periodStart, $lte: periodEnd },
-        status: 'completed',
-      }).sort({ startedAt: 1 }).exec(),
-      SessionModel.find({
-        userId,
-        startedAt: { $gte: baselineStart, $lte: baselineEnd },
-        status: 'completed',
-      }).sort({ startedAt: 1 }).exec(),
+      SessionModel.find(
+        trustedFilter({
+          userId,
+          startedAt: { $gte: periodStart, $lte: periodEnd },
+          status: 'completed',
+        })
+      ).sort({ startedAt: 1 }).exec(),
+      SessionModel.find(
+        trustedFilter({
+          userId,
+          startedAt: { $gte: baselineStart, $lte: baselineEnd },
+          status: 'completed',
+        })
+      ).sort({ startedAt: 1 }).exec(),
       SessionModel.findOne({ userId, status: 'completed' })
         .sort({ startedAt: 1 })
         .select('startedAt')
@@ -662,12 +685,14 @@ export class ProgressService {
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
 
-    const sessions = await SessionModel.find({
-      userId,
-      sportKey,
-      status: 'completed',
-      startedAt: { $gte: sixtyDaysAgo },
-    })
+    const sessions = await SessionModel.find(
+      trustedFilter({
+        userId,
+        sportKey,
+        status: 'completed',
+        startedAt: { $gte: sixtyDaysAgo },
+      })
+    )
       .select('sportKey startedAt durationSeconds rpe sessionalLoad load metrics')
       .sort({ startedAt: 1 })
       .lean();
@@ -768,11 +793,13 @@ export class ProgressService {
     const eightWeeksAgo = new Date(now.getTime() - 56 * 24 * 60 * 60 * 1000);
 
     const [sessions, userSettings] = await Promise.all([
-      SessionModel.find({
-        userId,
-        status: 'completed',
-        startedAt: { $gte: eightWeeksAgo },
-      }).sort({ startedAt: 1 }).exec(),
+      SessionModel.find(
+        trustedFilter({
+          userId,
+          status: 'completed',
+          startedAt: { $gte: eightWeeksAgo },
+        })
+      ).sort({ startedAt: 1 }).exec(),
       UserSettingsModel.findOne({ userId }).select('weekStart').lean(),
     ]);
 
@@ -820,11 +847,13 @@ export class ProgressService {
     const start = new Date(now.getTime() - periodDays * 24 * 60 * 60 * 1000);
 
     const [sessions, userSettings] = await Promise.all([
-      SessionModel.find({
-        userId,
-        status: 'completed',
-        startedAt: { $gte: start },
-      }).sort({ startedAt: 1 }).exec(),
+      SessionModel.find(
+        trustedFilter({
+          userId,
+          status: 'completed',
+          startedAt: { $gte: start },
+        })
+      ).sort({ startedAt: 1 }).exec(),
       UserSettingsModel.findOne({ userId }).select('timezone').lean(),
     ]);
 
@@ -877,11 +906,13 @@ export class ProgressService {
         recentPersonalRecords,
         recentInjuries,
       ] = await Promise.all([
-        SessionModel.find({
-          userId,
-          status: 'completed',
-          startedAt: { $gte: twentyEightDaysAgo },
-        })
+        SessionModel.find(
+          trustedFilter({
+            userId,
+            status: 'completed',
+            startedAt: { $gte: twentyEightDaysAgo },
+          })
+        )
           .select('sportKey startedAt durationSeconds sessionalLoad load')
           .sort({ startedAt: -1 })
           .lean(),
@@ -893,7 +924,7 @@ export class ProgressService {
         UserSettingsModel.findOne({ userId }).select('timezone streakGraceDays').lean(),
         this.getPersonalRecords(userId),
         InjuryModel.find(
-          scopedFilter(userId, { status: { $in: ['active', 'recovering'] } })
+          trustedFilter(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
         )
           .sort({ updatedAt: -1 })
           .limit(20)
@@ -1018,19 +1049,23 @@ export class ProgressService {
     const repertoireStartDate = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
 
     const [sessions, repertoireSessions] = await Promise.all([
-      SessionModel.find({
-        userId,
-        sportKey,
-        status: 'completed',
-        startedAt: { $gte: startDate },
-      }).sort({ startedAt: 1 }).exec(),
+      SessionModel.find(
+        trustedFilter({
+          userId,
+          sportKey,
+          status: 'completed',
+          startedAt: { $gte: startDate },
+        })
+      ).sort({ startedAt: 1 }).exec(),
       ['jiujitsu', 'boxing', 'futevolei'].includes(sportKey)
-        ? SessionModel.find({
-            userId,
-            sportKey,
-            status: 'completed',
-            startedAt: { $gte: repertoireStartDate },
-          })
+        ? SessionModel.find(
+            trustedFilter({
+              userId,
+              sportKey,
+              status: 'completed',
+              startedAt: { $gte: repertoireStartDate },
+            })
+          )
             .select('startedAt metrics')
             .sort({ startedAt: 1 })
             .lean()
