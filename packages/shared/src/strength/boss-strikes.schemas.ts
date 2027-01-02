@@ -10,6 +10,12 @@ export const ProgressionActionSchema = z.enum(PROGRESSION_ACTIONS);
 
 export const ExerciseProgressionGuideSchema = z.object({
   exerciseId: z.string().min(1),
+  referenceSessionDate: z.string().nullable().optional(),
+  lastPerformanceSummary: z.string().max(180).optional(),
+  targetLoadKg: z.number().min(0).nullable().optional(),
+  targetReps: z.number().int().min(1).max(100).nullable().optional(),
+  progressionAction: z.enum(['increase_load', 'increase_reps', 'consolidate', 'first_time']).optional(),
+  rationaleTag: z.string().max(60).optional(),
   exerciseKey: z.string().min(1).optional(),
   action: ProgressionActionSchema,
   lastSummary: z.string().max(180),
@@ -88,6 +94,7 @@ export const SessionBattleSnapshotSchema = z.object({
   healPerMissedStrikePct: z.number().min(0).max(10),
   maxSessionHealCapPct: z.number().min(0).max(25),
   readinessShieldActive: z.boolean(),
+  readinessAtStart: z.number().min(0).max(100).nullable().optional(),
   maxSessionBonusXp: z.number().int().min(0).max(40),
   shadowReferenceVolumeKg: z.number().min(0),
   shadowSourceLabel: z.string().max(80).nullable(),

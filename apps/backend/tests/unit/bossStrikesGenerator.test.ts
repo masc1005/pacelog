@@ -26,10 +26,30 @@ describe('Boss Strikes AI Generator (Unit / Mock Gemini)', () => {
 
   it('filtra estritamente exercícios stimulus, establish_baseline e bloqueados por lesão (severity >= 4)', () => {
     const exercises = [
-      { id: 'ex-ok', exerciseKey: 'supino_reto_barra', exerciseNameSnapshot: 'Supino Reto', role: 'primary' },
-      { id: 'ex-stim', exerciseKey: 'rosca_direta_barra', exerciseNameSnapshot: 'Rosca Direta', role: 'stimulus' },
-      { id: 'ex-base', exerciseKey: 'remada_curvada_barra', exerciseNameSnapshot: 'Remada Curvada', role: 'primary' },
-      { id: 'ex-inj', exerciseKey: 'desenvolvimento_halteres', exerciseNameSnapshot: 'Desenvolvimento', role: 'primary' },
+      {
+        id: 'ex-ok',
+        exerciseKey: 'supino_reto_barra',
+        exerciseNameSnapshot: 'Supino Reto',
+        role: 'primary',
+      },
+      {
+        id: 'ex-stim',
+        exerciseKey: 'rosca_direta_barra',
+        exerciseNameSnapshot: 'Rosca Direta',
+        role: 'stimulus',
+      },
+      {
+        id: 'ex-base',
+        exerciseKey: 'remada_curvada_barra',
+        exerciseNameSnapshot: 'Remada Curvada',
+        role: 'primary',
+      },
+      {
+        id: 'ex-inj',
+        exerciseKey: 'desenvolvimento_halteres',
+        exerciseNameSnapshot: 'Desenvolvimento',
+        role: 'primary',
+      },
     ];
     const guides: any[] = [
       {
@@ -102,7 +122,7 @@ describe('Boss Strikes AI Generator (Unit / Mock Gemini)', () => {
     expect(eligible[0].exerciseEntryId).toBe('ex-ok');
   });
 
-  it('aplica clamp pós-IA estrito, respeita idempotência e faz fallback gracioso para unavailable em erro do Gemini', async () => {
+  it('aceita somente alvos dentro do cardápio, respeita idempotência e mantém o treino disponível quando a IA falha', async () => {
     const session = await ActiveStrengthSessionModel.create({
       userId: 'user-gen-1',
       sportKey: 'strength',
@@ -171,7 +191,7 @@ describe('Boss Strikes AI Generator (Unit / Mock Gemini)', () => {
       },
     });
 
-    // Mock Gemini retornando valores absurdos fora de limite + exercício stimulus indevido
+    // A IA seleciona um desafio dentro dos limites já calculados pelo backend.
     const generateContent = vi.fn().mockResolvedValue({
       text: JSON.stringify({
         strikes: [
@@ -180,19 +200,10 @@ describe('Boss Strikes AI Generator (Unit / Mock Gemini)', () => {
             conditionType: 'SET_LOAD_AND_REPS',
             title: 'Golpe do Colosso',
             taunt: 'Mostre sua força na barra!',
-            targetWeightKg: 250, // absurdo -> deve fazer clamp em 82.5 kg!
-            targetReps: 40, // absurdo -> deve fazer clamp em 12!
-            damagePct: 15, // acima do teto direct (10) -> clamp em 10!
-            bonusXp: 20, // direct não dá XP -> clamp em 0!
-          },
-          {
-            exerciseEntryId: 'ex-stim', // stimulus não elegível -> ignorado!
-            conditionType: 'SET_LOAD_AND_REPS',
-            title: 'Invalido',
-            taunt: 'Invalido',
-            targetWeightKg: 30,
+            targetWeightKg: 82.5,
             targetReps: 10,
             damagePct: 8,
+            bonusXp: 0,
           },
         ],
       }),
@@ -206,8 +217,8 @@ describe('Boss Strikes AI Generator (Unit / Mock Gemini)', () => {
     expect(firstResult.strikes).toHaveLength(1);
     expect(firstResult.strikes[0].exerciseEntryId).toBe('ex-1');
     expect(firstResult.strikes[0].targetWeightKg).toBe(82.5);
-    expect(firstResult.strikes[0].targetReps).toBe(12);
-    expect(firstResult.strikes[0].damagePct).toBe(10);
+    expect(firstResult.strikes[0].targetReps).toBe(10);
+    expect(firstResult.strikes[0].damagePct).toBe(8);
     expect(firstResult.strikes[0].bonusXp).toBe(0);
     expect(generateContent).toHaveBeenCalledTimes(1);
 
@@ -217,6 +228,51 @@ describe('Boss Strikes AI Generator (Unit / Mock Gemini)', () => {
     });
     expect(secondResult.strikes).toEqual(firstResult.strikes);
     expect(generateContent).toHaveBeenCalledTimes(1);
+
+    const invalidSession = await ActiveStrengthSessionModel.create({
+      userId: 'user-gen-1',
+      sportKey: 'strength',
+      status: 'active',
+      startedAt: new Date(),
+      exercises: session.exercises.map((e: any) => e.toObject({ depopulate: true, virtuals: false })),
+      progressionGuides: (session.progressionGuides ?? []).map((g: any) =>
+        g.toObject({ depopulate: true, virtuals: false })
+      ),
+      battleSnapshot: {
+        ...(session.battleSnapshot as any).toObject({
+          depopulate: true,
+          virtuals: false,
+        }),
+        strikesStatus: 'idle',
+        strikes: [],
+        generatedAt: null,
+      },
+    });
+    const alteredNumbersClient = {
+      models: {
+        generateContent: vi.fn().mockResolvedValue({
+          text: JSON.stringify({
+            strikes: [
+              {
+                exerciseEntryId: 'ex-1',
+                conditionType: 'SET_LOAD_AND_REPS',
+                title: 'Carga fora da meta',
+                taunt: 'Tente superar o desafio!',
+                targetWeightKg: 250,
+                targetReps: 10,
+                damagePct: 8,
+                bonusXp: 0,
+              },
+            ],
+          }),
+        }),
+      },
+    } as any;
+    const invalidResult = await generateBossStrikesForSession('user-gen-1', invalidSession.id, {
+      geminiClient: alteredNumbersClient,
+    });
+    expect(invalidResult.strikesStatus).toBe('unavailable');
+    expect(invalidResult.strikes).toEqual([]);
 
     // Falha graciosa: sessão nova com erro do Gemini -> strikesStatus = 'unavailable' sem lançar 500
     const sessionFail = await ActiveStrengthSessionModel.create({
@@ -229,7 +285,10 @@ describe('Boss Strikes AI Generator (Unit / Mock Gemini)', () => {
         g.toObject({ depopulate: true, virtuals: false })
       ),
       battleSnapshot: {
-        ...(session.battleSnapshot as any).toObject({ depopulate: true, virtuals: false }),
+        ...(session.battleSnapshot as any).toObject({
+          depopulate: true,
+          virtuals: false,
+        }),
         strikesStatus: 'idle',
         strikes: [],
         generatedAt: null,

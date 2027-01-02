@@ -79,10 +79,7 @@ export class StrengthSessionService {
   // INICIAR SESSÃO (com suporte a Ficha/Routine, IA Personal + Ghost Values)
   // ==========================================
 
-  async startSession(
-    userId: string,
-    input: StartStrengthSessionInput
-  ): Promise<IActiveStrengthSessionDocument> {
+  async startSession(userId: string, input: StartStrengthSessionInput): Promise<IActiveStrengthSessionDocument> {
     await repo.assertNoActiveSession(userId);
 
     const preloadedExercises: any[] = [];
@@ -120,13 +117,12 @@ export class StrengthSessionService {
       preloadedExercises.push(...mapped);
     }
 
-    const { progressionGuides, battleSnapshot } =
-      await this.buildSessionGuidesAndBattleSnapshot(
-        userId,
-        preloadedExercises,
-        templateId,
-        sourceExercises
-      );
+    const { progressionGuides, battleSnapshot } = await this.buildSessionGuidesAndBattleSnapshot(
+      userId,
+      preloadedExercises,
+      templateId,
+      sourceExercises
+    );
 
     const session = await ActiveStrengthSessionModel.create({
       userId,
@@ -157,11 +153,7 @@ export class StrengthSessionService {
     const session = await repo.findByIdOrFail(userId, sessionId);
     this.assertIsEditable(session);
 
-    const preloaded = await this.buildPreloadedExercisesWithGhostValues(
-      userId,
-      exercises,
-      session.exercises.length
-    );
+    const preloaded = await this.buildPreloadedExercisesWithGhostValues(userId, exercises, session.exercises.length);
 
     session.exercises.push(...preloaded);
     session.exercises.forEach((e, i) => (e.order = i));
@@ -170,13 +162,12 @@ export class StrengthSessionService {
     }
 
     const plainExercises = session.exercises.map((e) => toPlainSubdoc(e));
-    const { progressionGuides, battleSnapshot } =
-      await this.buildSessionGuidesAndBattleSnapshot(
-        userId,
-        plainExercises,
-        session.templateId,
-        exercises
-      );
+    const { progressionGuides, battleSnapshot } = await this.buildSessionGuidesAndBattleSnapshot(
+      userId,
+      plainExercises,
+      session.templateId,
+      exercises
+    );
     session.progressionGuides = progressionGuides;
     if (!session.battleSnapshot || session.battleSnapshot.strikesStatus === 'idle') {
       session.battleSnapshot = battleSnapshot;
@@ -202,17 +193,9 @@ export class StrengthSessionService {
     const todayKey = new Date().toISOString().slice(0, 10);
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-    const [
-      previousTemplateSession,
-      recentSessions,
-      activeInjuries,
-      latestReadiness,
-      bossProgress,
-    ] = await Promise.all([
+    const [previousTemplateSession, recentSessions, activeInjuries, latestReadiness, bossProgress] = await Promise.all([
       templateId
-        ? ActiveStrengthSessionModel.findOne(
-            scopedFilter(userId, { status: 'completed', templateId })
-          )
+        ? ActiveStrengthSessionModel.findOne(scopedFilter(userId, { status: 'completed', templateId }))
             .sort({ startedAt: -1 })
             .select('startedAt exercises')
             .lean()
@@ -257,9 +240,7 @@ export class StrengthSessionService {
         if (key && !blockedMuscleReasons.has(key)) {
           blockedMuscleReasons.set(
             key,
-            regionLabel
-              ? `Proteção ativa na região (${regionLabel})`
-              : 'Proteção de região sensível ativa'
+            regionLabel ? `Proteção ativa na região (${regionLabel})` : 'Proteção de região sensível ativa'
           );
         }
       }
@@ -273,10 +254,8 @@ export class StrengthSessionService {
 
     // Últimas séries válidas concluídas por exerciseKey (prioriza execução da mesma ficha se existir)
     const latestValidSetsByKey = new Map<string, any[]>();
-    const sessionsOrdered = [
-      ...(previousTemplateSession ? [previousTemplateSession] : []),
-      ...(recentSessions as any[]),
-    ];
+    const latestValidDateByKey = new Map<string, string>();
+    const sessionsOrdered = recentSessions as any[];
 
     for (const past of sessionsOrdered) {
       for (const ex of past?.exercises ?? []) {
@@ -286,6 +265,8 @@ export class StrengthSessionService {
         );
         if (completedValid.length > 0) {
           latestValidSetsByKey.set(ex.exerciseKey, completedValid);
+          const referenceDate = past.startedAt ? new Date(past.startedAt).toISOString() : null;
+          if (referenceDate) latestValidDateByKey.set(ex.exerciseKey, referenceDate);
         }
       }
     }
@@ -300,9 +281,7 @@ export class StrengthSessionService {
     const progressionGuides: ExerciseProgressionGuide[] = (exercises ?? []).map((rawEx) => {
       const ex = toPlainSubdoc(rawEx);
       const tpl = templateByKey.get(ex.exerciseKey);
-      const workingTplSet = (tpl?.sets ?? []).find(
-        (s) => s.type !== 'warmup' && s.type !== 'prep'
-      );
+      const workingTplSet = (tpl?.sets ?? []).find((s) => s.type !== 'warmup' && s.type !== 'prep');
       const muscleKey = normalizeMuscleKey(ex.primaryMuscleGroup);
       const injuryReason = muscleKey ? (blockedMuscleReasons.get(muscleKey) ?? null) : null;
 
@@ -310,6 +289,8 @@ export class StrengthSessionService {
         exerciseId: ex.id,
         exerciseKey: ex.exerciseKey,
         exerciseName: ex.exerciseNameSnapshot,
+        exerciseRole: ex.role ?? 'primary',
+        referenceSessionDate: latestValidDateByKey.get(ex.exerciseKey) ?? null,
         primaryMuscleGroup: ex.primaryMuscleGroup,
         equipment: ex.equipment,
         lastValidSets: latestValidSetsByKey.get(ex.exerciseKey) ?? [],
@@ -330,9 +311,7 @@ export class StrengthSessionService {
       const dateLabel = formatDayMonthBr((previousTemplateSession as any).startedAt);
       shadowSourceLabel = dateLabel ? `Última vez (${dateLabel})` : 'Última execução da ficha';
     } else {
-      shadowReferenceVolumeKg = Math.round(
-        progressionGuides.reduce((acc, g) => acc + (g.lastValidVolumeKg || 0), 0)
-      );
+      shadowReferenceVolumeKg = Math.round(progressionGuides.reduce((acc, g) => acc + (g.lastValidVolumeKg || 0), 0));
       shadowSourceLabel = shadowReferenceVolumeKg > 0 ? 'Histórico anterior' : null;
     }
 
@@ -341,15 +320,10 @@ export class StrengthSessionService {
     let battleSnapshot: SessionBattleSnapshot;
 
     if (activeBoss) {
-      const drawnSports: string[] = Array.isArray(activeBoss.drawnSports)
-        ? activeBoss.drawnSports
-        : [];
+      const drawnSports: string[] = Array.isArray(activeBoss.drawnSports) ? activeBoss.drawnSports : [];
       const isDirect = drawnSports.includes('strength');
       const mode = isDirect ? 'direct' : 'flank';
-      const initialHpPct = Math.max(
-        0,
-        Math.min(100, Math.round(Number(activeBoss.hpRemainingPercent ?? 100)))
-      );
+      const initialHpPct = Math.max(0, Math.min(100, Math.round(Number(activeBoss.hpRemainingPercent ?? 100))));
 
       battleSnapshot = {
         mode,
@@ -365,6 +339,7 @@ export class StrengthSessionService {
         healPerMissedStrikePct: isDirect ? 3 : 1,
         maxSessionHealCapPct: isDirect ? 9 : 3,
         readinessShieldActive,
+        readinessAtStart: readinessScore,
         maxSessionBonusXp: 0,
         shadowReferenceVolumeKg,
         shadowSourceLabel,
@@ -388,6 +363,7 @@ export class StrengthSessionService {
         healPerMissedStrikePct: 0,
         maxSessionHealCapPct: 0,
         readinessShieldActive,
+        readinessAtStart: readinessScore,
         maxSessionBonusXp: 40,
         shadowReferenceVolumeKg,
         shadowSourceLabel,
@@ -408,13 +384,15 @@ export class StrengthSessionService {
     const plainExercises = (session.exercises ?? []).map((e) => toPlainSubdoc(e));
     const existingGuides = (session.progressionGuides ?? []).map((g) => toPlainSubdoc(g));
     const missingGuides =
-      !session.battleSnapshot ||
-      plainExercises.some((ex) => !existingGuides.some((g) => g.exerciseId === ex.id));
+      !session.battleSnapshot || plainExercises.some((ex) => !existingGuides.some((g) => g.exerciseId === ex.id));
 
     if (!missingGuides) return;
 
-    const { progressionGuides, battleSnapshot } =
-      await this.buildSessionGuidesAndBattleSnapshot(userId, plainExercises, session.templateId);
+    const { progressionGuides, battleSnapshot } = await this.buildSessionGuidesAndBattleSnapshot(
+      userId,
+      plainExercises,
+      session.templateId
+    );
 
     session.progressionGuides = progressionGuides;
     if (!session.battleSnapshot) {
@@ -497,13 +475,13 @@ export class StrengthSessionService {
   // ==========================================
 
   async listRoutines(userId: string): Promise<IStrengthRoutineDocument[]> {
-    return StrengthRoutineModel.find({ userId }).sort({ lastUsedAt: -1, updatedAt: -1 });
+    return StrengthRoutineModel.find({ userId }).sort({
+      lastUsedAt: -1,
+      updatedAt: -1,
+    });
   }
 
-  async createRoutine(
-    userId: string,
-    input: CreateStrengthRoutineInput
-  ): Promise<IStrengthRoutineDocument> {
+  async createRoutine(userId: string, input: CreateStrengthRoutineInput): Promise<IStrengthRoutineDocument> {
     let exercises: StrengthRoutineExerciseTemplate[] = input.exercises ?? [];
 
     if (input.sessionId && exercises.length === 0) {
@@ -567,16 +545,17 @@ export class StrengthSessionService {
   // SESSÃO ATIVA
   // ==========================================
 
-  async getActiveSession(
-    userId: string
-  ): Promise<IActiveStrengthSessionDocument | null> {
+  async getActiveSession(userId: string): Promise<IActiveStrengthSessionDocument | null> {
     const active = await repo.findActive(userId);
     if (!active) return null;
 
     if (!active.battleSnapshot) {
       const plainExercises = (active.exercises ?? []).map((e) => toPlainSubdoc(e));
-      const { progressionGuides, battleSnapshot } =
-        await this.buildSessionGuidesAndBattleSnapshot(userId, plainExercises, active.templateId);
+      const { progressionGuides, battleSnapshot } = await this.buildSessionGuidesAndBattleSnapshot(
+        userId,
+        plainExercises,
+        active.templateId
+      );
       active.progressionGuides = progressionGuides;
       active.battleSnapshot = battleSnapshot;
       active.markModified('progressionGuides');
@@ -587,10 +566,7 @@ export class StrengthSessionService {
     return active;
   }
 
-  async getSessionById(
-    userId: string,
-    sessionId: string
-  ): Promise<IActiveStrengthSessionDocument> {
+  async getSessionById(userId: string, sessionId: string): Promise<IActiveStrengthSessionDocument> {
     return repo.findByIdOrFail(userId, sessionId);
   }
 
@@ -602,10 +578,7 @@ export class StrengthSessionService {
   // PAUSAR / RETOMAR
   // ==========================================
 
-  async pauseSession(
-    userId: string,
-    sessionId: string
-  ): Promise<IActiveStrengthSessionDocument> {
+  async pauseSession(userId: string, sessionId: string): Promise<IActiveStrengthSessionDocument> {
     const session = await repo.findByIdOrFail(userId, sessionId);
 
     if (session.status !== 'active') {
@@ -619,10 +592,7 @@ export class StrengthSessionService {
     return session.save();
   }
 
-  async resumeSession(
-    userId: string,
-    sessionId: string
-  ): Promise<IActiveStrengthSessionDocument> {
+  async resumeSession(userId: string, sessionId: string): Promise<IActiveStrengthSessionDocument> {
     const session = await repo.findByIdOrFail(userId, sessionId);
 
     if (session.status !== 'paused') {
@@ -631,9 +601,7 @@ export class StrengthSessionService {
 
     const pausedAt = session.pausedAt;
     if (pausedAt) {
-      const pausedSeconds = Math.round(
-        (Date.now() - pausedAt.getTime()) / 1000
-      );
+      const pausedSeconds = Math.round((Date.now() - pausedAt.getTime()) / 1000);
       session.totalPausedSeconds += pausedSeconds;
       session.pausedAt = undefined;
     }
@@ -662,10 +630,7 @@ export class StrengthSessionService {
     }
 
     const order = input.order ?? session.exercises.length;
-    const desiredId =
-      input.id && !session.exercises.some((e) => e.id === input.id)
-        ? input.id
-        : randomUUID();
+    const desiredId = input.id && !session.exercises.some((e) => e.id === input.id) ? input.id : randomUUID();
 
     session.exercises.push({
       id: desiredId,
@@ -685,8 +650,11 @@ export class StrengthSessionService {
     // Calcula micro-meta determinística para o exercício recém-adicionado
     try {
       const plainExercises = session.exercises.map((e) => toPlainSubdoc(e));
-      const { progressionGuides, battleSnapshot } =
-        await this.buildSessionGuidesAndBattleSnapshot(userId, plainExercises, session.templateId);
+      const { progressionGuides, battleSnapshot } = await this.buildSessionGuidesAndBattleSnapshot(
+        userId,
+        plainExercises,
+        session.templateId
+      );
       session.progressionGuides = progressionGuides;
       session.markModified('progressionGuides');
       if (!session.battleSnapshot) {
@@ -698,7 +666,10 @@ export class StrengthSessionService {
         session.markModified('battleSnapshot');
       }
     } catch (err) {
-      logger.warn('[StrengthSessionService] Falha ao atualizar guia determinístico ao adicionar exercício:', (err as Error)?.message);
+      logger.warn(
+        '[StrengthSessionService] Falha ao atualizar guia determinístico ao adicionar exercício:',
+        (err as Error)?.message
+      );
     }
 
     session.clientVersion += 1;
@@ -841,7 +812,7 @@ export class StrengthSessionService {
     exercise.sets = exercise.sets.map((s, idx) => {
       const isWarmupOrPrep = s.type === 'warmup' || s.type === 'prep';
       const ghostSet = !isWarmupOrPrep
-        ? prevCompletedAnySets[workingIndex] ?? prevCompletedAnySets[prevCompletedAnySets.length - 1]
+        ? (prevCompletedAnySets[workingIndex] ?? prevCompletedAnySets[prevCompletedAnySets.length - 1])
         : undefined;
       if (!isWarmupOrPrep) {
         workingIndex += 1;
@@ -899,11 +870,7 @@ export class StrengthSessionService {
     return repo.markOperationAndSave(session, input.operationId);
   }
 
-  async removeExercise(
-    userId: string,
-    sessionId: string,
-    exerciseId: string
-  ): Promise<IActiveStrengthSessionDocument> {
+  async removeExercise(userId: string, sessionId: string, exerciseId: string): Promise<IActiveStrengthSessionDocument> {
     const session = await repo.findByIdOrFail(userId, sessionId);
     this.assertIsEditable(session);
 
@@ -931,9 +898,7 @@ export class StrengthSessionService {
     const existingIds = new Set(session.exercises.map((e) => e.id));
     const hasAll = orderedIds.length === existingIds.size && orderedIds.every((id) => existingIds.has(id));
     if (!hasAll) {
-      throw new StrengthExerciseNotFoundError(
-        orderedIds.find((id) => !existingIds.has(id)) ?? 'unknown'
-      );
+      throw new StrengthExerciseNotFoundError(orderedIds.find((id) => !existingIds.has(id)) ?? 'unknown');
     }
 
     session.exercises = reorderExercises(session.exercises as any, orderedIds) as any;
@@ -947,11 +912,7 @@ export class StrengthSessionService {
   // SÉRIES
   // ==========================================
 
-  async addSet(
-    userId: string,
-    sessionId: string,
-    input: AddSetInput
-  ): Promise<IActiveStrengthSessionDocument> {
+  async addSet(userId: string, sessionId: string, input: AddSetInput): Promise<IActiveStrengthSessionDocument> {
     const session = await repo.findByIdOrFail(userId, sessionId);
     this.assertIsEditable(session);
 
@@ -963,10 +924,7 @@ export class StrengthSessionService {
     if (!exercise) throw new StrengthExerciseNotFoundError(input.exerciseId);
 
     const setNumber = exercise.sets.length + 1;
-    const desiredId =
-      input.id && !exercise.sets.some((s) => s.id === input.id)
-        ? input.id
-        : randomUUID();
+    const desiredId = input.id && !exercise.sets.some((s) => s.id === input.id) ? input.id : randomUUID();
 
     exercise.sets.push({
       id: desiredId,
@@ -1224,9 +1182,7 @@ export class StrengthSessionService {
       throw new StrengthSessionNoExercisesError();
     }
 
-    const finishedAt = input.finishedAt
-      ? new Date(input.finishedAt)
-      : new Date();
+    const finishedAt = input.finishedAt ? new Date(input.finishedAt) : new Date();
 
     // Recalcular métricas no backend (não confiar no cliente)
     const metrics = computeFinalMetrics(session, finishedAt);
@@ -1256,11 +1212,7 @@ export class StrengthSessionService {
     if (input.notes != null) session.notes = input.notes;
 
     const finalDurationMinutes = (session.durationSeconds ?? 0) / 60;
-    const rpeMetrics = computeStrengthSessionRpeMetrics(
-      session.exercises as any,
-      finalDurationMinutes,
-      input.rpe
-    );
+    const rpeMetrics = computeStrengthSessionRpeMetrics(session.exercises as any, finalDurationMinutes, input.rpe);
     session.rpe = rpeMetrics.effectiveSessionRpe ?? undefined;
     session.rpeSource = rpeMetrics.rpeSource;
     session.sRPE = rpeMetrics.calculatedSrpe;
@@ -1270,12 +1222,7 @@ export class StrengthSessionService {
 
     if (savedSession.templateId) {
       await strengthRoutineService
-        .onSessionCompletedWithTemplate(
-          userId,
-          savedSession.templateId,
-          savedSession.routinePlanId,
-          finishedAt
-        )
+        .onSessionCompletedWithTemplate(userId, savedSession.templateId, savedSession.routinePlanId, finishedAt)
         .catch((err) => {
           logger.warn('[StrengthSessionService] Falha ao atualizar fila da rotina:', err?.message);
         });
@@ -1290,17 +1237,12 @@ export class StrengthSessionService {
     if (savedSession.battleSnapshot && !savedSession.battleSnapshot.appliedAt) {
       const plainExercises = (savedSession.exercises ?? []).map((e) => toPlainSubdoc(e));
       const plainSnapshot = toPlainSubdoc(savedSession.battleSnapshot);
-      const shadowEval = computeShadowDelta(
-        plainExercises,
-        plainSnapshot.shadowReferenceVolumeKg ?? 0
-      );
+      const shadowEval = computeShadowDelta(plainExercises, plainSnapshot.shadowReferenceVolumeKg ?? 0);
 
       // 1. Verifica primeiro se a própria sessão já cumpriu a condição principal do Boss Gate
       //    (Trava de Nocaute com a Condição Principal: se nocauteou, não aplica regeneração de falhas!)
       const { rankingService } = await import('../ranking/ranking.service.js');
-      const mainConditionDefeat = await rankingService
-        .evaluateBossAfterWorkout(userId)
-        .catch(() => null);
+      const mainConditionDefeat = await rankingService.evaluateBossAfterWorkout(userId).catch(() => null);
       if (mainConditionDefeat) {
         bossDefeatedEvent = mainConditionDefeat;
       }
@@ -1317,17 +1259,13 @@ export class StrengthSessionService {
         let bossHpAfter = strikeEval.projectedHpPct;
         let appliedDamagePct = strikeEval.effectiveDamagePct;
         let appliedHealPct = mainConditionDefeat ? 0 : strikeEval.effectiveHealPct;
-        let appliedNetHpDeltaPct = mainConditionDefeat
-          ? -plainSnapshot.initialHpPct
-          : strikeEval.netHpDeltaPct;
+        let appliedNetHpDeltaPct = mainConditionDefeat ? -plainSnapshot.initialHpPct : strikeEval.netHpDeltaPct;
         let appliedBonusXp = strikeEval.effectiveBonusXp;
         let bossDefeated = Boolean(mainConditionDefeat || strikeEval.isKnockout);
         let leveledUp = Boolean(mainConditionDefeat?.promoted);
 
         if (!mainConditionDefeat) {
-          const totalOverallPoints = await rankingService
-            .getTotalOverallPointsForUser(userId)
-            .catch(() => 0);
+          const totalOverallPoints = await rankingService.getTotalOverallPointsForUser(userId).catch(() => 0);
 
           const outcome = await bossGateService.applyStrengthBossStrikesOutcome({
             userId,
@@ -1457,10 +1395,7 @@ export class StrengthSessionService {
     return savedSession;
   }
 
-  async cancelSession(
-    userId: string,
-    sessionId: string
-  ): Promise<IActiveStrengthSessionDocument> {
+  async cancelSession(userId: string, sessionId: string): Promise<IActiveStrengthSessionDocument> {
     const session = await repo.findByIdOrFail(userId, sessionId);
 
     if (!['active', 'paused', 'finishing'].includes(session.status)) {
@@ -1498,10 +1433,7 @@ export class StrengthSessionService {
     }
 
     // Detecção de conflito de versão (se o cliente enviar)
-    if (
-      input.clientVersion != null &&
-      input.clientVersion !== session.clientVersion
-    ) {
+    if (input.clientVersion != null && input.clientVersion !== session.clientVersion) {
       throw new StrengthSessionVersionConflictError(session.clientVersion);
     }
 
@@ -1603,7 +1535,7 @@ export class StrengthSessionService {
         rir: prev?.rir,
         rpe: item.rpe != null ? item.rpe : undefined,
         notes: item.notes ?? prev?.notes,
-        completedAt: isCompleted ? prev?.completedAt ?? session.finishedAt ?? now : undefined,
+        completedAt: isCompleted ? (prev?.completedAt ?? session.finishedAt ?? now) : undefined,
       };
     });
 
@@ -1632,8 +1564,7 @@ export class StrengthSessionService {
     session.estimatedOneRepMax = metrics.estimatedOneRepMax ?? undefined;
 
     const effectiveDurationMin = (session.durationSeconds ?? metrics.durationSeconds ?? 0) / 60;
-    const existingManualFallback =
-      session.rpeSource === 'manual_fallback' ? session.rpe : null;
+    const existingManualFallback = session.rpeSource === 'manual_fallback' ? session.rpe : null;
     const rpeMetrics = computeStrengthSessionRpeMetrics(
       session.exercises as any,
       effectiveDurationMin,
@@ -1675,11 +1606,7 @@ export class StrengthSessionService {
           : session.rpeSource === 'manual_fallback' || !session.rpeSource
             ? session.rpe
             : null;
-      const rpeMetrics = computeStrengthSessionRpeMetrics(
-        session.exercises as any,
-        durationMinutes,
-        fallbackCandidate
-      );
+      const rpeMetrics = computeStrengthSessionRpeMetrics(session.exercises as any, durationMinutes, fallbackCandidate);
       const effectiveRpe = rpeMetrics.effectiveSessionRpe ?? undefined;
       const loadPayload = buildSessionLoad(effectiveRpe, durationSeconds, 'completed');
 
@@ -1693,10 +1620,7 @@ export class StrengthSessionService {
           .map((s) => ({
             setNumber: s.setNumber,
             reps: s.reps ?? 0,
-            weightKg:
-              s.loadUnit === 'lb'
-                ? Math.round((s.load ?? 0) * 0.45359237 * 100) / 100
-                : (s.load ?? 0),
+            weightKg: s.loadUnit === 'lb' ? Math.round((s.load ?? 0) * 0.45359237 * 100) / 100 : (s.load ?? 0),
             rpe: s.rpe,
             type: s.type ?? 'working',
             isWarmup: s.type === 'warmup',
@@ -1798,9 +1722,7 @@ export const strengthSessionService = new StrengthSessionService();
 export async function syncCompletedStrengthSessions(): Promise<void> {
   try {
     const { SessionModel } = await import('../sessions/session.model.js');
-    const existingDocs = await SessionModel.find({ sportKey: 'strength' })
-      .select('_id')
-      .lean();
+    const existingDocs = await SessionModel.find({ sportKey: 'strength' }).select('_id').lean();
     const existingIds = existingDocs.map((d) => d._id);
 
     const unsyncedSessions = await ActiveStrengthSessionModel.find({

@@ -17,6 +17,7 @@ import {
   dbSaveActiveGpsSession,
   type ActiveGpsSessionDraft,
 } from '../../../pwa/services/indexedDb.service';
+import { enqueueVoiceAnnouncement } from '../utils/audioAnnouncementQueue';
 
 export type GpsSignalStatus = 'searching' | 'ready' | 'weak' | 'denied' | 'unsupported';
 export type GpsRecordingStatus = 'idle' | 'recording' | 'paused' | 'auto_paused';
@@ -41,22 +42,13 @@ interface UseLiveGpsTrackerOptions {
 }
 
 function speakKmSplitPtBr(km: number, splitDurationSec: number, sportSlug: GpsSportSlug): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    const mins = Math.floor(splitDurationSec / 60);
-    const secs = Math.round(splitDurationSec % 60);
-    const text =
-      sportSlug === 'cycling'
-        ? `Quilômetro ${km} concluído. Velocidade média ${(3600 / Math.max(1, splitDurationSec)).toFixed(1).replace('.', ',')} quilômetros por hora.`
-        : `Quilômetro ${km} concluído. Ritmo ${mins} minutos e ${secs} segundos.`;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'pt-BR';
-    utterance.rate = 1.02;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Silencioso se o navegador bloquear síntese de fala
-  }
+  const mins = Math.floor(splitDurationSec / 60);
+  const secs = Math.round(splitDurationSec % 60);
+  const text =
+    sportSlug === 'cycling'
+      ? `Quilômetro ${km} concluído. Velocidade média ${(3600 / Math.max(1, splitDurationSec)).toFixed(1).replace('.', ',')} quilômetros por hora.`
+      : `Quilômetro ${km} concluído. Ritmo ${mins} minutos e ${secs} segundos.`;
+  enqueueVoiceAnnouncement(text);
 }
 
 export function useLiveGpsTracker({
@@ -71,7 +63,10 @@ export function useLiveGpsTracker({
   const [isScreenAwake, setIsScreenAwake] = useState(false);
   const [reconnectedNotice, setReconnectedNotice] = useState(false);
   const [points, setPoints] = useState<GpsTrackPoint[]>([]);
-  const [currentPosition, setCurrentPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [currentPosition, setCurrentPosition] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const [totalDistanceMeters, setTotalDistanceMeters] = useState(0);
   const [movingDurationSeconds, setMovingDurationSeconds] = useState(0);
   const [elapsedDurationSeconds, setElapsedDurationSeconds] = useState(0);
@@ -114,8 +109,7 @@ export function useLiveGpsTracker({
     if (!uid || !startedAtMsRef.current || recordingStatusRef.current === 'idle') return;
     const now = Date.now();
     const pausedSoFar =
-      accumulatedPausedMsRef.current +
-      (pausedAtMsRef.current ? Math.max(0, now - pausedAtMsRef.current) : 0);
+      accumulatedPausedMsRef.current + (pausedAtMsRef.current ? Math.max(0, now - pausedAtMsRef.current) : 0);
     const elapsedSec = Math.max(0, Math.floor((now - startedAtMsRef.current) / 1000));
     const movingSec = Math.max(0, Math.floor((now - startedAtMsRef.current - pausedSoFar) / 1000));
     const draft: ActiveGpsSessionDraft = {
@@ -181,10 +175,7 @@ export function useLiveGpsTracker({
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const onVisibilityChange = () => {
-      if (
-        document.visibilityState === 'visible' &&
-        recordingStatusRef.current !== 'idle'
-      ) {
+      if (document.visibilityState === 'visible' && recordingStatusRef.current !== 'idle') {
         void requestScreenWakeLock();
       }
     };
@@ -264,10 +255,7 @@ export function useLiveGpsTracker({
         if (instantaneousSpeed < lowSpeedThreshold) {
           if (lowSpeedSinceMsRef.current === null) {
             lowSpeedSinceMsRef.current = nowMs;
-          } else if (
-            status === 'recording' &&
-            nowMs - lowSpeedSinceMsRef.current >= 6000
-          ) {
+          } else if (status === 'recording' && nowMs - lowSpeedSinceMsRef.current >= 6000) {
             autoPauseSinceMsRef.current = nowMs;
             pausedAtMsRef.current = nowMs;
             setStatusSynced('auto_paused');
@@ -367,10 +355,7 @@ export function useLiveGpsTracker({
       const now = Date.now();
       const elapsed = Math.max(0, Math.floor((now - start) / 1000));
       const activePauseMs = pausedAtMsRef.current ? Math.max(0, now - pausedAtMsRef.current) : 0;
-      const moving = Math.max(
-        0,
-        Math.floor((now - start - accumulatedPausedMsRef.current - activePauseMs) / 1000)
-      );
+      const moving = Math.max(0, Math.floor((now - start - accumulatedPausedMsRef.current - activePauseMs) / 1000));
       setElapsedDurationSeconds(elapsed);
       setMovingDurationSeconds(moving);
     };
@@ -526,9 +511,7 @@ export function useLiveGpsTracker({
   }, [releaseScreenWakeLock, setStatusSynced]);
 
   const avgSpeedMs =
-    movingDurationSeconds > 0 && totalDistanceMeters > 0
-      ? totalDistanceMeters / movingDurationSeconds
-      : null;
+    movingDurationSeconds > 0 && totalDistanceMeters > 0 ? totalDistanceMeters / movingDurationSeconds : null;
 
   return {
     recordingStatus,

@@ -1,4 +1,5 @@
 import type { GoogleGenAI } from '@google/genai';
+import { z } from 'zod';
 import {
   BOSS_STRIKE_CONDITION_TYPES,
   GeneratedBossStrikesAIResponseSchema,
@@ -20,7 +21,7 @@ import { ActiveStrengthSessionModel } from './strength-session.model.js';
 
 const inflightBySessionId = new Map<string, Promise<SessionBattleSnapshot>>();
 
-interface EligibleStrikeExercise {
+export interface EligibleStrikeExercise {
   exerciseEntryId: string;
   exerciseKey: string;
   exerciseName: string;
@@ -53,7 +54,10 @@ function roundToHalf(val: number): number {
 
 function sanitizeNonMedicalCopy(text: string, maxLen: number): string {
   const cleaned = text
-    .replace(/\b(risco de les[aã]o|zona de perigo|overtraining|diagn[oó]stico|prescri[cç][aã]o cl[ií]nica)\b/gi, 'ajuste de carga')
+    .replace(
+      /\b(risco de les[aã]o|zona de perigo|overtraining|diagn[oó]stico|prescri[cç][aã]o cl[ií]nica)\b/gi,
+      'ajuste de carga'
+    )
     .replace(/\s+/g, ' ')
     .trim();
   return cleaned.slice(0, maxLen);
@@ -128,20 +132,14 @@ export function selectEligibleStrikeExercises(
       Math.max(minWeightKg, guide.safeMaxWeightKg ?? guide.suggestedWeightKg ?? minWeightKg)
     );
     const baseReps = Math.max(1, Math.round(guide.lastAvgReps ?? guide.suggestedRepsMin ?? 8));
-    const minReps = Math.max(
-      1,
-      Math.min(baseReps, guide.suggestedRepsMin ?? Math.max(4, baseReps - 2))
-    );
+    const minReps = Math.max(1, Math.min(baseReps, guide.suggestedRepsMin ?? Math.max(4, baseReps - 2)));
     const maxReps = Math.max(
       minReps,
       Math.min(30, guide.safeMaxReps ?? Math.max(baseReps + 2, guide.suggestedRepsMax ?? baseReps + 2))
     );
     const lastVol = Math.max(1, Math.round(guide.lastValidVolumeKg || minWeightKg * baseReps * 3));
     const minVolumeKg = Math.max(1, Math.round(lastVol * 0.98));
-    const maxVolumeKg = Math.max(
-      minVolumeKg,
-      Math.round(guide.safeTargetVolumeKg ?? lastVol * 1.08)
-    );
+    const maxVolumeKg = Math.max(minVolumeKg, Math.round(guide.safeTargetVolumeKg ?? lastVol * 1.08));
 
     eligible.push({
       exerciseEntryId: ex.id,
@@ -189,8 +187,7 @@ function clampSingleStrike(params: {
         ? Math.round(clamp(raw.damagePct ?? 4, 3, 5))
         : 0;
 
-  const bonusXp =
-    mode === 'xp_shadow' ? Math.round(clamp(raw.bonusXp ?? 12, 10, 15)) : 0;
+  const bonusXp = mode === 'xp_shadow' ? Math.round(clamp(raw.bonusXp ?? 12, 10, 15)) : 0;
 
   let targetWeightKg: number | null = null;
   let targetReps: number | null = null;
@@ -199,14 +196,15 @@ function clampSingleStrike(params: {
 
   if (raw.conditionType === 'EXERCISE_VOLUME_TARGET') {
     const defaultVol = Math.round((bounds.minVolumeKg + bounds.maxVolumeKg) / 2);
-    targetVolumeKg = Math.round(
-      clamp(raw.targetVolumeKg ?? defaultVol, bounds.minVolumeKg, bounds.maxVolumeKg)
-    );
+    targetVolumeKg = Math.round(clamp(raw.targetVolumeKg ?? defaultVol, bounds.minVolumeKg, bounds.maxVolumeKg));
   } else if (raw.conditionType === 'SET_REP_BREAKTHROUGH') {
     targetWeightKg = roundToHalf(
       clamp(raw.targetWeightKg ?? bounds.minWeightKg, bounds.minWeightKg, bounds.minWeightKg)
     );
-    const defaultReps = Math.min(bounds.maxReps, Math.max(bounds.minReps, Math.round((guide.lastAvgReps ?? bounds.minReps) + 1)));
+    const defaultReps = Math.min(
+      bounds.maxReps,
+      Math.max(bounds.minReps, Math.round((guide.lastAvgReps ?? bounds.minReps) + 1))
+    );
     targetReps = Math.round(clamp(raw.targetReps ?? defaultReps, bounds.minReps, bounds.maxReps));
   } else if (raw.conditionType === 'SET_CONTROLLED_RPE') {
     const defaultW = guide.suggestedWeightKg ?? bounds.minWeightKg;
@@ -240,6 +238,93 @@ function clampSingleStrike(params: {
   };
 }
 
+function assertStrikeUsesCandidateBounds(
+  strike: {
+    exerciseEntryId: string;
+    conditionType: BossStrikeConditionType;
+    targetWeightKg?: number | null;
+    targetReps?: number | null;
+    maxRpe?: number | null;
+    targetVolumeKg?: number | null;
+    damagePct?: number;
+    bonusXp?: number;
+  },
+  eligible: EligibleStrikeExercise,
+  mode: BossStrikeMode
+): void {
+  const { bounds } = eligible;
+  const isInBounds = (value: number | null | undefined, min: number, max: number) =>
+    value != null && Number.isFinite(value) && value >= min && value <= max;
+
+  if (strike.conditionType === 'EXERCISE_VOLUME_TARGET') {
+    if (
+      !isInBounds(strike.targetVolumeKg, bounds.minVolumeKg, bounds.maxVolumeKg) ||
+      !Number.isInteger(strike.targetVolumeKg)
+    ) {
+      throw new Error('IA retornou volume fora dos limites do desafio');
+    }
+  } else if (
+    !isInBounds(strike.targetWeightKg, bounds.minWeightKg, bounds.maxWeightKg) ||
+    !Number.isInteger(strike.targetWeightKg! * 2) ||
+    !isInBounds(strike.targetReps, bounds.minReps, bounds.maxReps)
+  ) {
+    throw new Error('IA retornou carga ou repetições fora dos limites do desafio');
+  }
+
+  if (
+    strike.conditionType === 'SET_CONTROLLED_RPE' &&
+    (!isInBounds(strike.maxRpe, 7, 9.5) || !Number.isInteger(strike.maxRpe! * 2))
+  ) {
+    throw new Error('IA retornou esforço fora dos limites do desafio');
+  }
+
+  const validDamage =
+    mode === 'direct'
+      ? isInBounds(strike.damagePct, 5, 10)
+      : mode === 'flank'
+        ? isInBounds(strike.damagePct, 3, 5)
+        : strike.damagePct === 0;
+  const validXp =
+    mode === 'xp_shadow'
+      ? isInBounds(strike.bonusXp, 10, 15) && Number.isInteger(strike.bonusXp)
+      : strike.bonusXp === undefined || strike.bonusXp === 0;
+  if (!validDamage || !validXp) {
+    throw new Error('IA retornou impacto fora dos limites do desafio');
+  }
+}
+
+export function validateGeneratedBossStrikeSelection(
+  response: unknown,
+  eligible: readonly EligibleStrikeExercise[],
+  mode: BossStrikeMode
+) {
+  const eligibleMap = new Map(eligible.map((item) => [item.exerciseEntryId, item]));
+  return GeneratedBossStrikesAIResponseSchema.superRefine((parsed, ctx) => {
+    const usedExerciseIds = new Set<string>();
+    parsed.strikes.forEach((strike, index) => {
+      const match = eligibleMap.get(strike.exerciseEntryId);
+      if (!match || usedExerciseIds.has(strike.exerciseEntryId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['strikes', index, 'exerciseEntryId'],
+          message: 'Desafio fora do cardápio fechado',
+        });
+        return;
+      }
+      usedExerciseIds.add(strike.exerciseEntryId);
+      try {
+        assertStrikeUsesCandidateBounds(strike, match, mode);
+      } catch (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['strikes', index],
+          message: (error as Error).message,
+        });
+      }
+    });
+  }).parse(response);
+}
+
 /**
  * Gera de 2 a 4 (ou 1 se só houver 1 elegível) Boss Strikes táticos em 1 única chamada ao Gemini.
  * - Idempotente por sessão (cacheado em `session.battleSnapshot`)
@@ -265,7 +350,10 @@ export async function generateBossStrikesForSession(
       await options.ensureBattleSnapshot(userId, sessionId);
     }
 
-    const session = await ActiveStrengthSessionModel.findOne({ _id: sessionId, userId });
+    const session = await ActiveStrengthSessionModel.findOne({
+      _id: sessionId,
+      userId,
+    });
     if (!session) {
       throw new HttpError(404, 'STRENGTH_SESSION_NOT_FOUND', {
         message: 'Sessão de musculação não encontrada.',
@@ -278,9 +366,7 @@ export async function generateBossStrikesForSession(
       });
     }
 
-    const existingSnapshot = session.battleSnapshot
-      ? toPlainObject(session.battleSnapshot)
-      : null;
+    const existingSnapshot = session.battleSnapshot ? toPlainObject(session.battleSnapshot) : null;
 
     if (!existingSnapshot) {
       throw new HttpError(400, 'BATTLE_SNAPSHOT_MISSING', {
@@ -365,7 +451,7 @@ ${JSON.stringify(compactEligiblePayload)}`;
 
       const rawText = typeof response?.text === 'string' ? response.text : '';
       const parsedJson = parseJsonResponseText(rawText);
-      const validated = GeneratedBossStrikesAIResponseSchema.parse(parsedJson);
+      const validated = validateGeneratedBossStrikeSelection(parsedJson, eligible, mode);
 
       const eligibleMap = new Map(eligible.map((item) => [item.exerciseEntryId, item]));
       const usedIds = new Set<string>();
@@ -373,7 +459,10 @@ ${JSON.stringify(compactEligiblePayload)}`;
 
       for (const rawStrike of validated.strikes) {
         const match = eligibleMap.get(rawStrike.exerciseEntryId);
-        if (!match || usedIds.has(match.exerciseEntryId)) continue;
+        if (!match || usedIds.has(match.exerciseEntryId)) {
+          throw new Error('IA retornou exercício fora do cardápio de desafios');
+        }
+        assertStrikeUsesCandidateBounds(rawStrike, match, mode);
         usedIds.add(match.exerciseEntryId);
         finalStrikes.push(
           clampSingleStrike({
@@ -400,7 +489,10 @@ ${JSON.stringify(compactEligiblePayload)}`;
       await session.save();
       return toPlainObject(session.battleSnapshot);
     } catch (err) {
-      logger.warn('[BossStrikesGenerator] Falha ao gerar desafios IA — mantendo sessão limpa:', (err as Error)?.message);
+      logger.warn(
+        '[BossStrikesGenerator] Falha ao gerar desafios IA — mantendo sessão limpa:',
+        (err as Error)?.message
+      );
       session.battleSnapshot = {
         ...existingSnapshot,
         strikesStatus: 'unavailable',

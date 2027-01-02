@@ -3,6 +3,9 @@ import {
   computeExerciseProgressionTarget,
   computeShadowDelta,
   evaluateBossStrikes,
+  buildStrikeCandidatePool,
+  evaluateStrikeProgress,
+  settleSessionBossStrikes,
   type BossStrike,
   type SessionBattleSnapshot,
 } from '@pacelog/shared';
@@ -42,6 +45,8 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
       });
 
       expect(guide.action).toBe('establish_baseline');
+      expect(guide.progressionAction).toBe('first_time');
+      expect(guide.rationaleTag).toBe('historico_insuficiente');
       expect(guide.lastSummary).toBe('1ª execução registrada');
       expect(guide.lastBestWeightKg).toBeNull();
       expect(guide.lastValidVolumeKg).toBe(0);
@@ -58,7 +63,13 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
         lastValidSets: [
           { status: 'completed', type: 'working', load: 24, reps: 10, rpe: 8 },
           { status: 'completed', type: 'working', load: 24, reps: 10, rpe: 8 },
-          { status: 'completed', type: 'working', load: 24, reps: 10, rpe: 8.5 },
+          {
+            status: 'completed',
+            type: 'working',
+            load: 24,
+            reps: 10,
+            rpe: 8.5,
+          },
         ],
       });
 
@@ -86,6 +97,24 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
       expect(squatGuide.suggestedWeightKg).toBe(105); // +5 kg composto de perna
     });
 
+    it('mantém estímulos conservadores e ignora séries AQ/PR na promoção de carga', () => {
+      const stimulus = computeExerciseProgressionTarget({
+        exerciseId: 'stim-1',
+        exerciseRole: 'stimulus',
+        targetRepsMin: 8,
+        targetRepsMax: 10,
+        lastValidSets: [
+          { status: 'completed', type: 'warmup', load: 100, reps: 15 },
+          { status: 'completed', type: 'prep', load: 100, reps: 15 },
+          { status: 'completed', type: 'working', load: 20, reps: 10, rpe: 7 },
+        ],
+      });
+      expect(stimulus.progressionAction).toBe('consolidate');
+      expect(stimulus.targetLoadKg).toBe(20);
+      expect(stimulus.rationaleTag).toBe('estimulo_conservador');
+      expect(stimulus.lastValidVolumeKg).toBe(200);
+    });
+
     it('sugere increase_reps quando nem todas as séries bateram o teto de repetições', () => {
       const guide = computeExerciseProgressionTarget({
         exerciseId: 'ex-2',
@@ -96,13 +125,21 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
         targetRepsMax: 12,
         lastValidSets: [
           { status: 'completed', type: 'working', load: 55, reps: 12, rpe: 8 },
-          { status: 'completed', type: 'working', load: 55, reps: 10, rpe: 8.5 },
+          {
+            status: 'completed',
+            type: 'working',
+            load: 55,
+            reps: 10,
+            rpe: 8.5,
+          },
         ],
       });
 
       expect(guide.action).toBe('increase_reps');
       expect(guide.suggestedWeightKg).toBe(55);
       expect(guide.targetSummary).toContain('55 kg');
+      expect(guide.targetLoadKg).toBe(55);
+      expect(guide.progressionAction).toBe('increase_reps');
     });
 
     it('sugere consolidate quando RPE médio >= 9.5, prontidão < 50 ou proteção ativa no músculo (severidade >= 4)', () => {
@@ -111,7 +148,13 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
         targetRepsMin: 8,
         targetRepsMax: 10,
         lastValidSets: [
-          { status: 'completed', type: 'working', load: 80, reps: 10, rpe: 9.5 },
+          {
+            status: 'completed',
+            type: 'working',
+            load: 80,
+            reps: 10,
+            rpe: 9.5,
+          },
           { status: 'completed', type: 'working', load: 80, reps: 10, rpe: 10 },
         ],
       });
@@ -123,7 +166,15 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
         targetRepsMin: 8,
         targetRepsMax: 10,
         readinessScore: 42,
-        lastValidSets: [{ status: 'completed', type: 'working', load: 80, reps: 10, rpe: 7.5 }],
+        lastValidSets: [
+          {
+            status: 'completed',
+            type: 'working',
+            load: 80,
+            reps: 10,
+            rpe: 7.5,
+          },
+        ],
       });
       expect(lowReadiness.action).toBe('consolidate');
       expect(lowReadiness.targetSummary).toContain('Escudo de Recuperação');
@@ -134,7 +185,15 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
         targetRepsMax: 10,
         hasActiveInjuryOnMuscle: true,
         injuryReason: 'Proteção ativa na região (Ombro)',
-        lastValidSets: [{ status: 'completed', type: 'working', load: 40, reps: 10, rpe: 7.5 }],
+        lastValidSets: [
+          {
+            status: 'completed',
+            type: 'working',
+            load: 40,
+            reps: 10,
+            rpe: 7.5,
+          },
+        ],
       });
       expect(injuryBlocked.action).toBe('consolidate');
       expect(injuryBlocked.blockedByInjury).toBe(true);
@@ -149,10 +208,34 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
           id: 'ex-1',
           role: 'primary',
           sets: [
-            { status: 'completed', type: 'warmup', load: 20, reps: 15, loadUnit: 'kg' }, // ignorado
-            { status: 'completed', type: 'prep', load: 40, reps: 6, loadUnit: 'kg' }, // ignorado
-            { status: 'planned', type: 'working', load: 100, reps: 10, loadUnit: 'kg' }, // ignorado
-            { status: 'completed', type: 'working', load: validVolLoad, reps, loadUnit: 'kg' },
+            {
+              status: 'completed',
+              type: 'warmup',
+              load: 20,
+              reps: 15,
+              loadUnit: 'kg',
+            }, // ignorado
+            {
+              status: 'completed',
+              type: 'prep',
+              load: 40,
+              reps: 6,
+              loadUnit: 'kg',
+            }, // ignorado
+            {
+              status: 'planned',
+              type: 'working',
+              load: 100,
+              reps: 10,
+              loadUnit: 'kg',
+            }, // ignorado
+            {
+              status: 'completed',
+              type: 'working',
+              load: validVolLoad,
+              reps,
+              loadUnit: 'kg',
+            },
           ],
         },
         {
@@ -160,7 +243,13 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
           role: 'stimulus',
           sets: [
             // Estímulo VL concluído soma no volume válido total
-            { status: 'completed', type: 'working', load: 20, reps: 10, loadUnit: 'kg' }, // +200 kg
+            {
+              status: 'completed',
+              type: 'working',
+              load: 20,
+              reps: 10,
+              loadUnit: 'kg',
+            }, // +200 kg
           ],
         },
       ];
@@ -241,34 +330,80 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
     ];
 
     it('valida os 4 conditionTypes e reversão ao desmarcar ✓', () => {
-      const snapshot = makeSnapshot({ strikes: fourConditionStrikes, initialHpPct: 80 });
+      const snapshot = makeSnapshot({
+        strikes: fourConditionStrikes,
+        initialHpPct: 80,
+      });
       const exercises = [
         {
           id: 'ex-1',
           sets: [
             // AQ com peso alto não conta!
-            { status: 'completed', type: 'warmup', load: 90, reps: 10, loadUnit: 'kg' },
-            { status: 'completed', type: 'working', load: 82.5, reps: 8, loadUnit: 'kg' },
+            {
+              status: 'completed',
+              type: 'warmup',
+              load: 90,
+              reps: 10,
+              loadUnit: 'kg',
+            },
+            {
+              status: 'completed',
+              type: 'working',
+              load: 82.5,
+              reps: 8,
+              loadUnit: 'kg',
+            },
           ],
         },
         {
           id: 'ex-2',
-          sets: [{ status: 'completed', type: 'working', load: 60, reps: 12, loadUnit: 'kg' }],
+          sets: [
+            {
+              status: 'completed',
+              type: 'working',
+              load: 60,
+              reps: 12,
+              loadUnit: 'kg',
+            },
+          ],
         },
         {
           id: 'ex-3',
-          sets: [{ status: 'completed', type: 'working', load: 24, reps: 10, rpe: 8, loadUnit: 'kg' }],
+          sets: [
+            {
+              status: 'completed',
+              type: 'working',
+              load: 24,
+              reps: 10,
+              rpe: 8,
+              loadUnit: 'kg',
+            },
+          ],
         },
         {
           id: 'ex-4',
           sets: [
-            { status: 'completed', type: 'working', load: 150, reps: 10, loadUnit: 'kg' },
-            { status: 'completed', type: 'working', load: 150, reps: 10, loadUnit: 'kg' },
+            {
+              status: 'completed',
+              type: 'working',
+              load: 150,
+              reps: 10,
+              loadUnit: 'kg',
+            },
+            {
+              status: 'completed',
+              type: 'working',
+              load: 150,
+              reps: 10,
+              loadUnit: 'kg',
+            },
           ],
         },
       ];
 
-      const evalAll = evaluateBossStrikes(exercises, snapshot, { includeMissedHeal: false });
+      const evalAll = evaluateBossStrikes(exercises, snapshot, {
+        includeMissedHeal: false,
+      });
       expect(evalAll.hitsLanded).toBe(4);
       // Soma bruta = 30%, cap da sessão direct = 25%
       expect(evalAll.effectiveDamagePct).toBe(25);
@@ -276,7 +411,9 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
 
       // Reverte ex-1 para planned -> volta para 3 acertos (7 + 6 + 9 = 22%)
       exercises[0].sets[1].status = 'planned';
-      const evalReverted = evaluateBossStrikes(exercises, snapshot, { includeMissedHeal: false });
+      const evalReverted = evaluateBossStrikes(exercises, snapshot, {
+        includeMissedHeal: false,
+      });
       expect(evalReverted.hitsLanded).toBe(3);
       expect(evalReverted.effectiveDamagePct).toBe(22);
       expect(evalReverted.projectedHpPct).toBe(58);
@@ -297,13 +434,32 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
       });
 
       const twoHitsExercises = [
-        { id: 'ex-1', sets: [{ status: 'completed', type: 'working', load: 82.5, reps: 8 }] },
-        { id: 'ex-2', sets: [{ status: 'completed', type: 'working', load: 60, reps: 12 }] },
-        { id: 'ex-3', sets: [{ status: 'completed', type: 'working', load: 24, reps: 10, rpe: 9.5 }] }, // falha RPE
+        {
+          id: 'ex-1',
+          sets: [{ status: 'completed', type: 'working', load: 82.5, reps: 8 }],
+        },
+        {
+          id: 'ex-2',
+          sets: [{ status: 'completed', type: 'working', load: 60, reps: 12 }],
+        },
+        {
+          id: 'ex-3',
+          sets: [
+            {
+              status: 'completed',
+              type: 'working',
+              load: 24,
+              reps: 10,
+              rpe: 9.5,
+            },
+          ],
+        }, // falha RPE
       ];
 
       // Durante treino ativo (includeMissedHeal: false): não penaliza pendentes, mas expõe potentialMissedHealPct
-      const liveEval = evaluateBossStrikes(twoHitsExercises, snapshot, { includeMissedHeal: false });
+      const liveEval = evaluateBossStrikes(twoHitsExercises, snapshot, {
+        includeMissedHeal: false,
+      });
       expect(liveEval.hitsLanded).toBe(2);
       expect(liveEval.effectiveDamagePct).toBe(17);
       expect(liveEval.effectiveHealPct).toBe(0);
@@ -311,14 +467,18 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
       expect(liveEval.projectedHpPct).toBe(43);
 
       // No fechamento (includeMissedHeal: true): -17% + 3% = -14% -> 46% HP
-      const finalEval = evaluateBossStrikes(twoHitsExercises, snapshot, { includeMissedHeal: true });
+      const finalEval = evaluateBossStrikes(twoHitsExercises, snapshot, {
+        includeMissedHeal: true,
+      });
       expect(finalEval.effectiveDamagePct).toBe(17);
       expect(finalEval.effectiveHealPct).toBe(3);
       expect(finalEval.netHpDeltaPct).toBe(-14);
       expect(finalEval.projectedHpPct).toBe(46);
 
       // 0/3 acertos -> +9% (69% HP)
-      const zeroHits = evaluateBossStrikes([], snapshot, { includeMissedHeal: true });
+      const zeroHits = evaluateBossStrikes([], snapshot, {
+        includeMissedHeal: true,
+      });
       expect(zeroHits.effectiveHealPct).toBe(9);
       expect(zeroHits.netHpDeltaPct).toBe(9);
       expect(zeroHits.projectedHpPct).toBe(69);
@@ -328,7 +488,9 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
         ...snapshot,
         strikes: [...threeStrikes, { ...fourConditionStrikes[3], id: 'd4', damagePct: 8 }],
       });
-      const fourMisses = evaluateBossStrikes([], fourMissSnapshot, { includeMissedHeal: true });
+      const fourMisses = evaluateBossStrikes([], fourMissSnapshot, {
+        includeMissedHeal: true,
+      });
       expect(fourMisses.missedStrikesCount).toBe(4);
       expect(fourMisses.effectiveHealPct).toBe(9);
       expect(fourMisses.projectedHpPct).toBe(69);
@@ -362,8 +524,14 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
       // 6% HP, 2 acertos (-10%) -> clamp rígido em 1% HP (flankFloorClamped: true, isKnockout: false)
       const flankFloor = evaluateBossStrikes(
         [
-          { id: 'ex-1', sets: [{ status: 'completed', type: 'working', load: 82.5, reps: 8 }] },
-          { id: 'ex-2', sets: [{ status: 'completed', type: 'working', load: 60, reps: 12 }] },
+          {
+            id: 'ex-1',
+            sets: [{ status: 'completed', type: 'working', load: 82.5, reps: 8 }],
+          },
+          {
+            id: 'ex-2',
+            sets: [{ status: 'completed', type: 'working', load: 60, reps: 12 }],
+          },
         ],
         makeSnapshot({
           mode: 'flank',
@@ -390,29 +558,31 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
       ];
 
       // Trava 1a: Boss em 100% HP com 0/3 -> heal = 0 (100% HP)
-      const fullHp = evaluateBossStrikes(
-        [],
-        makeSnapshot({ initialHpPct: 100, strikes: threeStrikes }),
-        { includeMissedHeal: true }
-      );
+      const fullHp = evaluateBossStrikes([], makeSnapshot({ initialHpPct: 100, strikes: threeStrikes }), {
+        includeMissedHeal: true,
+      });
       expect(fullHp.healBlockedByFullHp).toBe(true);
       expect(fullHp.effectiveHealPct).toBe(0);
       expect(fullHp.projectedHpPct).toBe(100);
 
       // Trava 1b: Boss em 98% HP com 0/3 -> heal clamped em +2% (100% HP, nunca 107%)
-      const nearFull = evaluateBossStrikes(
-        [],
-        makeSnapshot({ initialHpPct: 98, strikes: threeStrikes }),
-        { includeMissedHeal: true }
-      );
+      const nearFull = evaluateBossStrikes([], makeSnapshot({ initialHpPct: 98, strikes: threeStrikes }), {
+        includeMissedHeal: true,
+      });
       expect(nearFull.effectiveHealPct).toBe(2);
       expect(nearFull.projectedHpPct).toBe(100);
 
       // Trava 2: Boss em 15% HP, 2/3 acertos (-17%), 1 falha -> NOCAUTE vence a cura!
       const knockout = evaluateBossStrikes(
         [
-          { id: 'ex-1', sets: [{ status: 'completed', type: 'working', load: 82.5, reps: 8 }] },
-          { id: 'ex-2', sets: [{ status: 'completed', type: 'working', load: 60, reps: 12 }] },
+          {
+            id: 'ex-1',
+            sets: [{ status: 'completed', type: 'working', load: 82.5, reps: 8 }],
+          },
+          {
+            id: 'ex-2',
+            sets: [{ status: 'completed', type: 'working', load: 60, reps: 12 }],
+          },
         ],
         makeSnapshot({ initialHpPct: 15, strikes: threeStrikes }),
         { includeMissedHeal: true }
@@ -444,9 +614,26 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
         { ...fourConditionStrikes[2], id: 'x3', damagePct: 0, bonusXp: 15 },
       ];
       const exercises = [
-        { id: 'ex-1', sets: [{ status: 'completed', type: 'working', load: 82.5, reps: 8 }] },
-        { id: 'ex-2', sets: [{ status: 'completed', type: 'working', load: 60, reps: 12 }] },
-        { id: 'ex-3', sets: [{ status: 'completed', type: 'working', load: 24, reps: 10, rpe: 8 }] },
+        {
+          id: 'ex-1',
+          sets: [{ status: 'completed', type: 'working', load: 82.5, reps: 8 }],
+        },
+        {
+          id: 'ex-2',
+          sets: [{ status: 'completed', type: 'working', load: 60, reps: 12 }],
+        },
+        {
+          id: 'ex-3',
+          sets: [
+            {
+              status: 'completed',
+              type: 'working',
+              load: 24,
+              reps: 10,
+              rpe: 8,
+            },
+          ],
+        },
       ];
       const res = evaluateBossStrikes(
         exercises,
@@ -465,6 +652,124 @@ describe('Motor Determinístico — Sobrecarga Progressiva, Modo Sombra e Boss S
       expect(res.effectiveBonusXp).toBe(40); // 45 -> clamped a 40
       expect(res.effectiveDamagePct).toBe(0);
       expect(res.effectiveHealPct).toBe(0);
+    });
+
+    describe('motor unificado de Boss Strikes', () => {
+      it('avalia critérios de musculação, GPS e agenda usando valores atuais', () => {
+        for (const activity of ['strength', 'running', 'cycling', 'agenda'] as const) {
+          const candidates = buildStrikeCandidatePool({
+            activity,
+            mode: 'direct',
+            metrics: [
+              {
+                metricKey: 'target',
+                currentValue: 0,
+                targetValue: 5,
+                unit: 'un',
+              },
+            ],
+          });
+          const evaluation = evaluateStrikeProgress(candidates, { target: 5 });
+          expect(evaluation.hitsLanded).toBe(1);
+          expect(evaluation.strikes[0].candidate.activity).toBe(activity);
+        }
+      });
+
+      it('aplica tetos diretos, flanco, XP sombra e as três travas de justiça', () => {
+        const direct = buildStrikeCandidatePool({
+          activity: 'strength',
+          mode: 'direct',
+          metrics: Array.from({ length: 4 }, (_, index) => ({
+            metricKey: `m${index}`,
+            currentValue: 0,
+            targetValue: 1,
+            unit: 'un',
+          })),
+        });
+        const hitAll = direct.map((strike) => strike.id);
+        const directSettlement = settleSessionBossStrikes({
+          mode: 'direct',
+          initialBossHpPct: 60,
+          readinessAtStart: 70,
+          strikes: direct,
+          completedCandidateIds: hitAll,
+        });
+        expect(directSettlement.appliedDamagePct).toBe(25);
+        expect(directSettlement.finalBossHpPct).toBe(35);
+
+        const fullHp = settleSessionBossStrikes({
+          mode: 'direct',
+          initialBossHpPct: 100,
+          readinessAtStart: 70,
+          strikes: direct,
+          completedCandidateIds: [],
+        });
+        expect(fullHp.appliedHealPct).toBe(0);
+        expect(fullHp.finalBossHpPct).toBe(100);
+
+        const knockout = settleSessionBossStrikes({
+          mode: 'direct',
+          initialBossHpPct: 15,
+          readinessAtStart: 70,
+          strikes: direct.slice(0, 2),
+          completedCandidateIds: direct.slice(0, 2).map((strike) => strike.id),
+          baseDamagePct: 5,
+        });
+        expect(knockout.bossDefeated).toBe(true);
+        expect(knockout.finalBossHpPct).toBe(0);
+        expect(knockout.healBlockedByKnockout).toBe(true);
+
+        const shield = settleSessionBossStrikes({
+          mode: 'direct',
+          initialBossHpPct: 50,
+          readinessAtStart: 49,
+          strikes: direct,
+          completedCandidateIds: [],
+        });
+        expect(shield.healBlockedByReadinessShield).toBe(true);
+        expect(shield.appliedHealPct).toBe(0);
+
+        const flank = buildStrikeCandidatePool({
+          activity: 'cycling',
+          mode: 'flank',
+          metrics: Array.from({ length: 4 }, (_, index) => ({
+            metricKey: `f${index}`,
+            currentValue: 0,
+            targetValue: 1,
+            unit: 'un',
+          })),
+        });
+        const flankSettlement = settleSessionBossStrikes({
+          mode: 'flank',
+          initialBossHpPct: 8,
+          readinessAtStart: 70,
+          strikes: flank,
+          completedCandidateIds: flank.map((strike) => strike.id),
+        });
+        expect(flankSettlement.appliedDamagePct).toBe(7);
+        expect(flankSettlement.finalBossHpPct).toBe(1);
+        expect(flankSettlement.flankFloorClamped).toBe(true);
+
+        const shadow = buildStrikeCandidatePool({
+          activity: 'agenda',
+          mode: 'xp_shadow',
+          metrics: Array.from({ length: 4 }, (_, index) => ({
+            metricKey: `x${index}`,
+            currentValue: 0,
+            targetValue: 1,
+            unit: 'un',
+          })),
+        });
+        const xpSettlement = settleSessionBossStrikes({
+          mode: 'xp_shadow',
+          initialBossHpPct: 0,
+          readinessAtStart: 70,
+          strikes: shadow,
+          completedCandidateIds: shadow.map((strike) => strike.id),
+        });
+        expect(xpSettlement.appliedBonusXp).toBe(40);
+        expect(xpSettlement.appliedHealPct).toBe(0);
+      });
     });
   });
 });

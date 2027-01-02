@@ -67,8 +67,18 @@ const strengthSetSchema = new Schema<IStrengthSetDocument>(
   {
     id: { type: String, required: true },
     setNumber: { type: Number, required: true },
-    status: { type: String, enum: SET_STATUSES, required: true, default: 'planned' },
-    type: { type: String, enum: STRENGTH_SET_TYPES, required: true, default: 'working' },
+    status: {
+      type: String,
+      enum: SET_STATUSES,
+      required: true,
+      default: 'planned',
+    },
+    type: {
+      type: String,
+      enum: STRENGTH_SET_TYPES,
+      required: true,
+      default: 'working',
+    },
 
     reps: { type: Number, min: 1 },
     load: { type: Number, min: 0 },
@@ -99,7 +109,11 @@ const strengthExerciseEntrySchema = new Schema<IStrengthExerciseEntryDocument>(
       type: new Schema(
         {
           exerciseKey: { type: String, required: true },
-          exerciseNameSnapshot: { type: String, required: true, maxlength: 200 },
+          exerciseNameSnapshot: {
+            type: String,
+            required: true,
+            maxlength: 200,
+          },
           reason: { type: String, enum: EXERCISE_SUBSTITUTION_REASONS },
         },
         { _id: false }
@@ -115,6 +129,15 @@ const strengthExerciseEntrySchema = new Schema<IStrengthExerciseEntryDocument>(
 const exerciseProgressionGuideSubSchema = new Schema<ExerciseProgressionGuide>(
   {
     exerciseId: { type: String, required: true },
+    referenceSessionDate: { type: String, default: null },
+    lastPerformanceSummary: { type: String, maxlength: 180 },
+    targetLoadKg: { type: Number, default: null },
+    targetReps: { type: Number, min: 1, max: 100, default: null },
+    progressionAction: {
+      type: String,
+      enum: ['increase_load', 'increase_reps', 'consolidate', 'first_time'],
+    },
+    rationaleTag: { type: String, maxlength: 60 },
     exerciseKey: { type: String },
     action: { type: String, enum: PROGRESSION_ACTIONS, required: true },
     lastSummary: { type: String, required: true, maxlength: 180 },
@@ -142,7 +165,11 @@ const bossStrikeSubSchema = new Schema<BossStrike>(
     exerciseId: { type: String },
     exerciseKey: { type: String },
     exerciseName: { type: String, required: true, maxlength: 200 },
-    conditionType: { type: String, enum: BOSS_STRIKE_CONDITION_TYPES, required: true },
+    conditionType: {
+      type: String,
+      enum: BOSS_STRIKE_CONDITION_TYPES,
+      required: true,
+    },
     title: { type: String, required: true, maxlength: 90 },
     taunt: { type: String, required: true, maxlength: 140 },
     targetWeightKg: { type: Number, default: null },
@@ -169,7 +196,11 @@ const sessionBattleResultSubSchema = new Schema<SessionBattleResultSummary>(
     appliedDamagePct: { type: Number, required: true, default: 0 },
     appliedHealPct: { type: Number, required: true, default: 0 },
     appliedNetHpDeltaPct: { type: Number, required: true, default: 0 },
-    healBlockedByReadinessShield: { type: Boolean, required: true, default: false },
+    healBlockedByReadinessShield: {
+      type: Boolean,
+      required: true,
+      default: false,
+    },
     healBlockedByFullHp: { type: Boolean, required: true, default: false },
     flankFloorClamped: { type: Boolean, required: true, default: false },
     appliedBonusXp: { type: Number, required: true, default: 0 },
@@ -193,13 +224,42 @@ const sessionBattleSnapshotSubSchema = new Schema<SessionBattleSnapshot>(
     initialHpPct: { type: Number, required: true, min: 0, max: 100 },
     maxSessionDamageCapPct: { type: Number, required: true, min: 0, max: 25 },
     minFloorHpPct: { type: Number, required: true, min: 0, max: 100 },
-    healPerMissedStrikePct: { type: Number, required: true, min: 0, max: 10, default: 0 },
-    maxSessionHealCapPct: { type: Number, required: true, min: 0, max: 25, default: 0 },
+    healPerMissedStrikePct: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 10,
+      default: 0,
+    },
+    maxSessionHealCapPct: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 25,
+      default: 0,
+    },
     readinessShieldActive: { type: Boolean, required: true, default: false },
-    maxSessionBonusXp: { type: Number, required: true, min: 0, max: 40, default: 0 },
-    shadowReferenceVolumeKg: { type: Number, required: true, min: 0, default: 0 },
+    readinessAtStart: { type: Number, min: 0, max: 100, default: null },
+    maxSessionBonusXp: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 40,
+      default: 0,
+    },
+    shadowReferenceVolumeKg: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
     shadowSourceLabel: { type: String, default: null },
-    strikesStatus: { type: String, enum: BOSS_STRIKES_STATUSES, required: true, default: 'idle' },
+    strikesStatus: {
+      type: String,
+      enum: BOSS_STRIKES_STATUSES,
+      required: true,
+      default: 'idle',
+    },
     generatedAt: { type: String, default: null },
     strikes: { type: [bossStrikeSubSchema], default: [] },
     appliedAt: { type: String, default: null },
@@ -273,7 +333,10 @@ const activeStrengthSessionSchema = new Schema<IActiveStrengthSessionDocument>(
     lastActivityAt: { type: Date, default: Date.now },
 
     exercises: { type: [strengthExerciseEntrySchema], default: [] },
-    progressionGuides: { type: [exerciseProgressionGuideSubSchema], default: undefined },
+    progressionGuides: {
+      type: [exerciseProgressionGuideSubSchema],
+      default: undefined,
+    },
     battleSnapshot: { type: sessionBattleSnapshotSubSchema, default: null },
     battleResult: { type: sessionBattleResultSubSchema, default: null },
     notes: { type: String, maxlength: 1000 },
@@ -321,7 +384,9 @@ activeStrengthSessionSchema.index(
   { userId: 1, status: 1 },
   {
     unique: true,
-    partialFilterExpression: { status: { $in: ['active', 'paused', 'finishing'] } },
+    partialFilterExpression: {
+      status: { $in: ['active', 'paused', 'finishing'] },
+    },
   }
 );
 
