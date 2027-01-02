@@ -18,6 +18,7 @@ import {
   isHighPriorityInjury,
   mapInjuryRegionToBlockedMuscleGroups,
 } from './strength-ai.service.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 
 const SYSTEM_CATALOG_KEY = 'exercise_catalog:system';
 const USER_CATALOG_PREFIX = 'exercise_catalog:user:';
@@ -146,8 +147,8 @@ export class ExerciseService {
       : { name: 1 };
 
     const [total, rawItems] = await Promise.all([
-      ExerciseModel.countDocuments(filter),
-      ExerciseModel.find(filter)
+      ExerciseModel.countDocuments(trustedFilter(filter)),
+      ExerciseModel.find(trustedFilter(filter))
         .sort(sortOptions)
         .skip(skip)
         .limit(limit)
@@ -216,7 +217,7 @@ export class ExerciseService {
         .select('startedAt exercises.exerciseKey exercises.sets')
         .lean()
         .catch(() => []),
-      InjuryModel.find({ userId, status: { $in: ['active', 'recovering'] } })
+      InjuryModel.find(trustedFilter({ userId, status: { $in: ['active', 'recovering'] } }))
         .select('region severity category')
         .lean()
         .catch(() => []),

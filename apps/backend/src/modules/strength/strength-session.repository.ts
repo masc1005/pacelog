@@ -6,6 +6,7 @@ import {
   StrengthSessionNotFoundError,
   StrengthSessionAlreadyActiveError,
 } from './strength-session.errors.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 
 export class StrengthSessionRepository {
   /**
@@ -13,10 +14,12 @@ export class StrengthSessionRepository {
    * Retorna null se não houver sessão em andamento.
    */
   async findActive(userId: string): Promise<IActiveStrengthSessionDocument | null> {
-    return ActiveStrengthSessionModel.findOne({
-      userId,
-      status: { $in: ['active', 'paused', 'finishing'] },
-    });
+    return ActiveStrengthSessionModel.findOne(
+      trustedFilter({
+        userId,
+        status: { $in: ['active', 'paused', 'finishing'] },
+      })
+    );
   }
 
   /**

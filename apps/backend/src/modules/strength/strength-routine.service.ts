@@ -24,6 +24,7 @@ import { strengthSessionRepository } from './strength-session.repository.js';
 import { WeeklyScheduleModel } from '../schedule/schedule.model.js';
 import { HttpError } from '../../utils/httpError.js';
 import { invalidateUserDomainCaches } from '../../utils/userDomainCache.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 
 function mapTemplateDoc(doc: IStrengthRoutineDocument): StrengthTemplateDTO {
   const json = doc.toJSON() as any;
@@ -112,7 +113,10 @@ export class StrengthRoutineService {
     }
 
     const [planDocs, templateDocs] = await Promise.all([
-      StrengthRoutinePlanModel.find(planFilter).sort({ isActive: -1, updatedAt: -1 }),
+      StrengthRoutinePlanModel.find(trustedFilter(planFilter)).sort({
+        isActive: -1,
+        updatedAt: -1,
+      }),
       StrengthRoutineModel.find({ userId }).sort({ lastUsedAt: -1, updatedAt: -1 }),
     ]);
 
@@ -228,7 +232,7 @@ export class StrengthRoutineService {
     }
 
     await StrengthRoutinePlanModel.updateMany(
-      { userId, _id: { $ne: plan._id }, isActive: true },
+      trustedFilter({ userId, _id: { $ne: plan._id }, isActive: true }),
       { $set: { isActive: false } }
     );
 
@@ -291,10 +295,10 @@ export class StrengthRoutineService {
     }
 
     const templateIds = Array.from(new Set(input.mapping.map((m) => m.templateId)));
-    const templates = await StrengthRoutineModel.find({
+    const templates = await StrengthRoutineModel.find(trustedFilter({
       _id: { $in: templateIds },
       userId,
-    });
+    }));
     const byId = new Map(templates.map((t) => [t._id.toString(), t]));
 
     for (const tid of templateIds) {
@@ -372,7 +376,7 @@ export class StrengthRoutineService {
       query.routinePlanId = filter.routinePlanId;
     }
 
-    const docs = await StrengthRoutineModel.find(query).sort({
+    const docs = await StrengthRoutineModel.find(trustedFilter(query)).sort({
       lastUsedAt: -1,
       updatedAt: -1,
     });
