@@ -10,6 +10,7 @@ import { InjuryModel } from '../injuries/injury.model.js';
 import { hasFitDanceSensitiveInjury } from '../injuries/fitdance-injury.rules.js';
 import { formatDateInTimeZone, resolveValidTimeZone } from '../progress/streak.service.js';
 import { invalidateUserProgressCache } from '../progress/progress.cache.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 import type {
   ReadinessStatus,
   TrainingRecommendation,
@@ -149,11 +150,13 @@ export class DailyReadinessService {
     // Consulta carga aguda dos últimos 7 dias para contextualizar recomendação
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const recentSessions = await SessionModel.find({
-      userId,
-      status: 'completed',
-      startedAt: { $gte: sevenDaysAgo },
-    })
+    const recentSessions = await SessionModel.find(
+      trustedFilter({
+        userId,
+        status: 'completed',
+        startedAt: { $gte: sevenDaysAgo },
+      })
+    )
       .select('sessionalLoad')
       .lean();
 
@@ -172,10 +175,12 @@ export class DailyReadinessService {
       });
 
     const [activeInjuries, fitDanceSport] = await Promise.all([
-      InjuryModel.find({
-        userId,
-        status: { $in: ['active', 'recovering'] },
-      })
+      InjuryModel.find(
+        trustedFilter({
+          userId,
+          status: { $in: ['active', 'recovering'] },
+        })
+      )
         .select('region severity status')
         .lean()
         .catch(() => []),

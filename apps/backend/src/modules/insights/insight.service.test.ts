@@ -426,7 +426,7 @@ describe('InsightService — fuso horário, concorrência, fallback e séries em
       select: () => ({ lean: async () => ({ timezone: 'America/Sao_Paulo' }) }),
     } as any);
     const deleteManySpy = vi.spyOn(InsightModel, 'deleteMany').mockResolvedValue({ deletedCount: 1 } as any);
-    vi.spyOn(InsightModel, 'findOne').mockReturnValue({
+    const findOneSpy = vi.spyOn(InsightModel, 'findOne').mockReturnValue({
       sort: async () => null,
     } as any);
     vi.spyOn(InsightModel, 'create').mockImplementation(async (doc: any) => ({
@@ -449,6 +449,10 @@ describe('InsightService — fuso horário, concorrência, fallback e séries em
       expect(filter.type).toBe('daily_coach');
       expect(filter.createdAt?.$gte).toBeInstanceOf(Date);
       expect(filter.createdAt.$gte.toISOString()).toBe('2026-12-17T03:00:00.000Z');
+      expect(mongoose.sanitizeFilter(filter).createdAt.$gte).toEqual(filter.createdAt.$gte);
+      const lookupFilter = mongoose.sanitizeFilter(findOneSpy.mock.calls[0][0] as any);
+      expect(lookupFilter.createdAt.$gte).toBeInstanceOf(Date);
+      expect(lookupFilter.createdAt.$gte.toISOString()).toBe('2026-12-17T03:00:00.000Z');
     } finally {
       vi.useRealTimers();
     }

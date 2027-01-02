@@ -15,6 +15,7 @@ import type {
   ListGoalsQuery,
 } from './goal.schemas.js';
 import { scopedFilter } from '../../utils/scopedQuery.js';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 import { HttpError } from '../../utils/httpError.js';
 import type { GoalDTO, GoalStatus, GoalMetricType, GoalDirection } from '@pacelog/shared';
 import {
@@ -51,12 +52,14 @@ export class GoalService {
     // Auto-captura de baseline startValue para métricas de redução (pace)
     let startValue = input.startValue;
     if (direction === 'decrease' && startValue === undefined) {
-      const recentSession = await SessionModel.findOne({
-        userId,
-        status: 'completed',
-        sportKey: input.sportKey || 'running',
-        'metrics.paceSecondsPerKm': { $gt: 0 },
-      })
+      const recentSession = await SessionModel.findOne(
+        trustedFilter({
+          userId,
+          status: 'completed',
+          sportKey: input.sportKey || 'running',
+          'metrics.paceSecondsPerKm': { $gt: 0 },
+        })
+      )
         .sort({ startedAt: -1 })
         .exec();
 
@@ -118,7 +121,7 @@ export class GoalService {
     if (query.period) filter.period = query.period;
 
     const [goals, userSettings] = await Promise.all([
-      GoalModel.find(scopedFilter(userId, filter))
+      GoalModel.find(trustedFilter(scopedFilter(userId, filter)))
         .sort({ createdAt: -1 })
         .exec(),
       UserSettingsModel.findOne({ userId }).lean().exec(),
@@ -132,11 +135,13 @@ export class GoalService {
       return windowStart < oldest ? windowStart : oldest;
     }, new Date());
 
-    const allSessions = await SessionModel.find({
-      userId,
-      status: 'completed',
-      startedAt: { $gte: earliestDate },
-    })
+    const allSessions = await SessionModel.find(
+      trustedFilter({
+        userId,
+        status: 'completed',
+        startedAt: { $gte: earliestDate },
+      })
+    )
       .select('sportKey startedAt durationSeconds rpe sessionalLoad load metrics')
       .lean<SessionDataForGoal[]>()
       .exec();
@@ -271,7 +276,7 @@ export class GoalService {
     }
 
     const [sessions, userSettings] = await Promise.all([
-      SessionModel.find(sessionMatch).lean<SessionDataForGoal[]>().exec(),
+      SessionModel.find(trustedFilter(sessionMatch)).lean<SessionDataForGoal[]>().exec(),
       UserSettingsModel.findOne({ userId }).lean().exec(),
     ]);
     const progress = calculateGoalProgress(goal, sessions, userSettings?.timezone);

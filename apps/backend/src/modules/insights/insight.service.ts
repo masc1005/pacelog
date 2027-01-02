@@ -266,15 +266,19 @@ export class InsightService {
 
       if (force) {
         await InsightModel.deleteMany(
-          scopedFilter(userId, { type: 'daily_coach', createdAt: { $gte: localDayStart } })
+          trustedFilter(
+            scopedFilter(userId, { type: 'daily_coach', createdAt: { $gte: localDayStart } })
+          )
         );
       }
 
       const existingInsight = await InsightModel.findOne(
-        scopedFilter(userId, {
-          createdAt: { $gte: localDayStart },
-          type: 'daily_coach',
-        })
+        trustedFilter(
+          scopedFilter(userId, {
+            createdAt: { $gte: localDayStart },
+            type: 'daily_coach',
+          })
+        )
       ).sort({ createdAt: -1 });
 
       if (existingInsight && !force) {
@@ -308,15 +312,22 @@ export class InsightService {
 
       if (force) {
         await InsightModel.deleteMany(
-          scopedFilter(userId, { type: 'weekly_progress', createdAt: { $gte: localWeekStart } })
+          trustedFilter(
+            scopedFilter(userId, {
+              type: 'weekly_progress',
+              createdAt: { $gte: localWeekStart },
+            })
+          )
         );
       }
 
       const existing = await InsightModel.findOne(
-        scopedFilter(userId, {
-          createdAt: { $gte: localWeekStart },
-          type: 'weekly_progress',
-        })
+        trustedFilter(
+          scopedFilter(userId, {
+            createdAt: { $gte: localWeekStart },
+            type: 'weekly_progress',
+          })
+        )
       ).sort({ createdAt: -1 });
 
       if (existing && !force) {
@@ -330,21 +341,25 @@ export class InsightService {
         const { ActiveStrengthSessionModel } = await import('../strength/strength-session.model.js');
         const [newerGeneral, newerStrength] = await Promise.all([
           SessionModel.findOne(
-            scopedFilter(userId, {
-              $or: [
-                { createdAt: { $gt: existingCreatedAt } },
-                { updatedAt: { $gt: existingCreatedAt } },
-              ],
-            })
+            trustedFilter(
+              scopedFilter(userId, {
+                $or: [
+                  { createdAt: { $gt: existingCreatedAt } },
+                  { updatedAt: { $gt: existingCreatedAt } },
+                ],
+              })
+            )
           )
             .select('_id')
             .lean()
             .catch(() => null),
           ActiveStrengthSessionModel.findOne(
-            scopedFilter(userId, {
-              status: 'completed',
-              updatedAt: { $gt: existingCreatedAt },
-            })
+            trustedFilter(
+              scopedFilter(userId, {
+                status: 'completed',
+                updatedAt: { $gt: existingCreatedAt },
+              })
+            )
           )
             .select('_id')
             .lean()
@@ -402,13 +417,17 @@ export class InsightService {
 
       const [previousSession, fatigueMap, activeInjuries, schedule, timezone] = await Promise.all([
         SessionModel.findOne(
-          scopedFilter(userId, {
-            sportKey: currentSession.sportKey,
-            startedAt: { $lt: currentSession.startedAt },
-          })
+          trustedFilter(
+            scopedFilter(userId, {
+              sportKey: currentSession.sportKey,
+              startedAt: { $lt: currentSession.startedAt },
+            })
+          )
         ).sort({ startedAt: -1 }),
         progressService.getMuscleFatigueMap(userId),
-        InjuryModel.find(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+        InjuryModel.find(
+          trustedFilter(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+        )
           .select('region side severity status')
           .lean(),
         WeeklyScheduleModel.findOne(scopedFilter(userId)).lean(),
@@ -496,7 +515,9 @@ export class InsightService {
         DailyReadinessModel.findOne(scopedFilter(userId)).sort({ dateKey: -1 }).lean(),
         WeeklyScheduleModel.findOne(scopedFilter(userId)).lean(),
         progressService.getMuscleFatigueMap(userId),
-        InjuryModel.find(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+        InjuryModel.find(
+          trustedFilter(scopedFilter(userId, { status: { $in: ['active', 'recovering'] } }))
+        )
           .select('region side severity status')
           .lean(),
         progressService.getLoadTimeline(userId),
@@ -625,7 +646,9 @@ CARGA SEMANAL: ${weeklyLoad} AU; MÉDIA 4 SEMANAS: ${fourWeekAverage == null ? '
       progressService.getComparison(userId, 7),
       progressService.getLoadTimeline(userId),
       progressService.getMuscleFatigueMap(userId),
-      SessionModel.find(scopedFilter(userId, { startedAt: { $gte: sevenDaysAgo } }))
+      SessionModel.find(
+        trustedFilter(scopedFilter(userId, { startedAt: { $gte: sevenDaysAgo } }))
+      )
         .sort({ startedAt: -1 })
         .limit(20)
         .select('sportKey startedAt durationSeconds rpe load metrics')

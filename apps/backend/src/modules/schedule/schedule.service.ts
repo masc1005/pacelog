@@ -15,6 +15,7 @@ import { DailyReadinessModel } from '../readiness/readiness.model.js';
 import { InjuryModel } from '../injuries/injury.model.js';
 import { hasFitDanceSensitiveInjury } from '../injuries/fitdance-injury.rules.js';
 import { formatAiModelLabel, SPORT_KEYS, type SportKey } from '@pacelog/shared';
+import { trustedFilter } from '../../utils/trustedFilter.js';
 import type {
   WeeklyScheduleDayPlan,
   WeeklyScheduleWorkoutItem,
@@ -340,20 +341,24 @@ export class WeeklyScheduleService {
     const [routines, recentGeneralSessions, recentStrengthSessions, latestReadiness, activeInjuries] =
       await Promise.all([
         StrengthRoutineModel.find({ userId }).sort({ updatedAt: -1 }).lean().catch(() => []),
-        SessionModel.find({
-          userId,
-          status: 'completed',
-          startedAt: { $gte: sevenDaysAgo },
-        })
+        SessionModel.find(
+          trustedFilter({
+            userId,
+            status: 'completed',
+            startedAt: { $gte: sevenDaysAgo },
+          })
+        )
           .sort({ startedAt: -1 })
           .limit(20)
           .lean()
           .catch(() => []),
-        ActiveStrengthSessionModel.find({
-          userId,
-          status: 'completed',
-          startedAt: { $gte: sevenDaysAgo },
-        })
+        ActiveStrengthSessionModel.find(
+          trustedFilter({
+            userId,
+            status: 'completed',
+            startedAt: { $gte: sevenDaysAgo },
+          })
+        )
           .sort({ startedAt: -1 })
           .limit(10)
           .lean()
@@ -362,10 +367,12 @@ export class WeeklyScheduleService {
           .sort({ dateKey: -1 })
           .lean()
           .catch(() => null),
-        InjuryModel.find({
-          userId,
-          status: { $in: ['active', 'recovering'] },
-        })
+        InjuryModel.find(
+          trustedFilter({
+            userId,
+            status: { $in: ['active', 'recovering'] },
+          })
+        )
           .lean()
           .catch(() => []),
       ]);

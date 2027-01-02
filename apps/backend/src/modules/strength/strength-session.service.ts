@@ -1810,10 +1810,12 @@ export async function syncCompletedStrengthSessions(): Promise<void> {
       .lean();
     const existingIds = existingDocs.map((d) => d._id);
 
-    const unsyncedSessions = await ActiveStrengthSessionModel.find({
-      status: 'completed',
-      ...(existingIds.length > 0 ? { _id: { $nin: existingIds } } : {}),
-    });
+    const unsyncedSessions = await ActiveStrengthSessionModel.find(
+      trustedFilter({
+        status: 'completed',
+        ...(existingIds.length > 0 ? { _id: { $nin: existingIds } } : {}),
+      })
+    );
 
     for (const session of unsyncedSessions) {
       await strengthSessionService.syncToMainSessions(session, undefined, true);
